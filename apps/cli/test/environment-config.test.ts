@@ -38,6 +38,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+	vi.unstubAllGlobals()
 	for (const key of environmentKeys) {
 		const value = originalEnvironment.get(key)
 		if (value === undefined) delete process.env[key]
@@ -56,6 +57,21 @@ describe('resolveEnvironmentConfigOrNull', () => {
 			cloudOrigin: 'https://cloud.beta.test',
 			appOrigin: 'https://app.beta.test',
 		})
+	})
+
+	test('pins the Schoolhouse endpoints even in a shell configured for another deployment', async () => {
+		const config = {
+			workosClientId: 'client_example',
+			apiOrigin: 'https://api.example.org',
+			syncOrigin: 'https://sync.example.org',
+			cloudOrigin: 'https://cloud.example.org',
+			appOrigin: 'https://app.example.org',
+		}
+		vi.stubGlobal('__SCHOOLHOUSE_BUILD__', { config, sessionScope: 'schoolhouse-test' })
+		const { resolveEnvironmentConfigOrNull } = await import('../src/lib/macros')
+
+		expect(resolveEnvironmentConfigOrNull('local')).toEqual(config)
+		expect(resolveEnvironmentConfigOrNull('prod')).toBeUndefined()
 	})
 
 	test('uses runtime endpoint overrides for local development', async () => {

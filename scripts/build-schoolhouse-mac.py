@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the Schoolhouse macOS desktop client from this HumanLayer checkout."""
+"""Build the Schoolhouse macOS desktop app and standalone CLI from this HumanLayer checkout."""
 import argparse
 import json
 import os
@@ -123,7 +123,15 @@ def main():
         run([NATIVE / "node_modules/.bin/tauri", "build", "--bundles", "app"], stage)
         bundle = Path(env["CARGO_TARGET_DIR"]) / "release/bundle/macos" / (PRODUCT + ".app")
         run(["codesign", "--verify", "--deep", "--strict", bundle], stage)
-        print(f"Built {bundle}")
+        cli = bundle.parent / "humanlayer-schoolhouse"
+        with tempfile.TemporaryDirectory(dir=cli.parent) as cli_stage:
+            executable = Path(cli_stage) / cli.name
+            run([bun, "--no-env-file", "build.ts", "--schoolhouse-outfile", executable], ROOT / "apps/cli")
+            run(["codesign", "--force", "--sign", "-", executable], stage)
+            run(["codesign", "--verify", "--strict", executable], stage)
+            run([executable, "--version"], stage)
+            executable.replace(cli)
+        print(f"Built {bundle}\nBuilt {cli}")
 
 
 if __name__ == "__main__":

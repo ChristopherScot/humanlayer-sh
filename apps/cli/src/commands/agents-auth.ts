@@ -8,6 +8,8 @@ import type { Command } from 'commander'
 import { Console, Effect, Layer, Option } from 'effect'
 import * as FetchHttpClient from 'effect/http/FetchHttpClient'
 
+import { cliName } from '../lib/schoolhouse'
+
 type Provider = 'codex' | 'xai'
 
 const codexAuthStore = layerCodexAuthStore().pipe(Layer.provide(NodeFileSystem.layer))
@@ -69,7 +71,7 @@ async function showStatus(provider: Provider, includeLoginHint: boolean, command
 	const authenticated = provider === 'codex' ? await codexStatus() : await xaiStatus()
 	if (!authenticated && includeLoginHint) {
 		console.log()
-		console.log(`  To log in, run: humanlayer ${commandPrefix} ${provider} login`)
+		console.log(`  To log in, run: ${cliName} ${commandPrefix} ${provider} login`)
 	}
 }
 

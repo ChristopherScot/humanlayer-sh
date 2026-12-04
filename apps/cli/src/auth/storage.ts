@@ -9,13 +9,14 @@ import { decodeJwtPayload, writeJsonFileAtomic } from '@humanlayer/session-sdk-b
 import { Effect } from 'effect'
 
 import type { EnvironmentName } from '../lib/macros'
+import { schoolhouseBuild } from '../lib/schoolhouse'
 
 function credentialsDir(): string {
 	return process.env.HUMANLAYER_RIPTIDE_HOME ?? join(homedir(), '.humanlayer', 'riptide')
 }
 
 function sessionFile(env: EnvironmentName): string {
-	return join(credentialsDir(), `workos-session-${env}.json`)
+	return join(credentialsDir(), `workos-session-${schoolhouseBuild?.sessionScope ?? env}.json`)
 }
 
 export interface WorkOSSession {

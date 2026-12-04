@@ -6,6 +6,7 @@ import { ORPCError } from '@orpc/client'
 import { resolveWorkOSToken } from '../auth'
 import { getHostId } from '../lib/host-id'
 import type { EnvironmentConfig, EnvironmentName } from '../lib/macros'
+import { schoolhouseBuild } from '../lib/schoolhouse'
 import { createApiORPCClient, createUnauthenticatedApiORPCClient } from '../orpc/client'
 import {
 	isSelfUpdateDisabled,
@@ -22,6 +23,7 @@ interface DaemonLaunchOptions {
 }
 
 export function loginCommandForEnvironment(envName: EnvironmentName): string {
+	if (schoolhouseBuild) return 'humanlayer-schoolhouse login'
 	return envName === 'prod' ? 'humanlayer login' : `humanlayer --${envName} login`
 }
 
@@ -102,7 +104,10 @@ export async function daemonLaunchCommand(
 		// attribution mints session deep links from the app origin.
 		process.env.RIPTIDE_CLOUD_ORIGIN = envConfig.cloudOrigin
 		process.env.RIPTIDE_APP_ORIGIN = envConfig.appOrigin
-		const selfUpdateDisabled = isSelfUpdateDisabled(options.selfUpdate === false, process.env)
+		const selfUpdateDisabled = isSelfUpdateDisabled(
+			Boolean(schoolhouseBuild) || options.selfUpdate === false,
+			process.env,
+		)
 		if (selfUpdateDisabled) {
 			console.log('Self-update is off. Update this daemon by replacing the CLI on the host.')
 		}

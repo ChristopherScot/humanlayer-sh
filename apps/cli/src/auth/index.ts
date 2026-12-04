@@ -1,4 +1,5 @@
 import type { EnvironmentConfig, EnvironmentName } from '../lib/macros'
+import { cliName } from '../lib/schoolhouse'
 import { createUnauthenticatedApiORPCClient } from '../orpc/client'
 import {
 	accessTokenExpiresAt,
@@ -71,7 +72,7 @@ export async function resolveWorkOSTokenWithDeps(
 		}
 	}
 
-	throw new Error('Not logged in. Run `humanlayer login` first, or pass --token.')
+	throw new Error(`Not logged in. Run \`${cliName} login\` first, or pass --token.`)
 }
 
 export async function refreshWorkOSToken(apiOrigin: string, refreshToken: string, organizationId?: string) {

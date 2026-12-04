@@ -12,16 +12,22 @@ import { daemonLaunchCommand } from './commands/daemon-launch'
 import { loginCommand } from './commands/login'
 import { logoutCommand } from './commands/logout'
 import { BUILD_VERSION, type EnvironmentName, resolveEnvironmentConfig } from './lib/macros'
+import { cliName, schoolhouseBuild } from './lib/schoolhouse'
 
 const program = new Command()
-	.name('humanlayer')
+	.name(cliName)
 	.description('HumanLayer CLI — manage daemons and authentication')
 	.version(BUILD_VERSION, '-v, --version', 'Display CLI version')
-	.option('--beta', 'Use the beta environment (default until prod is available)')
-	.option('--dev', 'Use the dev environment')
-	.option('--local', 'Use local environment (localhost services)')
+
+if (!schoolhouseBuild) {
+	program
+		.option('--beta', 'Use the beta environment (default until prod is available)')
+		.option('--dev', 'Use the dev environment')
+		.option('--local', 'Use local environment (localhost services)')
+}
 
 function getEnv(): EnvironmentName {
+	if (schoolhouseBuild) return 'local'
 	const opts = program.opts<{ beta?: boolean; dev?: boolean; local?: boolean }>()
 	if (opts.local) return 'local'
 	if (opts.dev) return 'dev'

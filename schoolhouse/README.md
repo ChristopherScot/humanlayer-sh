@@ -14,7 +14,7 @@ The pilot server runs on a Mac and serves the web app over Tailscale. Engineers 
    humanlayer agents auth codex login
    ```
 
-   In the desktop app, use **Settings → Agent sign-in → Check both**. The browser can still show **Set up Codex** after a terminal login. Once the host passes the check, select **Continue with Codex**. The checkbox remembers the choice for that host. For Claude, sign in to Claude Code on the host and use the same desktop check.
+   The desktop provider check currently looks for an executable named `humanlayer`, so keep the upstream CLI installed for that check. In the desktop app, use **Settings → Agent sign-in → Check both**. The browser can still show **Set up Codex** after a terminal login. Once the host passes the check, select **Continue with Codex**. The checkbox remembers the choice for that host. For Claude, sign in to Claude Code on the host and use the same desktop check.
 
 ## How the server fits together
 
@@ -30,7 +30,7 @@ Tailscale Serve forwards those routes to a loopback Caddy proxy. Caddy checks th
 
 **WorkOS settings.** Use the public client ID belonging to this installation. Configure invite-only sign-in and Magic Auth. Register the task UI origin on port 8447 as a web redirect, the cloud URL on port 8443 with `/auth/callback` as the default redirect for invites, and both HTTPS origins as allowed web origins. The desktop redirect is `humanlayer-schoolhouse://oauth/callback`, and its allowed web origin is `tauri://localhost`. macOS uses these last two values to return sign-in to the installed app. Set `WORKOS_REQUIRED_EMAIL_DOMAIN=schoolhouse.world` on the API and Electric proxy for the verified-email restriction.
 
-**What lives on the server Mac.** The root `.env` holds instance configuration. The pilot’s Caddyfile, API launcher, compiled `ui/` and `cloud/` sites, and API/proxy logs live under `.git/local-tools/tailnet/`. The loopback Compose overrides and local tooling live one directory above. The two launchd jobs are `world.schoolhouse.humanlayer-pilot-api` and `world.schoolhouse.humanlayer-pilot-proxy`, with plists in `~/Library/LaunchAgents/`. The Schoolhouse CLI wrapper is in the operator’s `~/.zshrc`. A fork carries the source and desktop build script. Recreating the server also requires provisioning these services, private configuration and data.
+**What lives on the server Mac.** The root `.env` holds instance configuration. The pilot’s Caddyfile, API launcher, compiled `ui/` and `cloud/` sites, and API/proxy logs live under `.git/local-tools/tailnet/`. The loopback Compose overrides and local tooling live one directory above. The two launchd jobs are `world.schoolhouse.humanlayer-pilot-api` and `world.schoolhouse.humanlayer-pilot-proxy`, with plists in `~/Library/LaunchAgents/`. The fork carries the source and the build script for the desktop app and CLI. Recreating the server also requires provisioning these services, private configuration and data.
 
 From a Schoolhouse tailnet client, check the running pilot with:
 
@@ -40,20 +40,7 @@ curl -fsS "$pilot:8444/health"
 curl -fsS -o /dev/null "$pilot:8446/minio/health/live"
 ```
 
-On the configured operator Mac, `humanlayer_schoolhouse api auth user organizations list` verifies CLI access to the private instance. If the session has been revoked, run `humanlayer_schoolhouse login`. To set up the wrapper on another development Mac with the patched checkout and pinned Bun on PATH, put this function in the user’s shell config. Set `SCHOOLHOUSE_URL` to the HTTPS origin without a port and `SCHOOLHOUSE_WORKOS_CLIENT_ID` to the public client ID.
-
-```sh
-humanlayer_schoolhouse() (
-  cd "${SCHOOLHOUSE_CHECKOUT:-$HOME/Projects/humanlayer}/apps/cli" || exit 1
-  : "${SCHOOLHOUSE_URL:?Set the pilot HTTPS origin}"
-  export DEV_WORKOS_CLIENT_ID="${SCHOOLHOUSE_WORKOS_CLIENT_ID:?Set the public client ID}"
-  export RIPTIDE_APP_ORIGIN="$SCHOOLHOUSE_URL:8447" RIPTIDE_CLOUD_ORIGIN="$SCHOOLHOUSE_URL:8443"
-  export RIPTIDE_API_ORIGIN="$SCHOOLHOUSE_URL:8444" RIPTIDE_SYNC_ORIGIN="$SCHOOLHOUSE_URL:8445"
-  bun --no-env-file src/index.ts --local "$@"
-)
-```
-
-## Build and install the desktop app
+## Build and install the desktop app and CLI
 
 Use macOS with Xcode Command Line Tools, stable Rust, Node, Python 3 and the Bun version pinned in the root package manifest (1.3.14 for this checkout). The build reads the public `WORKOS_CLIENT_ID` already configured in the pilot checkout’s Git-ignored root `.env`. For a new checkout, set that field to the literal public client ID from your WorkOS dashboard. You can also export `SCHOOLHOUSE_WORKOS_CLIENT_ID` for a shell override, or pass `--workos-client-id` for a single build. Run these commands from the repository root with your actual pilot URL.
 
@@ -64,7 +51,18 @@ bun install --frozen-lockfile
 ./scripts/build-schoolhouse-mac.py --root-url "$SCHOOLHOUSE_URL" --layout ports
 ```
 
-Check the four service origins printed by the first command. The second builds the UI, daemon and native shell, verifies the ad-hoc signature and prints the bundle path. Quit the Schoolhouse app, then use Finder to copy the new bundle from `~/Library/Caches/Schoolhouse-HumanLayer/cargo-target/release/bundle/macos/HumanLayer Schoolhouse.app` into `~/Applications/`. Reopen it and check the online host. Updates are manual. Distribution beyond the pilot would need its own signing, notarization and update process.
+Check the four service origins printed by the first command. The second builds the desktop app and a standalone `humanlayer-schoolhouse` CLI for the build Mac’s architecture. It embeds the same service origins and public WorkOS client ID in both and prints both output paths. Quit the Schoolhouse app, then use Finder to copy the new bundle from `~/Library/Caches/Schoolhouse-HumanLayer/cargo-target/release/bundle/macos/HumanLayer Schoolhouse.app` into `~/Applications/`. Reopen it and check the online host. Updates are manual. Distribution beyond the pilot would need its own signing, notarization and update process.
+
+Give engineers the CLI executable alongside the app. They can run it on a Mac of the same architecture with access to the deployment. On the build Mac, install the executable with the commands below. On another Mac, substitute the path to the copy you received.
+
+```sh
+mkdir -p "$HOME/.local/bin"
+install -m 755 "$HOME/Library/Caches/Schoolhouse-HumanLayer/cargo-target/release/bundle/macos/humanlayer-schoolhouse" "$HOME/.local/bin/"
+"$HOME/.local/bin/humanlayer-schoolhouse" login
+"$HOME/.local/bin/humanlayer-schoolhouse" api auth user organizations list
+```
+
+With `~/.local/bin` on your PATH, use `humanlayer-schoolhouse` from any directory. The executable includes its runtime and deployment settings. Each engineer signs in once per deployment. Rebuilds for the same API origin and public client ID reuse the stored session. The older `humanlayer_schoolhouse` shell function has its own login cache.
 
 ## What changed in this checkout
 
@@ -88,7 +86,7 @@ Check the four service origins printed by the first command. The second builds t
    (cd apps/riptide-ui && bun --bun vitest run test/components/MarkdownRendererFull.task-artifacts.test.tsx)
    ```
 
-4. **Deploy the component that changed.** The operator’s CLI wrapper runs checkout source directly. For API changes, restart the pilot API job after testing and check `:8444/health`. Sync-validator changes require restarting the Electric proxy process as well. For browser UI changes, build the affected Vite app with the pilot’s public WorkOS ID and service origins, stage its output, then replace the corresponding Caddy-served `ui/` or `cloud/` build. Keep the prior build for rollback. Shared UI or bundled daemon changes also need a new desktop bundle for desktop users.
+4. **Deploy the component that changed.** For CLI changes, rebuild and replace the installed executable. For API changes, restart the pilot API job after testing and check `:8444/health`. Sync-validator changes require restarting the Electric proxy process as well. For browser UI changes, build the affected Vite app with the pilot’s public WorkOS ID and service origins, stage its output, then replace the corresponding Caddy-served `ui/` or `cloud/` build. Keep the prior build for rollback. Shared UI or bundled daemon changes also need a new desktop bundle for desktop users.
 5. **Verify through the user’s entry point.** For sign-in, use an invited account and check the organization, then confirm the host can start a session. For an artifact change, open a synced document from its owning task. For a split-diff change, type a draft on each side in the Mac app and discard it.
 
 ### Moving the service to GCP
@@ -100,7 +98,7 @@ Once the new deployment serves `app.`, `cloud.`, `api.` and `sync.` under a root
 ./scripts/build-schoolhouse-mac.py --root-url https://humanlayer.example.org --layout subdomains
 ```
 
-Pass `--workos-client-id` to both commands if the environment changes. Update web redirect URIs and allowed origins in WorkOS, server-side origins and artifact storage URLs, CLI wrapper origins, and the GitHub and Linear callback registrations. The desktop scheme stays the same. The build command produces a client for that deployment. Provisioning the GCP services and migrating Postgres and artifact data are separate work. The repository’s [self-hosting reference](../.claude/skills/self-host-humanlayer/SKILL.md) describes the service dependencies.
+Pass `--workos-client-id` to both commands if the environment changes. Update web redirect URIs and allowed origins in WorkOS, server-side origins and artifact storage URLs, and the GitHub and Linear callback registrations. The desktop scheme stays the same. The build command produces both clients for that deployment. Provisioning the GCP services and migrating Postgres and artifact data are separate work. The repository’s [self-hosting reference](../.claude/skills/self-host-humanlayer/SKILL.md) describes the service dependencies.
 
 ### Keeping a public fork clean
 
