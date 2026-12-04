@@ -38,6 +38,7 @@ export function useArtifactContent(artifactId: string | null) {
 
 	return {
 		artifact,
+		content: data?.[0]?.content,
 		isLoading,
 	}
 }

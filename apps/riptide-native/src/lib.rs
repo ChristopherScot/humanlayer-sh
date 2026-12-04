@@ -437,8 +437,8 @@ fn terminal_cli_self_update() -> Result<(), String> {
 }
 
 fn queue_terminal_cli_self_update() {
-    if cfg!(debug_assertions) {
-        log::debug!("Skipping HumanLayer CLI self-update in local source build");
+    if cfg!(debug_assertions) || option_env!("RIPTIDE_NATIVE_SELF_HOSTED") == Some("1") {
+        log::debug!("Skipping HumanLayer CLI self-update in local or self-hosted build");
         return;
     }
 

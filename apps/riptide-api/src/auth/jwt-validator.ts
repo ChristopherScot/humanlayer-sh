@@ -79,7 +79,7 @@ export async function validateJWT(token: string): Promise<AuthContextOptionalOrg
 			issuer,
 		})
 
-		const claims = parseWorkOsAccessTokenClaims(verifiedPayload)
+		const claims = parseWorkOsAccessTokenClaims(verifiedPayload, process.env.WORKOS_REQUIRED_EMAIL_DOMAIN)
 
 		// Convert to auth context - org fields now optional
 		return {

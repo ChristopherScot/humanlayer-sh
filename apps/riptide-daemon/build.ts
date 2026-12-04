@@ -16,7 +16,7 @@ const result = await Bun.build({
 	sourcemap: 'linked',
 	plugins: [embedPhotonWasmPlugin],
 	compile: {
-		outfile: `dist/daemon`,
+		outfile: process.env.RIPTIDE_DAEMON_OUTFILE ?? 'dist/daemon',
 	},
 })
 

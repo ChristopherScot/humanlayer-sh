@@ -1,13 +1,21 @@
-import { describe, expect, it } from 'vitest'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { describe, expect, it, vi } from 'vitest'
 
 import { refreshWorkOSToken, resolveWorkOSTokenWithDeps } from '../src/auth'
-import type { WorkOSSession } from '../src/auth/storage'
+import { clearSession, loadSession, saveSession, withSessionLock, type WorkOSSession } from '../src/auth/storage'
 
 const envConfig = { apiOrigin: 'http://api.test', syncOrigin: 'http://sync.test', workosClientId: 'client_test' }
 
+function accessToken(exp: number): string {
+	return 'header.' + Buffer.from(JSON.stringify({ exp })).toString('base64url') + '.signature'
+}
+
 function session(overrides: Partial<WorkOSSession> = {}): WorkOSSession {
 	return {
-		access_token: 'access-old',
+		access_token: accessToken(Math.floor(Date.now() / 1000) + 300),
 		refresh_token: 'refresh-old',
 		expires_at: Date.now() + 60 * 60 * 1000,
 		user_id: 'user-1',
@@ -32,28 +40,32 @@ describe('resolveWorkOSToken', () => {
 		expect(saved).toBeUndefined()
 	})
 
-	it('refreshes and persists a near-expiry token without bearer auth', async () => {
+	it('refreshes an expired JWT even when the legacy cache promises another hour', async () => {
 		let saved: WorkOSSession | undefined
-		const stored = session({ expires_at: Date.now() + 60 * 1000 })
+		const now = Math.floor(Date.now() / 1000)
+		const stored = session({ access_token: accessToken(now - 60) })
+		const fresh = accessToken(now + 300)
 		const resolved = await resolveWorkOSTokenWithDeps('local', envConfig, {
 			load: async () => stored,
 			save: async (_env, value) => {
 				saved = value
 			},
-			refresh: async (_apiOrigin, refreshToken) => {
+			refresh: async (_apiOrigin, refreshToken, organizationId) => {
 				expect(refreshToken).toBe('refresh-old')
-				return { accessToken: 'access-new', refreshToken: 'refresh-new' }
+				expect(organizationId).toBe('org-1')
+				return { accessToken: fresh, refreshToken: 'refresh-new' }
 			},
 		})
 
-		expect(resolved.access_token).toBe('access-new')
+		expect(resolved.access_token).toBe(fresh)
 		expect(resolved.refresh_token).toBe('refresh-new')
-		expect(saved?.access_token).toBe('access-new')
+		expect(saved?.access_token).toBe(fresh)
+		expect(saved?.expires_at).toBe((now + 300) * 1000)
 	})
 
 	it('re-reads disk after a refresh race', async () => {
 		const expired = session({ expires_at: Date.now() - 1000 })
-		const rotated = session({ access_token: 'access-rotated', refresh_token: 'refresh-rotated' })
+		const rotated = session({ refresh_token: 'refresh-rotated' })
 		let loads = 0
 		const resolved = await resolveWorkOSTokenWithDeps('local', envConfig, {
 			load: async () => (++loads === 1 ? expired : rotated),
@@ -75,4 +87,27 @@ describe('resolveWorkOSToken', () => {
 			}),
 		).rejects.toThrow('Run `humanlayer login` first')
 	})
+})
+
+it('orders logout after an in-flight credential rotation', async () => {
+	const dir = await mkdtemp(join(tmpdir(), 'hl-cli-refresh-'))
+	vi.stubEnv('HUMANLAYER_RIPTIDE_HOME', dir)
+	try {
+		await saveSession('local', session())
+		const acquired = Promise.withResolvers<void>()
+		const finish = Promise.withResolvers<void>()
+		const rotating = withSessionLock('local', async (save) => {
+			acquired.resolve()
+			await finish.promise
+			await save(session({ refresh_token: 'rotated' }))
+		})
+		await acquired.promise
+		const logout = clearSession('local')
+		finish.resolve()
+		await Promise.all([rotating, logout])
+		expect(await loadSession('local')).toBeNull()
+	} finally {
+		vi.unstubAllEnvs()
+		await rm(dir, { force: true, recursive: true })
+	}
 })

@@ -5,6 +5,8 @@ import { isValidElement, type MouseEvent, memo, type ReactNode, useRef } from 'r
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
+import { TaskDocumentLink } from '@/components/TaskDocumentLink'
+import { remarkTaskDocumentLinks, TASK_DOCUMENT_LINK_TAG } from '@/lib/task-artifact-remark'
 import { useSync } from '@/components/providers/SyncProvider'
 import { openExternalUrl } from '@/integrations/desktop/external-url'
 import { isDesktop } from '@/lib/utils'
@@ -18,10 +20,11 @@ import { linkTarget } from '@/minimalist/lib/links'
 import { relink, useOpenInTask } from '@/minimalist/lib/thread-panel'
 import { getCloudOrigin } from '@/utils/artifact-links'
 
-const REMARK = [remarkGfm]
+const REMARK = [remarkGfm, remarkTaskDocumentLinks]
 const REHYPE = [highlightCode]
 
-const COMPONENTS: Components = {
+const COMPONENTS = {
+	[TASK_DOCUMENT_LINK_TAG]: TaskDocumentLink,
 	a: ({ href, children }) => <ProseLink href={href}>{children}</ProseLink>,
 	pre: ({ children }) => {
 		const artifacts = fenceSource(children, 'task-artifact')
@@ -29,7 +32,7 @@ const COMPONENTS: Components = {
 		const diagram = fenceSource(children, 'mermaid')
 		return diagram === null ? <CodeBlock>{children}</CodeBlock> : <Diagram source={diagram} />
 	},
-}
+} satisfies Components & Record<typeof TASK_DOCUMENT_LINK_TAG, typeof TaskDocumentLink>
 
 export const Prose = memo(function Prose({ text }: { text: string }) {
 	return (

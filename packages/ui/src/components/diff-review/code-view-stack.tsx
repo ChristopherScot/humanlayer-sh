@@ -60,6 +60,9 @@ const CODE_VIEW_ITEM_METRICS = {
 // stack. Also taller lines, restored code padding, and upright (non-italic) type.
 const REVIEW_STACK_UNSAFE_CSS = `${diffLayoutUnsafeCSS}
 	:host {
+		/* Slotted React comments use 50cqi to span the adjacent column. WebKit
+		 * resolves their container units through the host's light-DOM ancestry. */
+		container-type: inline-size;
 		--diffs-line-height: ${CODE_VIEW_ITEM_METRICS.lineHeight}px;
 		--diffs-bg: var(--terminal-bg);
 		--diffs-dark-bg: var(--terminal-bg);
@@ -100,12 +103,6 @@ const REVIEW_STACK_UNSAFE_CSS = `${diffLayoutUnsafeCSS}
 	 * inline token styles; upright type scans better in a review surface. */
 	[data-code] span {
 		font-style: normal !important;
-	}
-	/* Split view puts each side in its own column, so an annotation gets half the
-	 * diff. renderAnnotation widens comment cards into the other column by 50cqi of
-	 * this container (one code column plus one gutter, taking both gutters as equal). */
-	[data-diff-type='split'][data-overflow='wrap'] {
-		container-type: inline-size;
 	}
 	/* Rows holding a card sit above the other column's gutter (z-index 3), which the
 	 * widened card covers. Empty partner rows have no slot. */

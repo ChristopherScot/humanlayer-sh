@@ -37,4 +37,22 @@ describe('WorkOsAccessTokenClaims', () => {
 		expect(() => parseWorkOsAccessTokenClaims({ iss: requiredClaims.iss, sid: requiredClaims.sid })).toThrow()
 		expect(() => parseWorkOsAccessTokenClaims({ ...requiredClaims, permissions: ['posts:read', 1] })).toThrow()
 	})
+
+	it('requires a verified email on the exact configured sign-in domain', () => {
+		const domain = 'example.test'
+		const verifiedClaims = { ...requiredClaims, sign_in_email_verified: true }
+		expect(
+			parseWorkOsAccessTokenClaims({ ...verifiedClaims, sign_in_email: 'tester@Example.Test' }, domain),
+		).toMatchObject({ sub: requiredClaims.sub })
+		expect(() => parseWorkOsAccessTokenClaims(requiredClaims, domain)).toThrow()
+		expect(() =>
+			parseWorkOsAccessTokenClaims({ ...verifiedClaims, sign_in_email: 'tester@example.test.invalid' }, domain),
+		).toThrow()
+		expect(() =>
+			parseWorkOsAccessTokenClaims(
+				{ ...verifiedClaims, sign_in_email: 'tester@example.test', sign_in_email_verified: false },
+				domain,
+			),
+		).toThrow()
+	})
 })

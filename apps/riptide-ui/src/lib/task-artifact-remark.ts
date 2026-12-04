@@ -4,6 +4,7 @@ import {
 	TASK_ARTIFACT_MENTION_PATTERN,
 } from '@/lib/task-artifact-path'
 
+export const TASK_DOCUMENT_LINK_TAG = 'task-document-link'
 export const TASK_ARTIFACT_IMAGE_TAG = 'task-artifact-image'
 export const TASK_ARTIFACT_MENTION_TAG = 'task-artifact-mention'
 
@@ -29,6 +30,23 @@ function decodeUrl(url: string): string {
 function visitNodes(node: MarkdownNode, visitor: (node: MarkdownNode) => void) {
 	visitor(node)
 	for (const child of node.children ?? []) visitNodes(child, visitor)
+}
+
+/** Resolve Markdown document links before URL sanitization or the webview can turn host paths into app routes. */
+export const remarkTaskDocumentLinks = () => (tree: MarkdownNode) => {
+	visitNodes(tree, (node) => {
+		if (node.type !== 'link' || !node.url) return
+		const path = node.url.replace(/^tauri:\/\/localhost\//, '/')
+		if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(path) || /[?#]/.test(path)) return
+		const decoded = decodeUrl(path)
+		const match = /^(.+\.md)(?::([1-9]\d*))?$/i.exec(decoded)
+		if (!match?.[1] || !parseTaskArtifactPath(match[1])) return
+		node.data = {
+			...node.data,
+			hName: TASK_DOCUMENT_LINK_TAG,
+			hProperties: { path: match[1], line: match[2] },
+		}
+	})
 }
 
 /**

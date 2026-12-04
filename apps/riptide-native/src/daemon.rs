@@ -882,6 +882,19 @@ impl DaemonManager {
             }
         }
 
+        // Self-hosted bundles pin their service origins in the daemon binary.
+        if option_env!("RIPTIDE_NATIVE_SELF_HOSTED") == Some("1") {
+            daemon_env.retain(|(key, _)| {
+                !matches!(
+                    key.as_str(),
+                    "RIPTIDE_API_ORIGIN"
+                        | "RIPTIDE_SYNC_ORIGIN"
+                        | "RIPTIDE_APP_ORIGIN"
+                        | "RIPTIDE_CLOUD_ORIGIN"
+                )
+            });
+        }
+
         let daemon_stage = compiled_daemon_stage().map_err(&fail_start)?;
         daemon_env.retain(|(name, _)| name != "RIPTIDE_DAEMON_CHANNEL");
         daemon_env.push((

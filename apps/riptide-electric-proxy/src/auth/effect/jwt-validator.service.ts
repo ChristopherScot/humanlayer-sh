@@ -109,7 +109,7 @@ export const JWTValidatorLive = Layer.effect(
 					})
 
 					const claims = yield* Effect.try({
-						try: () => parseWorkOsAccessTokenClaims(payload),
+						try: () => parseWorkOsAccessTokenClaims(payload, process.env.WORKOS_REQUIRED_EMAIL_DOMAIN),
 						catch: (error) =>
 							new JWTVerificationError({
 								cause: error instanceof Error ? error.message : 'JWT claims schema validation failed',

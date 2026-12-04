@@ -1,6 +1,13 @@
 import type { EnvironmentConfig, EnvironmentName } from '../lib/macros'
 import { createUnauthenticatedApiORPCClient } from '../orpc/client'
-import { isSessionExpired, loadSession, saveSession, type WorkOSSession } from './storage'
+import {
+	accessTokenExpiresAt,
+	withSessionLock,
+	isSessionExpired,
+	loadSession,
+	type saveSession,
+	type WorkOSSession,
+} from './storage'
 import { pollForToken, requestDeviceCodes } from './workos-device-auth'
 
 interface ResolveWorkOSTokenDeps {
@@ -18,11 +25,16 @@ export async function resolveWorkOSToken(
 	envName: EnvironmentName,
 	envConfig: EnvironmentConfig,
 ): Promise<WorkOSSession> {
-	return resolveWorkOSTokenWithDeps(envName, envConfig, {
-		load: loadSession,
-		save: saveSession,
-		refresh: refreshWorkOSToken,
-	})
+	const cached = await loadSession(envName)
+	if (cached && !isSessionExpired(cached)) return cached
+	// Refresh tokens rotate. Re-read under the lock so parallel CLI processes reuse the winner.
+	return withSessionLock(envName, (save) =>
+		resolveWorkOSTokenWithDeps(envName, envConfig, {
+			load: loadSession,
+			save: (_env, session) => save(session),
+			refresh: refreshWorkOSToken,
+		}),
+	)
 }
 
 export async function resolveWorkOSTokenWithDeps(
@@ -39,11 +51,15 @@ export async function resolveWorkOSTokenWithDeps(
 	// 2. If stored but expired, attempt refresh
 	if (stored?.refresh_token) {
 		try {
-			const refreshed = await deps.refresh(envConfig.apiOrigin, stored.refresh_token)
+			const refreshed = await deps.refresh(
+				envConfig.apiOrigin,
+				stored.refresh_token,
+				stored.organization_id || undefined,
+			)
 			const session: WorkOSSession = {
 				access_token: refreshed.accessToken,
 				refresh_token: refreshed.refreshToken,
-				expires_at: Date.now() + 60 * 60 * 1000,
+				expires_at: accessTokenExpiresAt(refreshed.accessToken),
 				user_id: stored.user_id,
 				organization_id: stored.organization_id,
 			}
@@ -58,19 +74,16 @@ export async function resolveWorkOSTokenWithDeps(
 	throw new Error('Not logged in. Run `humanlayer login` first, or pass --token.')
 }
 
-export async function refreshWorkOSToken(apiOrigin: string, refreshToken: string) {
+export async function refreshWorkOSToken(apiOrigin: string, refreshToken: string, organizationId?: string) {
 	const apiClient = createUnauthenticatedApiORPCClient(apiOrigin)
-	return apiClient.auth.token.refresh({ refreshToken })
+	return apiClient.auth.token.refresh({ refreshToken, organizationId })
 }
 
 /**
  * Run the interactive WorkOS device authorization flow.
  * WorkOS shows an org picker in the browser for multi-org users.
  */
-export async function performDeviceAuth(
-	envName: EnvironmentName,
-	envConfig: EnvironmentConfig,
-): Promise<WorkOSSession> {
+export async function performDeviceAuth(envConfig: EnvironmentConfig): Promise<WorkOSSession> {
 	const codes = await requestDeviceCodes(envConfig.workosClientId)
 
 	console.log()
@@ -87,11 +100,10 @@ export async function performDeviceAuth(
 	const session: WorkOSSession = {
 		access_token: result.access_token,
 		refresh_token: result.refresh_token,
-		expires_at: Date.now() + 60 * 60 * 1000,
+		expires_at: accessTokenExpiresAt(result.access_token),
 		user_id: result.user.id,
 		organization_id: result.organization_id,
 	}
-	await saveSession(envName, session)
 
 	console.log(`  Authenticated as ${result.user.email}`)
 	console.log()

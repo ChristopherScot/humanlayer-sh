@@ -1,0 +1,108 @@
+# Running and changing the Schoolhouse HumanLayer pilot
+
+The pilot server runs on a Mac and serves the web app over Tailscale. Engineers can use the web app or the Schoolhouse desktop app. Each engineer signs in and connects a daemon on the computer that will run their coding sessions. That computer needs the repository, its build tools, and Claude or Codex credentials. The server Mac must stay online for the team to use the pilot.
+
+## Connect an engineer’s Mac
+
+1. Connect Tailscale with the engineer’s Schoolhouse identity. Get the pilot Mac’s HTTPS origin from the operator. In the commands below, substitute its actual name for `pilot.example.ts.net`.
+2. Invite the engineer under **Settings → Members**. Have them accept the WorkOS invitation with the invited address, then open the web app on port **8447**. An accepted invite gives them organization membership. They still need a host under their own account to start sessions.
+3. Install the Schoolhouse desktop build described below. Sign in, then check **Settings → Hosts** for an online Mac. Install the application’s normal dependencies on that host before assigning it a task.
+4. For Codex, run the following on that same Mac using the HumanLayer CLI with the `agents auth` command. If both CodeLayer and Fold already report authenticated, skip the login command.
+
+   ```sh
+   humanlayer agents auth codex status
+   humanlayer agents auth codex login
+   ```
+
+   In the desktop app, use **Settings → Agent sign-in → Check both**. The browser can still show **Set up Codex** after a terminal login. Once the host passes the check, select **Continue with Codex**. The checkbox remembers the choice for that host. For Claude, sign in to Claude Code on the host and use the same desktop check.
+
+## How the server fits together
+
+| Port on the pilot Mac’s HTTPS origin | What it serves |
+| --- | --- |
+| 8447 | Task and session web UI (`apps/riptide-ui`) |
+| 8443 | Organization, invites, and web sign-in (`apps/riptide-cloud`) |
+| 8444 | HumanLayer API, including token refresh and integration callbacks |
+| 8445 | Authenticated Electric sync |
+| 8446 | Artifact objects in MinIO |
+
+Tailscale Serve forwards those routes to a loopback Caddy proxy. Caddy checks the Tailscale user’s email domain, serves the two compiled web apps, and forwards the API, sync and artifact requests. The API and sync services also validate the WorkOS identity. The pilot uses Postgres, Electric, Redis and Durable Streams in Docker and a local MinIO process for artifact storage.
+
+**WorkOS settings.** Use the public client ID belonging to this installation. Configure invite-only sign-in and Magic Auth. Register the task UI origin on port 8447 as a web redirect, the cloud URL on port 8443 with `/auth/callback` as the default redirect for invites, and both HTTPS origins as allowed web origins. The desktop redirect is `humanlayer-schoolhouse://oauth/callback`, and its allowed web origin is `tauri://localhost`. macOS uses these last two values to return sign-in to the installed app. Set `WORKOS_REQUIRED_EMAIL_DOMAIN=schoolhouse.world` on the API and Electric proxy for the verified-email restriction.
+
+**What lives on the server Mac.** The root `.env` holds instance configuration. The pilot’s Caddyfile, API launcher, compiled `ui/` and `cloud/` sites, and API/proxy logs live under `.git/local-tools/tailnet/`. The loopback Compose overrides and local tooling live one directory above. The two launchd jobs are `world.schoolhouse.humanlayer-pilot-api` and `world.schoolhouse.humanlayer-pilot-proxy`, with plists in `~/Library/LaunchAgents/`. The Schoolhouse CLI wrapper is in the operator’s `~/.zshrc`. A fork carries the source and desktop build script. Recreating the server also requires provisioning these services, private configuration and data.
+
+From a Schoolhouse tailnet client, check the running pilot with:
+
+```sh
+pilot=https://pilot.example.ts.net
+curl -fsS "$pilot:8444/health"
+curl -fsS -o /dev/null "$pilot:8446/minio/health/live"
+```
+
+On the configured operator Mac, `humanlayer_schoolhouse api auth user organizations list` verifies CLI access to the private instance. If the session has been revoked, run `humanlayer_schoolhouse login`. To set up the wrapper on another development Mac with the patched checkout and pinned Bun on PATH, put this function in the user’s shell config. Set `SCHOOLHOUSE_URL` to the HTTPS origin without a port and `SCHOOLHOUSE_WORKOS_CLIENT_ID` to the public client ID.
+
+```sh
+humanlayer_schoolhouse() (
+  cd "${SCHOOLHOUSE_CHECKOUT:-$HOME/Projects/humanlayer}/apps/cli" || exit 1
+  : "${SCHOOLHOUSE_URL:?Set the pilot HTTPS origin}"
+  export DEV_WORKOS_CLIENT_ID="${SCHOOLHOUSE_WORKOS_CLIENT_ID:?Set the public client ID}"
+  export RIPTIDE_APP_ORIGIN="$SCHOOLHOUSE_URL:8447" RIPTIDE_CLOUD_ORIGIN="$SCHOOLHOUSE_URL:8443"
+  export RIPTIDE_API_ORIGIN="$SCHOOLHOUSE_URL:8444" RIPTIDE_SYNC_ORIGIN="$SCHOOLHOUSE_URL:8445"
+  bun --no-env-file src/index.ts --local "$@"
+)
+```
+
+## Build and install the desktop app
+
+Use macOS with Xcode Command Line Tools, stable Rust, Node, Python 3 and the Bun version pinned in the root package manifest (1.3.14 for this checkout). Set the two example values to your actual pilot URL and public WorkOS client ID, then run these commands from the repository root.
+
+```sh
+export SCHOOLHOUSE_URL=https://pilot.example.ts.net
+export SCHOOLHOUSE_WORKOS_CLIENT_ID=client_EXAMPLE
+bun install --frozen-lockfile
+./scripts/build-schoolhouse-mac.py --root-url "$SCHOOLHOUSE_URL" --layout ports --print-config
+./scripts/build-schoolhouse-mac.py --root-url "$SCHOOLHOUSE_URL" --layout ports
+```
+
+Check the four service origins printed by the first command. The second builds the UI, daemon and native shell, verifies the ad-hoc signature and prints the bundle path. Quit the Schoolhouse app, then use Finder to copy the new bundle from `~/Library/Caches/Schoolhouse-HumanLayer/cargo-target/release/bundle/macos/HumanLayer Schoolhouse.app` into `~/Applications/`. Reopen it and check the online host. Updates are manual. Distribution beyond the pilot would need its own signing, notarization and update process.
+
+## What changed in this checkout
+
+| Area | Change and where to edit it |
+| --- | --- |
+| Server sign-in | The [shared WorkOS claims parser](../packages/schemas/src/effect/workos-access-token.ts), [API token validator](../apps/riptide-api/src/auth/jwt-validator.ts), [refresh handler](../apps/riptide-api/src/orpc/api/auth/token-refresh.ts) and [Electric proxy validator](../apps/riptide-electric-proxy/src/auth/effect/jwt-validator.service.ts) enforce the configured verified email domain on the WorkOS paths. |
+| CLI and artifact uploads | The [CLI auth code](../apps/cli/src/auth) uses the access token’s actual expiry, serializes concurrent refreshes, saves the session atomically and preserves the organization during refresh. This fixes uploads failing between token expiry and the former one-hour cache deadline. |
+| Desktop packaging | The [build script](../scripts/build-schoolhouse-mac.py) embeds matching service origins in the UI and bundled daemon and registers the Schoolhouse deep link. The [native shell](../apps/riptide-native/src) keeps inherited shell URLs from overriding those endpoints and skips the vendor CLI auto-update for this build. |
+| Artifact links | The [task document preview](../apps/riptide-ui/src/components/TaskDocumentLink.tsx) resolves recognized workspace Markdown links against the owning task’s synced artifact and highlights the cited line. A shareable reference should point to the synced artifact. |
+| Diff review | The [diff viewer](../packages/ui/src/components/diff-review/code-view-stack.tsx) sizes split-view comments against the file pane so WebKit keeps the caret and comment controls visible. |
+
+## Make, test and ship a change
+
+1. **Preserve the pilot changes in your fork.** In the existing checkout, use `git status --short`, `git diff` and `git ls-files --others --exclude-standard`. Review and commit the intended source, tests and lockfile on a branch. Check the destination with `git remote -v` before pushing.
+2. **Develop against an isolated stack.** In a separate worktree with development credentials, install the pinned dependencies, use `bun --bun run devstack help`, then `bun --bun run devstack sync --compose --seed` and `bun --bun run riptide`. Docker must be running. The seed step writes to the selected development stack. Use `bun --bun run devstack status` for its routes and API health. The Schoolhouse tailnet routes and production WorkOS settings are separate operator configuration. [Devstack reference](../.claude/skills/test-it-locally/references/devstack.md)
+3. **Test the affected package.** For example, run these from the repository root. For shared changes also run the repository checks in [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+   ```sh
+   (cd apps/cli && bun --bun vitest run test/auth-resolver.test.ts)
+   (cd packages/schemas && bun --bun vitest run test/workos-access-token.test.ts)
+   (cd apps/riptide-ui && bun --bun vitest run test/components/MarkdownRendererFull.task-artifacts.test.tsx)
+   ```
+
+4. **Deploy the component that changed.** The operator’s CLI wrapper runs checkout source directly. For API changes, restart the pilot API job after testing and check `:8444/health`. Sync-validator changes require restarting the Electric proxy process as well. For browser UI changes, build the affected Vite app with the pilot’s public WorkOS ID and service origins, stage its output, then replace the corresponding Caddy-served `ui/` or `cloud/` build. Keep the prior build for rollback. Shared UI or bundled daemon changes also need a new desktop bundle for desktop users.
+5. **Verify through the user’s entry point.** For sign-in, use an invited account and check the organization, then confirm the host can start a session. For an artifact change, open a synced document from its owning task. For a split-diff change, type a draft on each side in the Mac app and discard it.
+
+### Moving the service to GCP
+
+Once the new deployment serves `app.`, `cloud.`, `api.` and `sync.` under a root domain, preview and build against it. Replace the example domain with the deployed one:
+
+```sh
+./scripts/build-schoolhouse-mac.py --root-url https://humanlayer.example.org --layout subdomains --print-config
+./scripts/build-schoolhouse-mac.py --root-url https://humanlayer.example.org --layout subdomains
+```
+
+Pass `--workos-client-id` to both commands if the environment changes. Update web redirect URIs and allowed origins in WorkOS, server-side origins and artifact storage URLs, CLI wrapper origins, and the GitHub and Linear callback registrations. The desktop scheme stays the same. The build command produces a client for that deployment. Provisioning the GCP services and migrating Postgres and artifact data are separate work. The repository’s [self-hosting reference](../.claude/skills/self-host-humanlayer/SKILL.md) describes the service dependencies.
+
+### Keeping a public fork clean
+
+Commit source and sanitized example configuration. Keep the real `.env`, signing keys, integration credentials, daemon credentials, local session stores, logs and task worktrees private. The pilot’s `.git/local-tools/` contains both ordinary launch scripts and sensitive files, so extract only reviewed, parameterized examples when documenting a new deployment. Use an example hostname and synthetic accounts in public docs and tests. Review the staged patch with `git diff --cached` before publishing.

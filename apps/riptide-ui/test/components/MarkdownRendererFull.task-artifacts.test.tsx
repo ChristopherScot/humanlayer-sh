@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render as renderWithProviders, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
@@ -9,6 +10,13 @@ vi.mock('@/hooks/useTaskArtifactUrl', () => ({
 	useTaskArtifactUrl: ({ fileName, taskSlug }: TaskArtifactReference) => {
 		if (fileName.startsWith('missing'))
 			return { artifact: undefined, url: undefined, error: null, isLoading: false }
+		if (fileName === 'stored.md') {
+			return {
+				artifact: { id: 'stored', storage_type: 's3' },
+				url: 'https://s3.test/stored.md',
+				isLoading: false,
+			}
+		}
 		const isImage = fileName.endsWith('.png')
 		return {
 			artifact: { id: `artifact-${fileName}`, task_id: taskSlug === 'other-task' ? 'task-2' : 'task-1' },
@@ -17,6 +25,13 @@ vi.mock('@/hooks/useTaskArtifactUrl', () => ({
 			isLoading: false,
 		}
 	},
+}))
+
+vi.mock('@/hooks/live-queries/useArtifactContent', () => ({
+	useArtifactContent: (id: string | null) => ({
+		content: id === 'artifact-05-structure.md' ? '\n'.repeat(716) + '## Open Questions\nA question' : undefined,
+		isLoading: false,
+	}),
 }))
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
@@ -142,6 +157,59 @@ describe('MarkdownRendererFull task artifacts', () => {
 			'title',
 			"Could not find .humanlayer/tasks/this-task/missing-file.md in the task's artifacts",
 		)
+	})
+
+	test.each(['', 'tauri://localhost'])('opens the linked document at the cited line from %j', async (origin) => {
+		const scroll = vi.fn()
+		const previous = HTMLElement.prototype.scrollIntoView
+		HTMLElement.prototype.scrollIntoView = scroll
+		try {
+			const path = '/Users/example/.humanlayer/workspaces/original/.humanlayer/tasks/original/05-structure.md'
+			renderInSession(`[Open questions](${origin}${path}:717)`)
+			fireEvent.click(await screen.findByRole('button', { name: 'Open questions' }))
+			const heading = await screen.findByText('## Open Questions', { selector: 'mark' })
+			expect(screen.getByRole('dialog')).toHaveAccessibleName('05-structure.md · Line 717')
+			expect(scroll.mock.instances).toContain(heading)
+		} finally {
+			HTMLElement.prototype.scrollIntoView = previous
+		}
+	})
+
+	test('loads a cited line from an object-storage document when clicked', async () => {
+		const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('first\nsecond'))
+		const previousScroll = HTMLElement.prototype.scrollIntoView
+		HTMLElement.prototype.scrollIntoView = vi.fn()
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+		try {
+			render(
+				<QueryClientProvider client={client}>
+					<MarkdownRendererFull content="[Stored](.humanlayer/tasks/original/stored.md:2)" />
+				</QueryClientProvider>,
+			)
+			expect(request).not.toHaveBeenCalled()
+			fireEvent.click(await screen.findByRole('button', { name: 'Stored' }))
+			expect(await screen.findByText('second', { selector: 'mark' })).toBeVisible()
+			expect(request).toHaveBeenCalledWith(
+				'https://s3.test/stored.md',
+				expect.objectContaining({ signal: expect.anything() }),
+			)
+		} finally {
+			request.mockRestore()
+			HTMLElement.prototype.scrollIntoView = previousScroll
+			client.clear()
+		}
+	})
+
+	test('reports a document missing from its named task', async () => {
+		renderInSession('[Missing](.humanlayer/tasks/original/missing.md:717)')
+		fireEvent.click(await screen.findByRole('button', { name: 'Missing' }))
+		expect(await screen.findByText('Could not find this document in the task’s artifacts.')).toBeVisible()
+	})
+
+	test('keeps an HTTPS URL containing a task path as a web link', async () => {
+		const url = 'https://example.test/.humanlayer/tasks/original/05-structure.md'
+		renderInSession(`[Document](${url})`)
+		expect(await screen.findByRole('link', { name: 'Document' })).toHaveAttribute('href', url)
 	})
 
 	test('keeps mentions as text unless requested', async () => {

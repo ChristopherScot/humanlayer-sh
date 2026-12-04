@@ -1,12 +1,12 @@
 import { performDeviceAuth } from '../auth'
-import { saveSession, type WorkOSSession } from '../auth/storage'
+import { accessTokenExpiresAt, saveSession, type WorkOSSession } from '../auth/storage'
 import type { EnvironmentConfig, EnvironmentName } from '../lib/macros'
 import { createApiORPCClient } from '../orpc/client'
 
 export async function loginCommand(envName: EnvironmentName, envConfig: EnvironmentConfig): Promise<void> {
 	try {
 		// Step 1: Device auth does not require WorkOS redirect URI setup.
-		const session = await performDeviceAuth(envName, envConfig)
+		const session = await performDeviceAuth(envConfig)
 		const apiClient = createApiORPCClient(envConfig.apiOrigin, session.access_token)
 
 		// Step 2: List user's organizations
@@ -47,6 +47,7 @@ export async function loginCommand(envName: EnvironmentName, envConfig: Environm
 
 		// Step 4: If the JWT is already scoped to the right org, we're done
 		if (targetOrgId === activeOrganizationId) {
+			await saveSession(envName, session)
 			console.log('  Login successful.')
 			process.exit(0)
 		}
@@ -62,7 +63,7 @@ export async function loginCommand(envName: EnvironmentName, envConfig: Environm
 		const updatedSession: WorkOSSession = {
 			access_token: refreshed.accessToken,
 			refresh_token: refreshed.refreshToken,
-			expires_at: Date.now() + 60 * 60 * 1000,
+			expires_at: accessTokenExpiresAt(refreshed.accessToken),
 			user_id: session.user_id,
 			organization_id: targetOrgId,
 		}

@@ -14,3 +14,22 @@ The `version` committed in `tauri.conf.json`, `package.json`, and `Cargo.toml` i
 - **Coordinated releases**: dispatch beta and prod with `ref` pinned to the same SHA (the base-bump merge SHA to ship exactly the base).
 
 To cut a minor/major, or to line up a prod release: edit the base version in all three files in your PR. Keep them in sync, and pick a version above the latest dev build so derived versions never move backwards.
+
+## Schoolhouse macOS build
+
+From the repository root on a Mac with Xcode Command Line Tools, stable Rust, Node, and the Bun version in `package.json`, install workspace dependencies with `bun install --frozen-lockfile`. Export the public WorkOS client ID from your environment’s dashboard, then build for your pilot’s HTTPS hostname. Replace the example values below.
+
+```sh
+export SCHOOLHOUSE_WORKOS_CLIENT_ID=client_EXAMPLE
+./scripts/build-schoolhouse-mac.py --root-url https://pilot.example.ts.net --layout ports
+```
+
+For a deployment using subdomains, change the root URL. Use the actual domain assigned to your deployment:
+
+```sh
+./scripts/build-schoolhouse-mac.py --root-url https://humanlayer.example.org
+```
+
+The subdomain layout uses `app.`, `cloud.`, `api.` and `sync.` under that domain. Append `--print-config` to preview all four origins. The build takes the public client ID from `SCHOOLHOUSE_WORKOS_CLIENT_ID`. Use `--workos-client-id` to override it for an individual build.
+
+The script prints the path to the ad-hoc-signed `HumanLayer Schoolhouse.app`. Quit any running Schoolhouse copy and copy the new bundle into `~/Applications` using Finder. WorkOS desktop sign-in requires the redirect URI `humanlayer-schoolhouse://oauth/callback` and the web origin `tauri://localhost`. These values stay the same across rebuilds. Configure the web app’s HTTPS sign-in settings separately when its domain changes.

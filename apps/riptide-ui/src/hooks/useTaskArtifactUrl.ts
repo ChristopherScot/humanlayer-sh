@@ -28,7 +28,7 @@ export function useTaskArtifactUrl(reference: TaskArtifactReference) {
 	const scopeValue = scope?.value
 	const normalizedFileName = normalizeWhitespace(fileName)
 
-	const { data: artifactData } = useLiveQuery(
+	const { data: artifactData, isLoading: isMetadataLoading } = useLiveQuery(
 		(q) => {
 			if (!fileName || !scopeColumn || !scopeValue) return undefined
 			return q
@@ -67,6 +67,7 @@ export function useTaskArtifactUrl(reference: TaskArtifactReference) {
 
 	return {
 		artifact,
+		isMetadataLoading,
 		url: downloadUrl?.downloadUrl,
 		error: urlError,
 		isLoading: artifact?.storage_type === 's3' && isUrlLoading,

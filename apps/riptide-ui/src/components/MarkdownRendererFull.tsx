@@ -19,10 +19,13 @@ import {
 
 import { PierreCodeFence } from '@/components/PierreCodeFence'
 import { TaskArtifactMarkdownElement } from '@/components/TaskArtifactInline'
+import { TaskDocumentLink } from '@/components/TaskDocumentLink'
 import { TaskArtifactViewer } from '@/components/TaskArtifactViewer'
 import { openExternalUrl } from '@/integrations/desktop/external-url'
 import {
 	remarkTaskArtifactImages,
+	remarkTaskDocumentLinks,
+	TASK_DOCUMENT_LINK_TAG,
 	remarkTaskArtifactMentions,
 	TASK_ARTIFACT_IMAGE_TAG,
 	TASK_ARTIFACT_MENTION_TAG,
@@ -117,7 +120,7 @@ function buildRemarkPlugins({
 	const plugins: PluggableList = Object.values(defaultRemarkPlugins)
 	if (preserveSingleLineBreaks) plugins.push(remarkBreaks)
 	if (preserveXmlTags) plugins.push(preserveRawNodeLineBreaks)
-	plugins.push(remarkTaskArtifactImages)
+	plugins.push(remarkTaskArtifactImages, remarkTaskDocumentLinks)
 	if (artifactMentions) plugins.push(remarkTaskArtifactMentions)
 	return plugins
 }
@@ -144,9 +147,10 @@ function allowTaskArtifactTags(sanitize: Pluggable | undefined): Pluggable | und
 		plugin,
 		{
 			...schema,
-			tagNames: [...tagNames, TASK_ARTIFACT_IMAGE_TAG, TASK_ARTIFACT_MENTION_TAG],
+			tagNames: [...tagNames, TASK_DOCUMENT_LINK_TAG, TASK_ARTIFACT_IMAGE_TAG, TASK_ARTIFACT_MENTION_TAG],
 			attributes: {
 				...attributes,
+				[TASK_DOCUMENT_LINK_TAG]: ['path', 'line'],
 				[TASK_ARTIFACT_IMAGE_TAG]: ['path', 'alt'],
 				[TASK_ARTIFACT_MENTION_TAG]: ['path'],
 			},
@@ -201,6 +205,7 @@ const components: Components = {
 	img({ node: _node, ...props }) {
 		return <img {...props} />
 	},
+	[TASK_DOCUMENT_LINK_TAG]: TaskDocumentLink,
 	[TASK_ARTIFACT_IMAGE_TAG]: TaskArtifactMarkdownElement,
 	[TASK_ARTIFACT_MENTION_TAG]: TaskArtifactMarkdownElement,
 	// Routes mermaid/task-artifact fences to their custom renderers (the data-block clone

@@ -1,6 +1,12 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import * as NodePath from '@effect/platform-node/NodePath'
+import { ProperLockfile, ProperLockfileLive } from '@humanlayer/effect-proper-lockfile'
+import { decodeJwtPayload, writeJsonFileAtomic } from '@humanlayer/session-sdk-base'
+import { Effect } from 'effect'
 
 import type { EnvironmentName } from '../lib/macros'
 
@@ -20,9 +26,32 @@ export interface WorkOSSession {
 	organization_id: string
 }
 
-export async function saveSession(env: EnvironmentName, session: WorkOSSession): Promise<void> {
-	await mkdir(credentialsDir(), { recursive: true })
-	await writeFile(sessionFile(env), JSON.stringify(session, null, 2))
+export async function withSessionLock<T>(
+	env: EnvironmentName,
+	action: (save: (session: WorkOSSession) => Promise<void>) => Promise<T>,
+): Promise<T> {
+	const path = sessionFile(env)
+	await mkdir(credentialsDir(), { recursive: true, mode: 0o700 })
+	return Effect.runPromise(
+		Effect.gen(function* () {
+			const locks = yield* ProperLockfile
+			return yield* locks.withLock(
+				{ path, realPath: false, retries: 150, retryDelay: '100 millis' },
+				Effect.tryPromise({
+					try: () => action((session) => writeJsonFileAtomic(path, session)),
+					catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+				}),
+			)
+		}).pipe(
+			Effect.provide(ProperLockfileLive),
+			Effect.provide(NodeFileSystem.layer),
+			Effect.provide(NodePath.layer),
+		),
+	)
+}
+
+export function saveSession(env: EnvironmentName, session: WorkOSSession): Promise<void> {
+	return withSessionLock(env, (save) => save(session))
 }
 
 export async function loadSession(env: EnvironmentName): Promise<WorkOSSession | null> {
@@ -40,19 +69,31 @@ export async function loadSession(env: EnvironmentName): Promise<WorkOSSession |
 		) {
 			return data as WorkOSSession
 		}
-		// Corrupted file — remove it
-		await rm(sessionFile(env), { force: true })
 	} catch {
-		await rm(sessionFile(env), { force: true })
+		// A missing or unreadable session cannot be reused.
 	}
 	return null
 }
 
 export async function clearSession(env: EnvironmentName): Promise<void> {
-	await rm(sessionFile(env), { force: true })
+	await withSessionLock(env, () => rm(sessionFile(env), { force: true }))
+}
+
+/** The exp claim schedules refresh; the server validates the token on each request. */
+export function accessTokenExpiresAt(token: string): number {
+	const { exp } = decodeJwtPayload(token)
+	if (typeof exp !== 'number' || !Number.isSafeInteger(exp) || exp <= 0) {
+		throw new Error('WorkOS access token is missing a valid expiration')
+	}
+	return exp * 1000
 }
 
 export function isSessionExpired(session: WorkOSSession): boolean {
-	const bufferMs = 5 * 60 * 1000 // 5 minute buffer
-	return Date.now() >= session.expires_at - bufferMs
+	try {
+		// Older CLI versions persisted a one-hour estimate even for five-minute JWTs.
+		const expiresAt = Math.min(session.expires_at, accessTokenExpiresAt(session.access_token))
+		return Date.now() >= expiresAt - 30_000
+	} catch {
+		return true
+	}
 }
