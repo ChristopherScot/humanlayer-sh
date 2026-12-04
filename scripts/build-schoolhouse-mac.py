@@ -29,6 +29,19 @@ def root_host(value):
     return parts.hostname
 
 
+def checkout_workos_client_id():
+    dotenv = ROOT / ".env"
+    if not dotenv.is_file():
+        return None
+    # Parse the file as data. Only the public ID crosses into the build configuration.
+    reader = (
+        "const { parseEnv } = require('node:util');"
+        "const { readFileSync } = require('node:fs');"
+        "process.stdout.write(parseEnv(readFileSync(process.argv[1], 'utf8')).WORKOS_CLIENT_ID ?? '');"
+    )
+    return subprocess.check_output(["node", "-e", reader, str(dotenv)], text=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root-url", required=True, type=root_host,
@@ -36,11 +49,16 @@ def main():
     parser.add_argument("--layout", choices=["ports", "subdomains"], default="subdomains",
                         help="subdomains (app, cloud, api, sync) or the Schoolhouse tailnet ports")
     parser.add_argument("--workos-client-id", default=os.environ.get("SCHOOLHOUSE_WORKOS_CLIENT_ID"),
-                        help="public WorkOS client ID (defaults to SCHOOLHOUSE_WORKOS_CLIENT_ID)")
+                        help="public WorkOS client ID (defaults to SCHOOLHOUSE_WORKOS_CLIENT_ID, then WORKOS_CLIENT_ID in the root .env)")
     parser.add_argument("--print-config", action="store_true", help="show the public build settings and exit")
     args = parser.parse_args()
+    if args.workos_client_id is None:
+        try:
+            args.workos_client_id = checkout_workos_client_id()
+        except (OSError, subprocess.CalledProcessError):
+            parser.error("reading the root .env requires Node.js with util.parseEnv; alternatively pass --workos-client-id")
     if not args.workos_client_id:
-        parser.error("set SCHOOLHOUSE_WORKOS_CLIENT_ID or pass --workos-client-id")
+        parser.error("set WORKOS_CLIENT_ID in the root .env, export SCHOOLHOUSE_WORKOS_CLIENT_ID, or pass --workos-client-id")
     if not re.fullmatch(r"client_[a-zA-Z0-9]+", args.workos_client_id):
         parser.error("expected a public WorkOS client ID starting with client_")
     origins = {

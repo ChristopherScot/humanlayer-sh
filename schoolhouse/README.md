@@ -55,11 +55,10 @@ humanlayer_schoolhouse() (
 
 ## Build and install the desktop app
 
-Use macOS with Xcode Command Line Tools, stable Rust, Node, Python 3 and the Bun version pinned in the root package manifest (1.3.14 for this checkout). Set the two example values to your actual pilot URL and public WorkOS client ID, then run these commands from the repository root.
+Use macOS with Xcode Command Line Tools, stable Rust, Node, Python 3 and the Bun version pinned in the root package manifest (1.3.14 for this checkout). The build reads the public `WORKOS_CLIENT_ID` already configured in the pilot checkout’s Git-ignored root `.env`. For a new checkout, set that field to the literal public client ID from your WorkOS dashboard. You can also export `SCHOOLHOUSE_WORKOS_CLIENT_ID` for a shell override, or pass `--workos-client-id` for a single build. Run these commands from the repository root with your actual pilot URL.
 
 ```sh
 export SCHOOLHOUSE_URL=https://pilot.example.ts.net
-export SCHOOLHOUSE_WORKOS_CLIENT_ID=client_EXAMPLE
 bun install --frozen-lockfile
 ./scripts/build-schoolhouse-mac.py --root-url "$SCHOOLHOUSE_URL" --layout ports --print-config
 ./scripts/build-schoolhouse-mac.py --root-url "$SCHOOLHOUSE_URL" --layout ports
