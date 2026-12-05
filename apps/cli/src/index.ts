@@ -12,17 +12,17 @@ import { daemonLaunchCommand } from './commands/daemon-launch'
 import { loginCommand } from './commands/login'
 import { logoutCommand } from './commands/logout'
 import { BUILD_VERSION, type EnvironmentName, resolveEnvironmentConfig } from './lib/macros'
-import { schoolhouseBuild } from './lib/schoolhouse'
+import { selfHostedBuild } from './lib/self-hosted'
 
 const program = new Command()
 	.name('humanlayer')
 	.description('HumanLayer CLI — manage daemons and authentication')
 	.version(BUILD_VERSION, '-v, --version', 'Display CLI version')
 
-if (schoolhouseBuild) {
+if (selfHostedBuild) {
 	// Existing skills pass these flags. This distribution always targets its compiled instance.
 	for (const flag of ['--beta', '--dev', '--local']) {
-		program.option(flag, 'Compatibility flag; uses the configured Schoolhouse instance')
+		program.option(flag, 'Compatibility flag; uses the configured self-hosted instance')
 	}
 } else {
 	program
@@ -32,7 +32,7 @@ if (schoolhouseBuild) {
 }
 
 function getEnv(): EnvironmentName {
-	if (schoolhouseBuild) return 'local'
+	if (selfHostedBuild) return 'local'
 	const opts = program.opts<{ beta?: boolean; dev?: boolean; local?: boolean }>()
 	if (opts.local) return 'local'
 	if (opts.dev) return 'dev'

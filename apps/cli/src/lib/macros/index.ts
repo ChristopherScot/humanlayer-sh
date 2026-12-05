@@ -1,4 +1,4 @@
-import { schoolhouseBuild } from '../schoolhouse'
+import { selfHostedBuild } from '../self-hosted'
 import {
 	BetaApiOriginMacro,
 	BetaAppOriginMacro,
@@ -98,7 +98,7 @@ const ENV_CONFIGS: Record<EnvironmentName, EnvironmentConfig | undefined> = {
  * not baked into this build.
  */
 export function resolveEnvironmentConfigOrNull(env: EnvironmentName): EnvironmentConfig | undefined {
-	if (schoolhouseBuild) return env === 'local' ? schoolhouseBuild.config : undefined
+	if (selfHostedBuild) return env === 'local' ? selfHostedBuild.config : undefined
 	const base = ENV_CONFIGS[env]
 	if (!base) return undefined
 

@@ -39,7 +39,7 @@ A build from source sends nothing to us: Sentry, PostHog, and the WorkOS client 
 
 ## Self-hosting
 
-For the Schoolhouse pilot, see the [setup, desktop build and maintenance guide](schoolhouse/README.md).
+For a custom deployment, see the [self-hosted desktop and CLI build guide](apps/riptide-native/README.md#self-hosted-macos-build).
 
 HumanLayer Cloud runs this code on AWS. [`.claude/skills/self-host-humanlayer/`](.claude/skills/self-host-humanlayer/SKILL.md) holds a reference copy of our Pulumi stacks and GitHub Actions workflows, with every secret and HumanLayer-specific value replaced by a placeholder. It also covers the services, the order to deploy them in, and what you must change. Open it in Claude Code, or another agent that reads skills, and ask it to help you self-host HumanLayer.
 

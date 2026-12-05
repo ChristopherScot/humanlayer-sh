@@ -42,29 +42,32 @@ curl -fsS -o /dev/null "$pilot:8446/minio/health/live"
 
 ## Build and install the desktop app and CLI
 
-Use macOS with Xcode Command Line Tools, stable Rust, Node, Python 3 and the Bun version pinned in the root package manifest (1.3.14 for this checkout). The build reads the public `WORKOS_CLIENT_ID` already configured in the pilot checkout’s Git-ignored root `.env`. For a new checkout, set that field to the literal public client ID from your WorkOS dashboard. You can also export `SCHOOLHOUSE_WORKOS_CLIENT_ID` for a shell override, or pass `--workos-client-id` for a single build. Run these commands from the repository root with your actual pilot URL.
+Use macOS with Xcode Command Line Tools, stable Rust, Node, Python 3 and the Bun version pinned in the root package manifest (1.3.14 for this checkout). The build reads the public `WORKOS_CLIENT_ID` already configured in the pilot checkout’s Git-ignored root `.env`. For a new checkout, set that field to the literal public client ID from your WorkOS dashboard. You can also export `WORKOS_CLIENT_ID` for a shell override, or pass `--workos-client-id` for a single build. Run these commands from the repository root with your actual pilot URL.
 
 ```sh
 export SCHOOLHOUSE_URL=https://pilot.example.ts.net
 bun install --frozen-lockfile
-./scripts/build-schoolhouse-mac.py --root-url "$SCHOOLHOUSE_URL" --layout ports --print-config
-./scripts/build-schoolhouse-mac.py --root-url "$SCHOOLHOUSE_URL" --layout ports
+set -- --root-url "$SCHOOLHOUSE_URL" --layout ports \
+  --app-name "HumanLayer Schoolhouse" --bundle-id world.schoolhouse.humanlayer \
+  --deep-link-scheme humanlayer-schoolhouse
+./scripts/build-self-hosted-mac.py "$@" --print-config
+./scripts/build-self-hosted-mac.py "$@"
 ```
 
-Check the four service origins printed by the first command. The second builds the desktop app and a standalone `humanlayer` CLI for the build Mac’s architecture. It embeds the same service origins and public WorkOS client ID in both and prints both output paths. Quit the Schoolhouse app, then use Finder to copy the new bundle from `~/Library/Caches/Schoolhouse-HumanLayer/cargo-target/release/bundle/macos/HumanLayer Schoolhouse.app` into `~/Applications/`. Reopen it and check the online host. Updates are manual. Distribution beyond the pilot would need its own signing, notarization and update process.
+Check the four service origins printed by the first command. These identity options preserve the pilot's installed app and registered WorkOS callback. The second script invocation builds the desktop app and a standalone `humanlayer` CLI for the build Mac’s architecture. It embeds the same service origins and public WorkOS client ID in both and prints both output paths. Quit the Schoolhouse app, then use Finder to copy `HumanLayer Schoolhouse.app` from the printed output directory into `~/Applications/`. Reopen it and check the online host. Updates are manual. Distribution beyond the pilot would need its own signing, notarization and update process.
 
 Give engineers the CLI executable alongside the app. They can run it on a Mac of the same architecture with access to the deployment. On the build Mac, install the executable with the commands below. On another Mac, substitute the path to the copy you received.
 
 ```sh
 mkdir -p "$HOME/.local/bin"
-install -m 755 "$HOME/Library/Caches/Schoolhouse-HumanLayer/cargo-target/release/bundle/macos/humanlayer" "$HOME/.local/bin/"
+install -m 755 "/path/from/build/output/humanlayer" "$HOME/.local/bin/"
 export PATH="$HOME/.local/bin:$PATH"
 command -v humanlayer
 humanlayer login
 humanlayer api auth user organizations list
 ```
 
-If another HumanLayer CLI is installed, put `~/.local/bin` first in your login shell’s PATH, after any Node version manager setup. Check that `command -v humanlayer` prints the path you just installed. Existing skills can then call `humanlayer` from any directory. The Schoolhouse build accepts the `--dev`, `--beta` and `--local` flags used by existing commands. They all target the instance selected at build time. The executable includes its runtime and deployment settings. Each engineer signs in once per deployment. Rebuilds for the same API origin and public client ID reuse the stored session. The older `humanlayer_schoolhouse` shell function has its own login cache.
+If another HumanLayer CLI is installed, put `~/.local/bin` first in your login shell’s PATH, after any Node version manager setup. Check that `command -v humanlayer` prints the path you just installed. Existing skills can then call `humanlayer` from any directory. The Schoolhouse build accepts the `--dev`, `--beta` and `--local` flags used by existing commands. They all target the instance selected at build time. The executable includes its runtime and deployment settings. Engineers upgrading from the original pilot CLI need to sign in once with the new build. Rebuilds for the same API origin and public client ID reuse the stored session. The older `humanlayer_schoolhouse` shell function has its own login cache.
 
 ## What changed in this checkout
 
@@ -72,7 +75,7 @@ If another HumanLayer CLI is installed, put `~/.local/bin` first in your login s
 | --- | --- |
 | Server sign-in | The [shared WorkOS claims parser](../packages/schemas/src/effect/workos-access-token.ts), [API token validator](../apps/riptide-api/src/auth/jwt-validator.ts), [refresh handler](../apps/riptide-api/src/orpc/api/auth/token-refresh.ts) and [Electric proxy validator](../apps/riptide-electric-proxy/src/auth/effect/jwt-validator.service.ts) enforce the configured verified email domain on the WorkOS paths. |
 | CLI and artifact uploads | The [CLI auth code](../apps/cli/src/auth) uses the access token’s actual expiry, serializes concurrent refreshes, saves the session atomically and preserves the organization during refresh. This fixes uploads failing between token expiry and the former one-hour cache deadline. |
-| Desktop packaging | The [build script](../scripts/build-schoolhouse-mac.py) embeds matching service origins in the UI and bundled daemon and registers the Schoolhouse deep link. The [native shell](../apps/riptide-native/src) keeps inherited shell URLs from overriding those endpoints and skips the vendor CLI auto-update for this build. |
+| Desktop packaging | The [build script](../scripts/build-self-hosted-mac.py) embeds matching service origins in the UI and bundled daemon and registers the Schoolhouse deep link. The [native shell](../apps/riptide-native/src) keeps inherited shell URLs from overriding those endpoints and skips the vendor CLI auto-update for this build. |
 | Artifact links | The [task document preview](../apps/riptide-ui/src/components/TaskDocumentLink.tsx) resolves recognized workspace Markdown links against the owning task’s synced artifact and highlights the cited line. A shareable reference should point to the synced artifact. |
 | Diff review | The [diff viewer](../packages/ui/src/components/diff-review/code-view-stack.tsx) sizes split-view comments against the file pane so WebKit keeps the caret and comment controls visible. |
 
@@ -96,8 +99,11 @@ If another HumanLayer CLI is installed, put `~/.local/bin` first in your login s
 Once the new deployment serves `app.`, `cloud.`, `api.` and `sync.` under a root domain, preview and build against it. Replace the example domain with the deployed one:
 
 ```sh
-./scripts/build-schoolhouse-mac.py --root-url https://humanlayer.example.org --layout subdomains --print-config
-./scripts/build-schoolhouse-mac.py --root-url https://humanlayer.example.org --layout subdomains
+set -- --root-url https://humanlayer.example.org \
+  --app-name "HumanLayer Schoolhouse" --bundle-id world.schoolhouse.humanlayer \
+  --deep-link-scheme humanlayer-schoolhouse
+./scripts/build-self-hosted-mac.py "$@" --print-config
+./scripts/build-self-hosted-mac.py "$@"
 ```
 
 Pass `--workos-client-id` to both commands if the environment changes. Update web redirect URIs and allowed origins in WorkOS, server-side origins and artifact storage URLs, and the GitHub and Linear callback registrations. The desktop scheme stays the same. The build command produces both clients for that deployment. Provisioning the GCP services and migrating Postgres and artifact data are separate work. The repository’s [self-hosting reference](../.claude/skills/self-host-humanlayer/SKILL.md) describes the service dependencies.

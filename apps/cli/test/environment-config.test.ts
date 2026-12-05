@@ -59,7 +59,7 @@ describe('resolveEnvironmentConfigOrNull', () => {
 		})
 	})
 
-	test('pins the Schoolhouse endpoints even in a shell configured for another deployment', async () => {
+	test('pins the self-hosted endpoints even in a shell configured for another deployment', async () => {
 		const config = {
 			workosClientId: 'client_example',
 			apiOrigin: 'https://api.example.org',
@@ -67,7 +67,7 @@ describe('resolveEnvironmentConfigOrNull', () => {
 			cloudOrigin: 'https://cloud.example.org',
 			appOrigin: 'https://app.example.org',
 		}
-		vi.stubGlobal('__SCHOOLHOUSE_BUILD__', { config, sessionScope: 'schoolhouse-test' })
+		vi.stubGlobal('__SELF_HOSTED_BUILD__', { config, sessionScope: 'self-hosted-test' })
 		const { resolveEnvironmentConfigOrNull } = await import('../src/lib/macros')
 
 		expect(resolveEnvironmentConfigOrNull('local')).toEqual(config)

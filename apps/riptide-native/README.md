@@ -15,20 +15,18 @@ The `version` committed in `tauri.conf.json`, `package.json`, and `Cargo.toml` i
 
 To cut a minor/major, or to line up a prod release: edit the base version in all three files in your PR. Keep them in sync, and pick a version above the latest dev build so derived versions never move backwards.
 
-## Schoolhouse macOS build
+## Self-hosted macOS build
 
-From the repository root on a Mac with Xcode Command Line Tools, stable Rust, Node, and the Bun version in `package.json`, install workspace dependencies with `bun install --frozen-lockfile`. Set `WORKOS_CLIENT_ID` once in the checkout’s Git-ignored root `.env` to the public client ID from your WorkOS dashboard. The existing pilot checkout already has this setting. Build for your pilot’s HTTPS hostname (replace the example below).
-
-```sh
-./scripts/build-schoolhouse-mac.py --root-url https://pilot.example.ts.net --layout ports
-```
-
-For a deployment using subdomains, change the root URL. Use the actual domain assigned to your deployment:
+From the repository root on a Mac with Xcode Command Line Tools, stable Rust, Python 3, Node, and the Bun version pinned in `package.json`, run `bun install --frozen-lockfile` and build against your deployment's HTTPS hostname. Use the public WorkOS client ID for that deployment.
 
 ```sh
-./scripts/build-schoolhouse-mac.py --root-url https://humanlayer.example.org
+./scripts/build-self-hosted-mac.py --root-url https://humanlayer.example.org --workos-client-id client_example
 ```
 
-The subdomain layout uses `app.`, `cloud.`, `api.` and `sync.` under that domain. Append `--print-config` to preview all four origins. An exported `SCHOOLHOUSE_WORKOS_CLIENT_ID` overrides the checkout setting. An explicit `--workos-client-id` takes precedence over both.
+The default layout uses the `app.`, `cloud.`, `api.`, and `sync.` subdomains. With `--layout ports`, the same host serves those four origins on ports 8447, 8443, 8444, and 8445, respectively. You can override any origin with its `--app-origin`, `--cloud-origin`, `--api-origin`, or `--sync-origin` option. If you pass all four, you can omit `--root-url`. Append `--print-config` to check the origins and WorkOS callback before building.
 
-The script produces the ad-hoc-signed `HumanLayer Schoolhouse.app` and a standalone `humanlayer` CLI alongside it. See the [Schoolhouse setup guide](../../schoolhouse/README.md#build-and-install-the-desktop-app-and-cli) for CLI installation and sign-in. Quit any running Schoolhouse copy and copy the new bundle into `~/Applications` using Finder. WorkOS desktop sign-in requires the redirect URI `humanlayer-schoolhouse://oauth/callback` and the web origin `tauri://localhost`. These values stay the same across rebuilds. Configure the web app’s HTTPS sign-in settings separately when its domain changes.
+The explicit `--workos-client-id` takes precedence over `WORKOS_CLIENT_ID` in the shell and the Git-ignored root `.env`, in that order. The build embeds the public client ID and service origins in both clients.
+
+The script prints the paths to the ad-hoc-signed `HumanLayer Self-Hosted.app` and standalone `humanlayer` executable. Each distinct build configuration has its own output directory, so keep the app and CLI from the same directory together. Copy the app into `~/Applications` and put the CLI on your `PATH`. Then run `humanlayer login`. The CLI keeps a separate session for each API origin and WorkOS client ID.
+
+For desktop login, register `humanlayer-self-hosted://oauth/callback` as a redirect URI in WorkOS and add `tauri://localhost` as an allowed web origin. To preserve an existing desktop install's identity or keep multiple deployments installed, use `--app-name`, `--bundle-id`, and `--deep-link-scheme`. Register the corresponding callback shown by `--print-config`.

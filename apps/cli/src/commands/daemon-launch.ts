@@ -6,7 +6,7 @@ import { ORPCError } from '@orpc/client'
 import { resolveWorkOSToken } from '../auth'
 import { getHostId } from '../lib/host-id'
 import type { EnvironmentConfig, EnvironmentName } from '../lib/macros'
-import { schoolhouseBuild } from '../lib/schoolhouse'
+import { selfHostedBuild } from '../lib/self-hosted'
 import { createApiORPCClient, createUnauthenticatedApiORPCClient } from '../orpc/client'
 import {
 	isSelfUpdateDisabled,
@@ -23,7 +23,7 @@ interface DaemonLaunchOptions {
 }
 
 export function loginCommandForEnvironment(envName: EnvironmentName): string {
-	return schoolhouseBuild || envName === 'prod' ? 'humanlayer login' : `humanlayer --${envName} login`
+	return selfHostedBuild || envName === 'prod' ? 'humanlayer login' : `humanlayer --${envName} login`
 }
 
 export function environmentFlagForEnvironment(envName: EnvironmentName): string | null {
@@ -104,7 +104,7 @@ export async function daemonLaunchCommand(
 		process.env.RIPTIDE_CLOUD_ORIGIN = envConfig.cloudOrigin
 		process.env.RIPTIDE_APP_ORIGIN = envConfig.appOrigin
 		const selfUpdateDisabled = isSelfUpdateDisabled(
-			Boolean(schoolhouseBuild) || options.selfUpdate === false,
+			Boolean(selfHostedBuild) || options.selfUpdate === false,
 			process.env,
 		)
 		if (selfUpdateDisabled) {

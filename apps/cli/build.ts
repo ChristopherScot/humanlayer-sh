@@ -22,14 +22,14 @@ type TargetKey = keyof typeof TARGETS
 const { values } = parseArgs({
 	options: {
 		target: { type: 'string' },
-		'schoolhouse-outfile': { type: 'string' },
+		'self-hosted-outfile': { type: 'string' },
 		all: { type: 'boolean', default: false },
 	},
 })
 
 // Environment config is now handled by Bun macros (src/lib/macros/).
 // The macros read BETA_* and PROD_* env vars at build time.
-// The Schoolhouse distribution uses its own fixed configuration and session namespace.
+// The self-hosted distribution uses its own fixed configuration and session namespace.
 const define: Record<string, string> = {}
 
 // This binary embeds the daemon, so it bakes the daemon's origin macros too — and it does so
@@ -46,12 +46,12 @@ if (process.env.BUILD_TYPE) {
 	}
 }
 
-const schoolhouseOutfile = values['schoolhouse-outfile']
-if (schoolhouseOutfile !== undefined) {
-	if (!schoolhouseOutfile || values.all) throw new Error('--schoolhouse-outfile requires a path and a single target')
+const selfHostedOutfile = values['self-hosted-outfile']
+if (selfHostedOutfile !== undefined) {
+	if (!selfHostedOutfile || values.all) throw new Error('--self-hosted-outfile requires a path and a single target')
 	function required(key: string) {
 		const value = process.env[key]
-		if (!value) throw new Error(`Missing ${key} for Schoolhouse build`)
+		if (!value) throw new Error(`Missing ${key} for self-hosted build`)
 		return value
 	}
 	const config = {
@@ -64,7 +64,7 @@ if (schoolhouseOutfile !== undefined) {
 	const scope = createHash('sha256')
 		.update(JSON.stringify([config.apiOrigin, config.workosClientId]))
 		.digest('hex')
-	define.__SCHOOLHOUSE_BUILD__ = JSON.stringify({ config, sessionScope: `schoolhouse-${scope}` })
+	define.__SELF_HOSTED_BUILD__ = JSON.stringify({ config, sessionScope: `self-hosted-${scope}` })
 }
 
 if (process.env.BUILD_VERSION) {
@@ -73,10 +73,10 @@ if (process.env.BUILD_VERSION) {
 
 async function buildTarget(key: string, config: { target: Bun.Build.CompileTarget; outfile: string }) {
 	console.error(`Building ${key}...`)
-	const outfile = schoolhouseOutfile ?? config.outfile
+	const outfile = selfHostedOutfile ?? config.outfile
 	const result = await Bun.build({
 		entrypoints: ['./src/index.ts'],
-		compile: { target: config.target, outfile, autoloadDotenv: !schoolhouseOutfile },
+		compile: { target: config.target, outfile, autoloadDotenv: !selfHostedOutfile },
 		define,
 		plugins: [embedPhotonWasmPlugin],
 	})
