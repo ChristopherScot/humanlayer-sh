@@ -123,7 +123,7 @@ def main():
         run([NATIVE / "node_modules/.bin/tauri", "build", "--bundles", "app"], stage)
         bundle = Path(env["CARGO_TARGET_DIR"]) / "release/bundle/macos" / (PRODUCT + ".app")
         run(["codesign", "--verify", "--deep", "--strict", bundle], stage)
-        cli = bundle.parent / "humanlayer-schoolhouse"
+        cli = bundle.parent / "humanlayer"
         with tempfile.TemporaryDirectory(dir=cli.parent) as cli_stage:
             executable = Path(cli_stage) / cli.name
             run([bun, "--no-env-file", "build.ts", "--schoolhouse-outfile", executable], ROOT / "apps/cli")

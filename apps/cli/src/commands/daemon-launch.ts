@@ -23,8 +23,7 @@ interface DaemonLaunchOptions {
 }
 
 export function loginCommandForEnvironment(envName: EnvironmentName): string {
-	if (schoolhouseBuild) return 'humanlayer-schoolhouse login'
-	return envName === 'prod' ? 'humanlayer login' : `humanlayer --${envName} login`
+	return schoolhouseBuild || envName === 'prod' ? 'humanlayer login' : `humanlayer --${envName} login`
 }
 
 export function environmentFlagForEnvironment(envName: EnvironmentName): string | null {

@@ -12,14 +12,19 @@ import { daemonLaunchCommand } from './commands/daemon-launch'
 import { loginCommand } from './commands/login'
 import { logoutCommand } from './commands/logout'
 import { BUILD_VERSION, type EnvironmentName, resolveEnvironmentConfig } from './lib/macros'
-import { cliName, schoolhouseBuild } from './lib/schoolhouse'
+import { schoolhouseBuild } from './lib/schoolhouse'
 
 const program = new Command()
-	.name(cliName)
+	.name('humanlayer')
 	.description('HumanLayer CLI — manage daemons and authentication')
 	.version(BUILD_VERSION, '-v, --version', 'Display CLI version')
 
-if (!schoolhouseBuild) {
+if (schoolhouseBuild) {
+	// Existing skills pass these flags. This distribution always targets its compiled instance.
+	for (const flag of ['--beta', '--dev', '--local']) {
+		program.option(flag, 'Compatibility flag; uses the configured Schoolhouse instance')
+	}
+} else {
 	program
 		.option('--beta', 'Use the beta environment (default until prod is available)')
 		.option('--dev', 'Use the dev environment')

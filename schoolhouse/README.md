@@ -14,7 +14,7 @@ The pilot server runs on a Mac and serves the web app over Tailscale. Engineers 
    humanlayer agents auth codex login
    ```
 
-   The desktop provider check currently looks for an executable named `humanlayer`, so keep the upstream CLI installed for that check. In the desktop app, use **Settings → Agent sign-in → Check both**. The browser can still show **Set up Codex** after a terminal login. Once the host passes the check, select **Continue with Codex**. The checkbox remembers the choice for that host. For Claude, sign in to Claude Code on the host and use the same desktop check.
+   In the desktop app, use **Settings → Agent sign-in → Check both**. The browser can still show **Set up Codex** after a terminal login. Once the host passes the check, select **Continue with Codex**. The checkbox remembers the choice for that host. For Claude, sign in to Claude Code on the host and use the same desktop check.
 
 ## How the server fits together
 
@@ -51,18 +51,20 @@ bun install --frozen-lockfile
 ./scripts/build-schoolhouse-mac.py --root-url "$SCHOOLHOUSE_URL" --layout ports
 ```
 
-Check the four service origins printed by the first command. The second builds the desktop app and a standalone `humanlayer-schoolhouse` CLI for the build Mac’s architecture. It embeds the same service origins and public WorkOS client ID in both and prints both output paths. Quit the Schoolhouse app, then use Finder to copy the new bundle from `~/Library/Caches/Schoolhouse-HumanLayer/cargo-target/release/bundle/macos/HumanLayer Schoolhouse.app` into `~/Applications/`. Reopen it and check the online host. Updates are manual. Distribution beyond the pilot would need its own signing, notarization and update process.
+Check the four service origins printed by the first command. The second builds the desktop app and a standalone `humanlayer` CLI for the build Mac’s architecture. It embeds the same service origins and public WorkOS client ID in both and prints both output paths. Quit the Schoolhouse app, then use Finder to copy the new bundle from `~/Library/Caches/Schoolhouse-HumanLayer/cargo-target/release/bundle/macos/HumanLayer Schoolhouse.app` into `~/Applications/`. Reopen it and check the online host. Updates are manual. Distribution beyond the pilot would need its own signing, notarization and update process.
 
 Give engineers the CLI executable alongside the app. They can run it on a Mac of the same architecture with access to the deployment. On the build Mac, install the executable with the commands below. On another Mac, substitute the path to the copy you received.
 
 ```sh
 mkdir -p "$HOME/.local/bin"
-install -m 755 "$HOME/Library/Caches/Schoolhouse-HumanLayer/cargo-target/release/bundle/macos/humanlayer-schoolhouse" "$HOME/.local/bin/"
-"$HOME/.local/bin/humanlayer-schoolhouse" login
-"$HOME/.local/bin/humanlayer-schoolhouse" api auth user organizations list
+install -m 755 "$HOME/Library/Caches/Schoolhouse-HumanLayer/cargo-target/release/bundle/macos/humanlayer" "$HOME/.local/bin/"
+export PATH="$HOME/.local/bin:$PATH"
+command -v humanlayer
+humanlayer login
+humanlayer api auth user organizations list
 ```
 
-With `~/.local/bin` on your PATH, use `humanlayer-schoolhouse` from any directory. The executable includes its runtime and deployment settings. Each engineer signs in once per deployment. Rebuilds for the same API origin and public client ID reuse the stored session. The older `humanlayer_schoolhouse` shell function has its own login cache.
+If another HumanLayer CLI is installed, put `~/.local/bin` first in your login shell’s PATH, after any Node version manager setup. Check that `command -v humanlayer` prints the path you just installed. Existing skills can then call `humanlayer` from any directory. The Schoolhouse build accepts the `--dev`, `--beta` and `--local` flags used by existing commands. They all target the instance selected at build time. The executable includes its runtime and deployment settings. Each engineer signs in once per deployment. Rebuilds for the same API origin and public client ID reuse the stored session. The older `humanlayer_schoolhouse` shell function has its own login cache.
 
 ## What changed in this checkout
 
