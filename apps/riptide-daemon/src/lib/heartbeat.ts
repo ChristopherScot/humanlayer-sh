@@ -2,18 +2,20 @@ import { hostname } from 'node:os'
 
 import { DAEMON_CAPABILITIES } from '@humanlayer/riptide-api-contract/daemon/heartbeat'
 import type { HostModelCatalog } from '@humanlayer/schemas/zod/model-catalog'
-import { Data, Duration, Effect, Fiber, type ManagedRuntime, Queue, Schedule, Stream } from 'effect'
+import { Cause, Data, Duration, Effect, Fiber, type ManagedRuntime, Queue, Schedule, Stream } from 'effect'
 
 import { HostMachineStats } from '@/effects/services/host-machine-stats/host-machine-stats.service'
 import { BUILD_VERSION } from '@/lib/macros'
 import { HostUsageLimits } from '@/lib/usage-limits/host-usage-limits'
+import logger from '@/logger'
 import type { ManagedDaemonRuntimeConfig } from '@/managed-daemon-start'
 import type { ORPCClient } from '@/orpc/client'
 import { shouldRetryORPCRequest } from '@/orpc/retry-policy'
 
 // Keep well under the API's HOST_STALE_AFTER_MS (120s): a host is swept — running
 // sessions failed, approvals rejected — after missing 8 consecutive beats.
-const HEARTBEAT_INTERVAL = Duration.seconds(15)
+const HEARTBEAT_INTERVAL_MS = 15_000
+const HEARTBEAT_CHECK_INTERVAL_MS = 5_000
 // A connection that died while the machine slept never settles; abort the beat so the next one runs.
 export const HEARTBEAT_TIMEOUT = Duration.seconds(10)
 const REGISTERING_BEAT_RETRY_INTERVAL = Duration.seconds(5)
@@ -98,23 +100,24 @@ const sendHeartbeat = (target: HeartbeatTarget, update?: HeartbeatUpdate) =>
 					{ signal },
 				),
 			catch: (cause) => new HeartbeatError({ hostId: target.hostId, cause }),
-		}).pipe(
-			Effect.timeout(HEARTBEAT_TIMEOUT),
-			Effect.catchTag('TimeoutError', (cause) =>
-				Effect.fail(new HeartbeatError({ hostId: target.hostId, cause })),
-			),
-		)
+		})
 		if (response.updateRequest && target.updateRequests !== undefined) {
 			yield* Queue.offer(target.updateRequests, response.updateRequest.version)
 		}
-	})
+	}).pipe(
+		Effect.timeout(HEARTBEAT_TIMEOUT),
+		Effect.catchTag('TimeoutError', (cause) => Effect.fail(new HeartbeatError({ hostId: target.hostId, cause }))),
+	)
 
 const sendHeartbeatLoggingFailure = (target: HeartbeatTarget) =>
 	sendHeartbeat(target).pipe(
-		Effect.tapError((error) =>
-			Effect.logError('Failed to send heartbeat').pipe(Effect.annotateLogs({ hostId: target.hostId, error })),
+		Effect.catchCause((cause) =>
+			Cause.hasInterruptsOnly(cause)
+				? Effect.interrupt
+				: Effect.logError('Failed to send heartbeat').pipe(
+						Effect.annotateLogs({ hostId: target.hostId, cause }),
+					),
 		),
-		Effect.ignore,
 	)
 
 /**
@@ -148,20 +151,49 @@ export async function startHeartbeat(
 	)
 
 	const beat = sendHeartbeatLoggingFailure(target)
-	const onInterval = Effect.sleep(HEARTBEAT_INTERVAL).pipe(Effect.andThen(beat), Effect.forever)
-	const onUsageLimitChange = HostUsageLimits.pipe(
-		Effect.flatMap((usageLimits) =>
-			usageLimits.changes.pipe(
-				Stream.debounce(USAGE_LIMITS_PUSH_DELAY),
-				Stream.runForEach(() => beat),
+	const usageFiber = runtime.runFork(
+		HostUsageLimits.pipe(
+			Effect.flatMap((usageLimits) =>
+				usageLimits.changes.pipe(
+					Stream.debounce(USAGE_LIMITS_PUSH_DELAY),
+					Stream.runForEach(() => beat),
+				),
 			),
 		),
 	)
-	const fiber = runtime.runFork(Effect.all([onInterval, onUsageLimitChange], { concurrency: 'unbounded' }))
+
+	let lastAttemptAt = Date.now()
+	let pendingAttempt: AbortController | undefined
+	// Use a recurring timer outside the Effect fiber. On the first tick after a wake,
+	// wall time makes an overdue beat due immediately. Replace a stuck attempt without
+	// touching the daemon runtime or the sessions it is running.
+	const interval = setInterval(() => {
+		const now = Date.now()
+		const elapsed = now - lastAttemptAt
+		if (elapsed >= 0 && elapsed < HEARTBEAT_INTERVAL_MS) return
+
+		if (pendingAttempt) {
+			logger.warn({ hostId, elapsed }, 'Replacing overdue heartbeat')
+			pendingAttempt.abort()
+		}
+		const attempt = new AbortController()
+		pendingAttempt = attempt
+		lastAttemptAt = now
+		void runtime
+			.runPromise(beat, { signal: attempt.signal })
+			.catch((error: unknown) => {
+				if (!attempt.signal.aborted) logger.error({ hostId, error }, 'Heartbeat runtime failed')
+			})
+			.finally(() => {
+				if (pendingAttempt === attempt) pendingAttempt = undefined
+			})
+	}, HEARTBEAT_CHECK_INTERVAL_MS)
 
 	return {
 		stop: () => {
-			runtime.runFork(Fiber.interrupt(fiber))
+			clearInterval(interval)
+			pendingAttempt?.abort()
+			runtime.runFork(Fiber.interrupt(usageFiber))
 		},
 		report: (update) => runtime.runPromise(sendHeartbeat(target, update)),
 	}

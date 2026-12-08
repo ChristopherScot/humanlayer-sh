@@ -136,6 +136,61 @@ describe('startHeartbeat', () => {
 		expect(heartbeat).toHaveBeenCalledTimes(3)
 	})
 
+	test('sends an overdue beat on the first timer tick after a wake', async () => {
+		const heartbeat = heartbeatMock()
+		const running = await startHeartbeat(runtime, 'host-1', makeOrpc(heartbeat), capabilities)
+
+		vi.setSystemTime(Date.now() + 60 * 60_000)
+		await vi.advanceTimersByTimeAsync(5_000)
+		expect(heartbeat).toHaveBeenCalledTimes(2)
+
+		await vi.advanceTimersByTimeAsync(15_000)
+		expect(heartbeat).toHaveBeenCalledTimes(3)
+		running.stop()
+		await vi.advanceTimersByTimeAsync(15_000)
+		expect(heartbeat).toHaveBeenCalledTimes(3)
+	})
+
+	test('replaces a request left pending across sleep and aborts it on shutdown', async () => {
+		const signals: AbortSignal[] = []
+		const heartbeat = heartbeatMock()
+			.mockResolvedValueOnce({ updateRequest: null })
+			.mockImplementation(neverSettles(signals))
+		const running = await startHeartbeat(runtime, 'host-1', makeOrpc(heartbeat), capabilities)
+
+		await vi.advanceTimersByTimeAsync(15_000)
+		expect(signals[0]?.aborted).toBe(false)
+
+		vi.setSystemTime(Date.now() + 60 * 60_000)
+		await vi.advanceTimersByTimeAsync(5_000)
+		expect(signals[0]?.aborted).toBe(true)
+		expect(signals[1]?.aborted).toBe(false)
+
+		running.stop()
+		await vi.advanceTimersByTimeAsync(15_000)
+		expect(signals[1]?.aborted).toBe(true)
+		expect(heartbeat).toHaveBeenCalledTimes(3)
+	})
+
+	test('keeps sending when a heartbeat fails before it reaches the API', async () => {
+		const heartbeat = heartbeatMock()
+		const current = vi
+			.fn<() => undefined>()
+			.mockReturnValueOnce(undefined)
+			.mockImplementationOnce(() => {
+				throw new Error('model snapshot unavailable')
+			})
+		const running = await startHeartbeat(runtime, 'host-1', makeOrpc(heartbeat), capabilities, undefined, {
+			current,
+		})
+
+		await vi.advanceTimersByTimeAsync(15_000)
+		expect(heartbeat).toHaveBeenCalledTimes(1)
+		await vi.advanceTimersByTimeAsync(15_000)
+		expect(heartbeat).toHaveBeenCalledTimes(2)
+		running.stop()
+	})
+
 	test('retries a registering beat that never settles until one lands', async () => {
 		const signals: AbortSignal[] = []
 		const heartbeat = heartbeatMock().mockImplementationOnce(neverSettles(signals))
