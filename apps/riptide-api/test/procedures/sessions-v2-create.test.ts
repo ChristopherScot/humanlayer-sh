@@ -180,6 +180,30 @@ describe('sessions v2 create', () => {
 		})
 	}
 
+	test('labels a numbered implementation handover before the agent runs', async () => {
+		const actor = await setupTaskWithWorkspace()
+		const result = await call(
+			createSessionV2,
+			{
+				taskId: actor.taskId,
+				workspaceId: actor.workspaceId,
+				title: 'Implement Phase 2',
+				text: 'use the rpi:implement-outline skill\n\nImplement Phase 2 only. Run its checks, then stop for review.',
+				hostId: actor.hostId,
+				codingAgent: 'claude',
+				provider: 'anthropic',
+				model: 'opus',
+				permissionsMode: 'default',
+			},
+			{ context: actor.context },
+		)
+		const [row] = await db.select().from(sessions).where(eq(sessions.id, result.sessionId))
+		expect(row).toMatchObject({
+			title: 'Implement Phase 2',
+			labels: [{ name: 'rpi:implementation', title: 'implementation' }],
+		})
+	})
+
 	test('creates a second session without changing its existing persisted placement path', async () => {
 		const actor = await setupTaskWithWorkspace()
 		const result = await call(

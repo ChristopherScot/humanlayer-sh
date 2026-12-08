@@ -393,6 +393,7 @@ export interface ContinueSessionInputPureProps {
 	hasPendingApprovals?: boolean
 	/** Iterate slash command for the current workflow phase (null = not a workflow session or no iterate variant) */
 	iterateSlashCommand?: string | null
+	canIterate?: boolean
 	/** Callback when user triggers "Continue in New Session" */
 	onIterateInNewSession?: () => void
 	/** Number of files currently uploading — disables submit and shows indicator */
@@ -576,6 +577,7 @@ export function ContinueSessionInputPure({
 	denyRef,
 	hasPendingApprovals = false,
 	iterateSlashCommand,
+	canIterate,
 	onIterateInNewSession,
 	pendingUploadCount = 0,
 	responseEditorDisabled = false,
@@ -763,7 +765,7 @@ export function ContinueSessionInputPure({
 
 	// Derived: should we show the iterate button?
 	const showIterateButton =
-		!!iterateSlashCommand &&
+		(canIterate ?? !!iterateSlashCommand) &&
 		contextWindowTokens != null &&
 		contextWindowTokens >= contextWarningThreshold &&
 		!isRunning &&
@@ -1901,7 +1903,7 @@ export function ContinueSessionInput({
 				onCancelDeny={handleDenyCancel}
 				onSubmitDeny={handleDenySubmit}
 				onDenyContentChange={setDenyFeedbackText}
-				iterateSlashCommand={autoAdvance.iterateSlashCommand}
+				canIterate={autoAdvance.canIterate}
 				onIterateInNewSession={autoAdvance.handleIterateInNewSession}
 				showFork={fork.canFork && fork.userMessageCount >= 2}
 				onFork={fork.handleEnterForkMode}

@@ -3,6 +3,7 @@ import type { PermissionsMode, sessionSelectSchema } from '@humanlayer/db/tables
 import type { RiptideApiInputs } from '@humanlayer/riptide-api-contract/contract-router'
 import type { CodingAgent } from '@humanlayer/schemas/coding-agent'
 import { resolveEffectiveContextWindow } from '@humanlayer/schemas/effect/model-context'
+import { rpiLaunchAction } from '@humanlayer/schemas/effect/session/rpi-action'
 import { createOptimisticAction } from '@tanstack/react-db'
 import { toast } from 'sonner'
 import type z from 'zod/v4'
@@ -259,6 +260,7 @@ export function buildOptimisticSessionRow(
 		fastMode?: boolean | null
 		permissionsMode?: PermissionsMode
 		status: SessionRow['status']
+		labels?: SessionRow['labels']
 		numEvents: number
 	},
 	context: {
@@ -271,6 +273,7 @@ export function buildOptimisticSessionRow(
 
 	return {
 		...SESSION_INSERT_DEFAULTS,
+		labels: params.labels ?? [],
 		context_window_limit: resolveEffectiveContextWindow({ provider: defaults.provider, model: defaults.model }),
 		id: params.id,
 		task_id: params.taskId ?? null,
@@ -524,11 +527,13 @@ export function createSessionActions(
 				useFoldCodingAgent: false,
 			})
 
+			const action = rpiLaunchAction(params.text)
 			if (params.draftId) {
 				// Draft promotion — update existing session
 				sessionsCollection.update(params.draftId, (draft) => {
 					draft.status = 'ready_for_launch'
 					draft.prompt = params.text
+					if (action) draft.labels = [action.label]
 					draft.title = params.title ?? draft.title
 					draft.working_directory = params.workingDirectory.trim()
 					draft.host_id = params.hostId
@@ -564,6 +569,7 @@ export function createSessionActions(
 							fastMode,
 							permissionsMode: params.permissionsMode,
 							status: 'ready_for_launch',
+							labels: action ? [action.label] : [],
 							numEvents: 1,
 						},
 						{ userId, organizationId, resourceOwnerUserId },

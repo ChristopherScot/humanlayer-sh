@@ -15,6 +15,7 @@ import { parseNextStep } from '@/minimalist/lib/next-step'
 import { phaseOf } from '@/minimalist/lib/phases'
 import { useAction } from '@/minimalist/lib/use-action'
 import { useRiptideApi } from '@/orpc/client'
+import { handoffDraftSearch } from '@/utils/rpi-handoff'
 
 /**
  * The end of a phase: what the agent suggests next, and one button to start it
@@ -37,7 +38,7 @@ export function NextStepCard({
 	const step = useMemo(() => parseNextStep(session.next_step_suggestions), [session.next_step_suggestions])
 	const { siblingSessionId } = useExistingSessionForNextStep(
 		task.id,
-		step?.targetLabel ?? null,
+		step?.targetLabel === 'rpi:implementation' ? null : (step?.targetLabel ?? null),
 		session.created_at,
 		session.id,
 	)
@@ -51,6 +52,22 @@ export function NextStepCard({
 			return
 		}
 		if (!hostOnline) return
+		if (step.command) {
+			await navigate({
+				to: '/sessions/draft',
+				search: handoffDraftSearch({
+					intent: 'advance',
+					taskId: task.id,
+					action: step.command,
+					prompt: step.prompt,
+					hostId: session.host_id,
+					workingDirectory: step.suggestedDirectory ?? session.working_directory,
+					permissionsMode: session.permissions_mode,
+					sourceSessionId: session.id,
+				}),
+			})
+			return
+		}
 		const sessionId = uuidv7()
 		const started = await action.run(
 			() =>
@@ -106,7 +123,7 @@ export function NextStepCard({
 						`The ${phase?.toLowerCase() ?? 'next'} session already started.`
 					) : hostOnline ? (
 						<>
-							Starts a new session in this task
+							{step.command ? 'Opens a draft in this task' : 'Starts a new session in this task'}
 							{step.command ? (
 								<>
 									{' '}

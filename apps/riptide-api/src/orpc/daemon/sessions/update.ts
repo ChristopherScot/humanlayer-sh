@@ -1,12 +1,14 @@
-import { extractExplicitOutlineNextStep, extractNextStepEffect } from '@humanlayer/ai/extract-next-step/effect'
+import { extractExplicitRpiNextStep, extractNextStepEffect } from '@humanlayer/ai/extract-next-step/effect'
 import { conversationEvents } from '@humanlayer/db/tables/conversation-events'
 import { queuedMessages } from '@humanlayer/db/tables/queued-messages'
 import { sessionSelectSchema, sessions } from '@humanlayer/db/tables/sessions'
 import { tasks } from '@humanlayer/db/tables/tasks'
 import { userSettings } from '@humanlayer/db/tables/user-settings'
 import { resolveEffectiveContextWindow } from '@humanlayer/schemas/effect/model-context'
+import { rpiActionFromSkillTool } from '@humanlayer/schemas/effect/session/rpi-action'
+import { rpiNextActions } from '@humanlayer/schemas/effect/session/workflow-progression'
 import { isStructuredTaskWorkflow } from '@humanlayer/schemas/effect/taskconfiguration'
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { Clock, Effect } from 'effect'
 
@@ -24,7 +26,7 @@ import { mergeModelUsage } from './merge-model-usage'
 /** Extended type that includes id for next step extraction */
 type ConversationEventInputWithId = Pick<
 	typeof conversationEvents.$inferSelect,
-	'id' | 'role' | 'content' | 'event_type'
+	'id' | 'role' | 'content' | 'event_type' | 'tool_name' | 'tool_input_json' | 'created_at'
 >
 
 /**
@@ -310,15 +312,21 @@ export const updateSessionProcedure = daemonBase.sessions.update
 
 				// Query conversation events for next step extraction
 				let conversationEventsResult: ConversationEventInputWithId[] = []
+				let workflow:
+					| { type: typeof tasks.$inferSelect.workflow_type; worktreeTiming: string | null }
+					| undefined
 
 				if (input.status === 'ready_for_input') {
-					// Fetch root messages only; next-step extraction reads the last assistant message.
+					// Read root messages and Skill calls to resolve this turn and its workflow phase.
 					const rawEvents = await tx
 						.select({
 							id: conversationEvents.id,
 							role: conversationEvents.role,
 							content: conversationEvents.content,
 							event_type: conversationEvents.event_type,
+							tool_name: conversationEvents.tool_name,
+							tool_input_json: conversationEvents.tool_input_json,
+							created_at: conversationEvents.created_at,
 						})
 						.from(conversationEvents)
 						.where(
@@ -326,11 +334,25 @@ export const updateSessionProcedure = daemonBase.sessions.update
 								eq(conversationEvents.session_id, input.sessionId),
 								eq(conversationEvents.organization_id, context.auth.organizationId),
 								isNull(conversationEvents.parent_tool_use_id), // Exclude subagent events
-								eq(conversationEvents.event_type, 'message'),
+								or(
+									eq(conversationEvents.event_type, 'message'),
+									and(
+										eq(conversationEvents.event_type, 'tool_call'),
+										sql`lower(${conversationEvents.tool_name}) = 'skill'`,
+									),
+								),
 							),
 						)
-						.orderBy(asc(conversationEvents.created_at))
+						.orderBy(asc(conversationEvents.created_at), asc(conversationEvents.id))
 					conversationEventsResult = rawEvents
+					if (session.task_id) {
+						const [taskWorkflow] = await tx
+							.select({ type: tasks.workflow_type, worktreeTiming: tasks.worktree_timing })
+							.from(tasks)
+							.where(and(eq(tasks.id, session.task_id), eq(tasks.organization_id, organizationId)))
+							.limit(1)
+						workflow = taskWorkflow
+					}
 				}
 
 				let firstTaskCompletedAt: bigint | null = null
@@ -393,6 +415,7 @@ export const updateSessionProcedure = daemonBase.sessions.update
 					success: true,
 					txid,
 					conversationEventsResult,
+					workflow,
 					session,
 					firstTaskCompletedAt,
 					startedFromLaunchQueue,
@@ -418,7 +441,16 @@ export const updateSessionProcedure = daemonBase.sessions.update
 			if (input.status === 'ready_for_input' && txResult.conversationEventsResult.length > 0) {
 				const labels = sessionSelectSchema.shape.labels.safeParse(txResult.session.labels)
 				const phaseLabels = labels.data?.filter((label) => label.name.startsWith('rpi:'))
-				const isDesignDiscussion = phaseLabels?.length === 1 && phaseLabels[0]?.name === 'rpi:design'
+				const invoked = txResult.conversationEventsResult
+					.filter((event) => event.event_type === 'tool_call' && event.role === 'assistant')
+					.map((event) => rpiActionFromSkillTool(event.tool_name, event.tool_input_json))
+					.findLast((action) => action !== null)
+				const phase = invoked?.label.name ?? (phaseLabels?.length === 1 ? (phaseLabels[0]?.name ?? null) : null)
+				const workflow = txResult.workflow
+				const expectedActions =
+					phase && workflow && isStructuredTaskWorkflow(workflow.type)
+						? rpiNextActions(workflow.type, phase.slice(4), workflow.worktreeTiming)
+						: null
 				// Chain extraction → auto-advance (extraction must complete first so auto-advance
 				// can read next_step_suggestions for artifact-less transitions)
 				void runExtractionThenAutoAdvanceAsync(
@@ -428,7 +460,8 @@ export const updateSessionProcedure = daemonBase.sessions.update
 					context.auth.userId,
 					txResult.conversationEventsResult,
 					services.effectRuntime,
-					isDesignDiscussion,
+					expectedActions,
+					expectedActions === null ? null : phase,
 				)
 			}
 
@@ -450,50 +483,67 @@ async function runExtractionAsync(
 	userId: string,
 	messageContent: string,
 	eventId: string,
-	isDesignDiscussion: boolean,
+	expectedActions: readonly string[] | null,
 ) {
 	try {
-		const hasModelCredentials = Boolean(process.env.ANTHROPIC_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim())
-		const explicitOutline =
-			isDesignDiscussion && !hasModelCredentials ? extractExplicitOutlineNextStep(messageContent) : undefined
+		const explicitNextStep = expectedActions
+			?.map((action) => extractExplicitRpiNextStep(messageContent, action))
+			.find(Boolean)
 		const extraction =
-			explicitOutline ??
-			(await Effect.runPromise(
-				extractNextStepEffect(messageContent).pipe(
-					Effect.catch((error) =>
-						Effect.succeed({
-							parsedAt: Date.now(),
-							extraction: { type: 'no_next_step' as const, reason: 'Extraction failed' },
-							extractionError: error.message,
-						}),
-					),
-				),
-			))
-		if (extraction.extractionError) {
+			expectedActions?.length === 0
+				? null
+				: (explicitNextStep ??
+					(await Effect.runPromise(
+						extractNextStepEffect(messageContent).pipe(
+							Effect.catch((error) =>
+								Effect.succeed({
+									parsedAt: Date.now(),
+									extraction: { type: 'no_next_step' as const, reason: 'Extraction failed' },
+									extractionError: error.message,
+								}),
+							),
+						),
+					)))
+		if (extraction?.extractionError) {
 			logger.error({ sessionId, error: extraction.extractionError }, 'Next step extraction failed')
 			Sentry.captureException(new Error(extraction.extractionError), {
 				tags: { error_type: 'next_step_extraction' },
 				extra: { sessionId },
 			})
 		}
-		// Only update if we found a next step - don't overwrite previous good extraction with no_next_step
-		if (extraction.extraction.type === 'next_step_found') {
-			// Dual-write: session level (existing)
-			await db
-				.update(sessions)
-				.set({ next_step_suggestions: [extraction] })
-				.where(
-					and(
-						eq(sessions.id, sessionId),
-						eq(sessions.organization_id, organizationId),
-						eq(sessions.created_by, userId),
-					),
-				)
+		const suggestion =
+			extraction?.extraction.type === 'next_step_found' &&
+			(expectedActions === null || expectedActions.includes(extraction.extraction.nextStepType))
+				? extraction
+				: null
 
-			// Dual-write: event level (NEW)
+		const [updated] = await db
+			.update(sessions)
+			.set({ next_step_suggestions: suggestion ? [suggestion] : [] })
+			.where(
+				and(
+					eq(sessions.id, sessionId),
+					eq(sessions.organization_id, organizationId),
+					eq(sessions.created_by, userId),
+					eq(sessions.status, 'ready_for_input'),
+					sql`${eventId} = (
+						select ${conversationEvents.id} from ${conversationEvents}
+						where ${conversationEvents.session_id} = ${sessionId}
+							and ${conversationEvents.organization_id} = ${organizationId}
+							and ${conversationEvents.event_type} = 'message'
+							and ${conversationEvents.parent_tool_use_id} is null
+						order by ${conversationEvents.created_at} desc, ${conversationEvents.id} desc
+						limit 1
+					)`,
+				),
+			)
+			.returning({ id: sessions.id })
+		if (!updated) return undefined
+
+		if (suggestion) {
 			await db
 				.update(conversationEvents)
-				.set({ next_step_suggestion: extraction })
+				.set({ next_step_suggestion: suggestion })
 				.where(
 					and(
 						eq(conversationEvents.id, eventId),
@@ -502,6 +552,7 @@ async function runExtractionAsync(
 					),
 				)
 		}
+		return suggestion
 	} catch (err) {
 		logger.error({ err, sessionId }, 'Next step extraction failed')
 		Sentry.captureException(err, {
@@ -521,25 +572,27 @@ async function runExtractionThenAutoAdvanceAsync(
 	userId: string,
 	conversationEvents: ConversationEventInputWithId[],
 	effectRuntime: import('../../../effects/app-runtime').AppRuntime,
-	isDesignDiscussion: boolean,
+	expectedActions: readonly string[] | null,
+	phase: string | null,
 ) {
 	// Step 1: Run extraction (has its own try/catch + Sentry — never throws)
-	const lastAssistantMessage = conversationEvents
-		.filter((e) => e.event_type === 'message' && e.role === 'assistant')
-		.at(-1)
-
-	if (lastAssistantMessage?.content && lastAssistantMessage.id) {
-		await runExtractionAsync(
-			db,
-			sessionId,
-			organizationId,
-			userId,
-			lastAssistantMessage.content,
-			lastAssistantMessage.id,
-			isDesignDiscussion,
-		)
+	const lastMessage = conversationEvents.findLast((e) => e.event_type === 'message')
+	if (lastMessage?.role !== 'assistant' || !lastMessage.content || !lastMessage.id) return
+	const freshSuggestion = await runExtractionAsync(
+		db,
+		sessionId,
+		organizationId,
+		userId,
+		lastMessage.content,
+		lastMessage.id,
+		expectedActions,
+	)
+	const start = conversationEvents.findLast((event) => event.event_type === 'message' && event.role === 'user')
+	if (phase && start && freshSuggestion !== undefined) {
+		await checkAutoAdvance(db, sessionId, organizationId, effectRuntime, {
+			suggestion: freshSuggestion,
+			sourcePhase: phase,
+			startedAt: start.created_at,
+		})
 	}
-
-	// Step 2: Run auto-advance (checkAutoAdvance has its own try/catch + Sentry — never throws)
-	await checkAutoAdvance(db, sessionId, organizationId, effectRuntime)
 }

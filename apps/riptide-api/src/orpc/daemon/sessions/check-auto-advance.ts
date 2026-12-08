@@ -1,10 +1,17 @@
 import { artifacts } from '@humanlayer/db/tables/artifacts'
+import { conversationEvents } from '@humanlayer/db/tables/conversation-events'
 import { sessions } from '@humanlayer/db/tables/sessions'
 import { taskUserSettings } from '@humanlayer/db/tables/task-user-settings'
 import { tasks } from '@humanlayer/db/tables/tasks'
 import { userSettings } from '@humanlayer/db/tables/user-settings'
-import type { TaskWorkflowType, WorktreeTiming } from '@humanlayer/schemas/effect/taskconfiguration'
-import { and, eq, gt, not, sql } from 'drizzle-orm'
+import type { NextStepSuggestion } from '@humanlayer/db/zodschemas/next-step'
+import {
+	rpiAction,
+	singlePhaseImplementationInstructions,
+	usesSinglePhaseImplementation,
+} from '@humanlayer/schemas/effect/session/rpi-action'
+import { rpiNextActions } from '@humanlayer/schemas/effect/session/workflow-progression'
+import { and, asc, eq, gt, gte, isNull, not, sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { Effect } from 'effect'
 
@@ -14,129 +21,23 @@ import { OnboardingService } from '../../../effects/services/onboarding/onboardi
 import { Sentry } from '../../../instrument'
 import logger from '../../../logger'
 
-interface AutoAdvanceTransition {
-	taskFlag:
-		| 'auto_advance_questions_to_research'
-		| 'auto_advance_research_to_design'
-		| 'auto_advance_plan_to_worktree'
-		| 'auto_advance_worktree_to_implementation'
-		| 'auto_advance_implementation_to_pr'
-	label: string
-	artifactFrontmatterType?: string
-	dedupLabel: string
-	launchTitle: string
-	launchLabel: string
-	launchLabelTitle: string
-	skill: string
-	promptSuffix?: string
-}
+// This is only the auto-advance policy. The workflow resolver owns the next action.
+const transitions = [
+	{ taskFlag: 'auto_advance_questions_to_research', phase: 'research-questions', artifact: 'research-questions' },
+	{ taskFlag: 'auto_advance_research_to_design', phase: 'research', artifact: 'research' },
+	{ taskFlag: 'auto_advance_plan_to_worktree', phase: 'plan', artifact: null },
+	{ taskFlag: 'auto_advance_worktree_to_implementation', phase: 'worktree-setup', artifact: null },
+	{ taskFlag: 'auto_advance_implementation_to_pr', phase: 'implementation', artifact: null },
+] as const
 
-const transitions: AutoAdvanceTransition[] = [
-	{
-		taskFlag: 'auto_advance_questions_to_research',
-		label: 'rpi:research-questions',
-		artifactFrontmatterType: 'research-questions',
-		dedupLabel: 'rpi:research',
-		launchTitle: 'Research',
-		launchLabel: 'rpi:research',
-		launchLabelTitle: 'research',
-		skill: 'rpi:create-research',
-	},
-	{
-		taskFlag: 'auto_advance_research_to_design',
-		label: 'rpi:research',
-		artifactFrontmatterType: 'research',
-		dedupLabel: 'rpi:design',
-		launchTitle: 'Design Discussion',
-		launchLabel: 'rpi:design',
-		launchLabelTitle: 'design',
-		skill: 'rpi:create-design-discussion',
-	},
-	{
-		taskFlag: 'auto_advance_plan_to_worktree',
-		label: 'rpi:plan',
-		dedupLabel: 'rpi:worktree-setup',
-		launchTitle: 'Worktree Setup',
-		launchLabel: 'rpi:worktree-setup',
-		launchLabelTitle: 'worktree-setup',
-		skill: 'rpi:setup-worktree',
-		promptSuffix:
-			'- just perform the task without checking with the user or confirming paths, use your best judgement',
-	},
-	{
-		taskFlag: 'auto_advance_worktree_to_implementation',
-		label: 'rpi:worktree-setup',
-		dedupLabel: 'rpi:implementation',
-		launchTitle: 'Implementation',
-		launchLabel: 'rpi:implementation',
-		launchLabelTitle: 'implementation',
-		skill: 'rpi:implement-plan',
-		promptSuffix: '- implement all phases consecutively without pausing between phases, commit after each phase',
-	},
-	{
-		taskFlag: 'auto_advance_implementation_to_pr',
-		label: 'rpi:implementation',
-		dedupLabel: 'rpi:describe-pr',
-		launchTitle: 'Describe PR',
-		launchLabel: 'rpi:describe-pr',
-		launchLabelTitle: 'describe-pr',
-		skill: 'rpi:describe-pr',
-	},
-]
-
-const PLAN_TO_IMPLEMENTATION_TRANSITION_OVERRIDE = {
-	dedupLabel: 'rpi:implementation',
-	launchTitle: 'Implementation',
-	launchLabel: 'rpi:implementation',
-	launchLabelTitle: 'implementation',
-	skill: 'rpi:implement-plan',
-	promptSuffix: '- implement all phases consecutively without pausing between phases, commit after each phase',
-} satisfies Partial<AutoAdvanceTransition>
-
-const RESEARCH_TO_PRD_TRANSITION_OVERRIDE = {
-	dedupLabel: 'rpi:design-prd',
-	launchTitle: 'Product Requirements Doc',
-	launchLabel: 'rpi:design-prd',
-	launchLabelTitle: 'design-prd',
-	skill: 'rpi:create-prd',
-} satisfies Partial<AutoAdvanceTransition>
-
-function maybeOverrideAutoAdvanceTransitionFromTaskWorktreeTiming(
-	transition: AutoAdvanceTransition,
-	worktreeTiming: WorktreeTiming | null,
-): AutoAdvanceTransition {
-	// Product semantics for the persisted plan flag are "auto-advance after plan".
-	// The DB column keeps its historical plan-to-worktree name, but tasks that
-	// create worktrees upfront or never create them should continue directly to implementation.
-	const isPlanToWorktreeTransition = transition.taskFlag === 'auto_advance_plan_to_worktree'
-	const shouldSkipDeferredWorktree = worktreeTiming === 'now' || worktreeTiming === 'never'
-
-	if (!isPlanToWorktreeTransition || !shouldSkipDeferredWorktree) {
-		return transition
-	}
-
-	return {
-		...transition,
-		...PLAN_TO_IMPLEMENTATION_TRANSITION_OVERRIDE,
-	}
-}
-
-function maybeOverrideAutoAdvanceTransitionFromTaskWorkflowType(
-	transition: AutoAdvanceTransition,
-	workflowType: TaskWorkflowType | null,
-): AutoAdvanceTransition {
-	const isResearchToDesignTransition = transition.taskFlag === 'auto_advance_research_to_design'
-	const shouldRouteResearchToPrd = workflowType === 'prd_tdd'
-
-	if (!isResearchToDesignTransition || !shouldRouteResearchToPrd) {
-		return transition
-	}
-
-	return {
-		...transition,
-		...RESEARCH_TO_PRD_TRANSITION_OVERRIDE,
-	}
-}
+const launchTitles = new Map([
+	['research', 'Research'],
+	['design', 'Design Discussion'],
+	['design-prd', 'Product Requirements Doc'],
+	['worktree-setup', 'Worktree Setup'],
+	['implementation', 'Implementation'],
+	['describe-pr', 'Describe PR'],
+])
 
 /**
  * Check if a session should auto-advance to the next phase.
@@ -156,6 +57,7 @@ export async function checkAutoAdvance(
 	sessionId: string,
 	organizationId: string,
 	effectRuntime?: AppRuntime,
+	turn?: { suggestion: NextStepSuggestion | null; sourcePhase: string; startedAt: bigint },
 ) {
 	try {
 		// Load session with task join — select both auto-advance flags.
@@ -237,7 +139,7 @@ export async function checkAutoAdvance(
 		const resolveFlag = (userVal: boolean | null, taskVal: boolean | null) =>
 			isOwner ? taskVal : (userVal ?? taskVal)
 
-		const taskFlags: Record<AutoAdvanceTransition['taskFlag'], boolean | null> = {
+		const taskFlags: Record<(typeof transitions)[number]['taskFlag'], boolean | null> = {
 			auto_advance_questions_to_research: resolveFlag(
 				session.user_auto_advance_questions,
 				session.task_auto_advance_questions,
@@ -260,15 +162,55 @@ export async function checkAutoAdvance(
 			),
 		}
 
-		for (const baseTransition of transitions) {
-			const workflowTransition = maybeOverrideAutoAdvanceTransitionFromTaskWorkflowType(
-				baseTransition,
-				session.task_workflow_type,
+		const [initialMessage] = await db
+			.select({ content: conversationEvents.content })
+			.from(conversationEvents)
+			.where(
+				and(
+					eq(conversationEvents.session_id, sessionId),
+					eq(conversationEvents.organization_id, organizationId),
+					eq(conversationEvents.role, 'user'),
+					eq(conversationEvents.event_type, 'message'),
+					isNull(conversationEvents.parent_tool_use_id),
+				),
 			)
-			const transition = maybeOverrideAutoAdvanceTransitionFromTaskWorktreeTiming(
-				workflowTransition,
+			.orderBy(asc(conversationEvents.created_at), asc(conversationEvents.id))
+			.limit(1)
+		const launchPrompt = initialMessage?.content ?? ''
+
+		for (const rule of transitions) {
+			const allowedActions = rpiNextActions(
+				session.task_workflow_type ?? 'rpi',
+				rule.phase,
 				session.task_worktree_timing,
 			)
+			const currentExtraction = turn?.suggestion?.extraction
+			const proposedAction =
+				currentExtraction?.type === 'next_step_found' ? currentExtraction.nextStepType : undefined
+			const target =
+				proposedAction && allowedActions.includes(proposedAction) ? proposedAction : allowedActions[0]
+			const action = target ? rpiAction(`rpi:${target}`) : null
+			if (!action || (turn && turn.sourcePhase !== `rpi:${rule.phase}`)) continue
+			const transition = {
+				...rule,
+				label: `rpi:${rule.phase}`,
+				artifactFrontmatterType: rule.artifact,
+				dedupLabel: action.label.name,
+				launchLabel: action.label.name,
+				launchLabelTitle: action.label.title,
+				launchTitle: launchTitles.get(action.label.title) ?? action.label.title,
+				skill: action.name,
+				promptSuffix:
+					action.label.title === 'worktree-setup'
+						? '- just perform the task without checking with the user or confirming paths, use your best judgement'
+						: undefined,
+			}
+
+			const matchesCurrentSuggestion =
+				currentExtraction?.type === 'next_step_found' &&
+				`rpi:${currentExtraction.nextStepType}` === transition.skill
+			if (transition.label === 'rpi:implementation' && usesSinglePhaseImplementation(launchPrompt)) continue
+			if (turn && !transition.artifactFrontmatterType && !matchesCurrentSuggestion) continue
 
 			// Condition 1: Task has auto-advance flag enabled for this transition
 			if (!taskFlags[transition.taskFlag]) {
@@ -298,6 +240,14 @@ export async function checkAutoAdvance(
 					.where(
 						and(
 							eq(artifacts.task_id, session.task_id),
+							eq(artifacts.is_deleted, false),
+							turn && eq(artifacts.organization_id, organizationId),
+							turn && eq(artifacts.created_by, session.created_by),
+							turn &&
+								gte(
+									matchesCurrentSuggestion ? artifacts.last_updated_at : artifacts.created_at,
+									turn.startedAt,
+								),
 							eq(
 								sql`(${artifacts.frontmatter} #>> '{}')::jsonb ->> 'type'`,
 								transition.artifactFrontmatterType,
@@ -313,7 +263,10 @@ export async function checkAutoAdvance(
 					)
 					continue
 				}
+			} else if (currentExtraction?.type === 'next_step_found') {
+				suggestedDirectory = currentExtraction.suggestedDirectory
 			} else {
+				// Legacy callers can check the persisted next step without a fresh turn result.
 				// Extraction-based: Session has next_step_suggestions with a next_step_found entry
 				const [currentSession] = await db
 					.select({ next_step_suggestions: sessions.next_step_suggestions })
@@ -375,7 +328,15 @@ export async function checkAutoAdvance(
 
 			// All conditions met — auto-launch next phase session
 			const taskSlug = session.task_slug || session.task_name
-			let prompt = `use the ${transition.skill} skill for .humanlayer/tasks/${taskSlug}`
+			const taskPrompt = `for .humanlayer/tasks/${taskSlug}`
+			let prompt = `use the ${transition.skill} skill`
+			if (action.label.title === 'implementation') {
+				prompt += ` ${singlePhaseImplementationInstructions()}
+
+Use the artifacts ${taskPrompt}.`
+			} else {
+				prompt += ` ${taskPrompt}`
+			}
 			if (transition.promptSuffix) prompt += ` ${transition.promptSuffix}`
 
 			logger.info(

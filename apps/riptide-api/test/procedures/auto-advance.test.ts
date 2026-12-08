@@ -1745,7 +1745,7 @@ describe('Auto-Advance: plan → worktree-setup', async () => {
 		expect(implSession?.title).toBe('implementation: Test Plan To Impl Now')
 		expect(implSession?.prompt).toContain('implement-plan')
 		expect(implSession?.prompt).toContain('test-plan-to-impl-now')
-		expect(implSession?.prompt).toContain('implement all phases consecutively')
+		expect(implSession?.prompt).toContain('Implement the next incomplete phase only.')
 
 		const rawLabels = implSession?.labels
 		const implLabels = (typeof rawLabels === 'string' ? JSON.parse(rawLabels) : rawLabels) as Array<{
@@ -2184,7 +2184,7 @@ describe('Auto-Advance: worktree-setup → implementation', async () => {
 		// Verify prompt contains implement-plan skill, task slug, and promptSuffix
 		expect(implSession?.prompt).toContain('implement-plan')
 		expect(implSession?.prompt).toContain('test-worktree-to-impl')
-		expect(implSession?.prompt).toContain('implement all phases consecutively without pausing between phases')
+		expect(implSession?.prompt).toContain('Implement the next incomplete phase only.')
 
 		// Verify labels
 		const rawLabels = implSession?.labels

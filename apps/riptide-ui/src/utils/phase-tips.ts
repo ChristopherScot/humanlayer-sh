@@ -1,21 +1,16 @@
-import {
-	normalizeSkillToolInput,
-	normalizeToolName,
-	parseToolInput,
-	type ConversationEvent,
-} from '@humanlayer/ui/components/conversation-stream'
-import { RPI_SKILL_BY_NAME } from '@humanlayer/ui/constants/rpi-skills'
+import { rpiActionFromSkillTool } from '@humanlayer/schemas/effect/session/rpi-action'
+import type { ConversationEvent } from '@humanlayer/ui/components/conversation-stream'
 
-export function getLatestInvokedRpiPhase(events: readonly ConversationEvent[]): string | null {
+export function getLatestInvokedRpiPhase(
+	events: ReadonlyArray<
+		Pick<ConversationEvent, 'toolName' | 'parentToolUseId'> & { eventType: string; toolInputJson?: unknown }
+	>,
+): string | null {
 	for (let index = events.length - 1; index >= 0; index--) {
 		const event = events[index]
-		if (event?.eventType !== 'tool_call' || normalizeToolName(event.toolName) !== 'skill') continue
-
-		const input = normalizeSkillToolInput(parseToolInput<unknown>(event.toolInputJson))
-		if (!input) continue
-
-		const rpiSkill = RPI_SKILL_BY_NAME.get(input.skill)
-		if (rpiSkill) return rpiSkill.label.name.replace(/^rpi:/, '')
+		if (event?.eventType !== 'tool_call' || event.parentToolUseId) continue
+		const action = rpiActionFromSkillTool(event.toolName, event.toolInputJson)
+		if (action) return action.label.title
 	}
 
 	return null

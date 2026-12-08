@@ -56,4 +56,4 @@ export const extractNextStepEffect = (messageContent: string) =>
 
 export { NextStepExtractionError }
 
-export { extractExplicitOutlineNextStep } from './explicit-outline-next-step'
+export { extractExplicitRpiNextStep } from './explicit-outline-next-step'

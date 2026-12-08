@@ -1,0 +1,100 @@
+import {
+	numberedImplementationPhase,
+	rpiAction,
+	rpiLaunchAction,
+	singlePhaseImplementationInstructions,
+} from '@humanlayer/schemas/effect/session/rpi-action'
+import { PHASE_LABEL_TO_ITERATE_SLASH_COMMAND } from '@humanlayer/ui/constants/rpi-skills'
+
+const TITLES = new Map([
+	['iterate-research-questions', 'Revise research questions'],
+	['create-research', 'Research the codebase'],
+	['iterate-research', 'Revise research'],
+	['create-design-discussion', 'Discuss the design'],
+	['iterate-design-discussion', 'Revise design'],
+	['create-prd', 'Write PRD'],
+	['iterate-prd', 'Revise PRD'],
+	['create-tdd', 'Write technical design'],
+	['iterate-tdd', 'Revise technical design'],
+	['create-structure-outline', 'Outline the changes'],
+	['iterate-structure-outline', 'Revise outline'],
+	['create-plan', 'Write plan'],
+	['iterate-plan', 'Revise plan'],
+	['setup-worktree', 'Set up worktree'],
+	['implement-plan', 'Implement plan'],
+	['implement-outline', 'Implement outline'],
+	['iterate-implementation', 'Revise implementation'],
+	['describe-pr', 'Prepare pull request'],
+])
+
+export function handoffActionTitle(action: NonNullable<ReturnType<typeof rpiLaunchAction>>) {
+	if (action.id === 'implement-outline' || action.id === 'implement-plan') {
+		const phase = numberedImplementationPhase(action.instructions)
+		if (phase) return `Implement Phase ${phase}`
+	}
+	return TITLES.get(action.id) ?? action.label.title
+}
+
+export function iterationHandoff(labels: unknown, invokedPhase: string | null) {
+	if (invokedPhase) return PHASE_LABEL_TO_ITERATE_SLASH_COMMAND[`rpi:${invokedPhase}`] ?? null
+	if (!Array.isArray(labels)) return null
+	const commands = new Set(
+		labels.flatMap((label) => {
+			const command =
+				typeof label?.name === 'string' && Object.hasOwn(PHASE_LABEL_TO_ITERATE_SLASH_COMMAND, label.name)
+					? PHASE_LABEL_TO_ITERATE_SLASH_COMMAND[label.name]
+					: undefined
+			return command ? [command] : []
+		}),
+	)
+	return commands.size === 1 ? ([...commands][0] ?? null) : null
+}
+
+export function hasIterationPhase(labels: unknown) {
+	return (
+		Array.isArray(labels) &&
+		labels.some(
+			(label) =>
+				typeof label?.name === 'string' && Object.hasOwn(PHASE_LABEL_TO_ITERATE_SLASH_COMMAND, label.name),
+		)
+	)
+}
+
+export function nextStepDraftPrompt(command: string | undefined, prompt: string) {
+	const action = command ? rpiAction(command.slice(1)) : null
+	const instructions = rpiLaunchAction(prompt)?.instructions ?? prompt
+	if (action?.id !== 'implement-outline' && action?.id !== 'implement-plan') return instructions
+	// The draft must make broad implementation an explicit choice. A user can edit the
+	// phase number to continue after a completed phase or remove this to run a group.
+	const scope = singlePhaseImplementationInstructions(numberedImplementationPhase(instructions))
+	const previousSuggestion = instructions
+		? `\n\nPrior suggestion for reference. Keep the scope above if it differs from this suggestion:\n${instructions}`
+		: ''
+	return `${scope}${previousSuggestion}`
+}
+
+type DraftSearch = (typeof import('@/routes/_app/sessions/draft').Route)['types']['fullSearchSchema']
+
+export function handoffDraftSearch(input: {
+	action?: string | null
+	sourceSessionId?: string
+	taskId?: string | null
+	hostId?: string | null
+	workingDirectory?: string | null
+	permissionsMode?: DraftSearch['permissionsMode'] | null
+	prompt?: string
+	intent: 'iterate' | 'advance'
+}): DraftSearch {
+	const slashCommand = input.action ?? undefined
+	return {
+		slashCommand,
+		prompt: input.intent === 'advance' ? nextStepDraftPrompt(slashCommand, input.prompt ?? '') : input.prompt,
+		workflowHandoff: input.intent === 'iterate' || Boolean(slashCommand),
+		sourceSessionId: input.sourceSessionId,
+		taskId: input.taskId ?? undefined,
+		hostId: input.hostId || undefined,
+		workingDirectory: input.workingDirectory ?? undefined,
+		permissionsMode: input.permissionsMode ?? undefined,
+		updateTaskDir: true,
+	}
+}

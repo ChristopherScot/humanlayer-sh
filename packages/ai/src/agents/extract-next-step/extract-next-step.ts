@@ -1,5 +1,6 @@
 import type { LanguageModelV3 } from '@ai-sdk/provider'
 import type { NextStepAiOutput, NextStepSuggestion } from '@humanlayer/db/zodschemas/next-step'
+import { rpiAction } from '@humanlayer/schemas/effect/session/rpi-action'
 import { generateText, Output } from 'ai'
 import z from 'zod/v4'
 
@@ -82,7 +83,8 @@ function normalizeSkillType(value: string | undefined): SkillType {
 	if (normalized.startsWith('rpi:')) {
 		normalized = normalized.slice('rpi:'.length)
 	}
-	return VALID_SKILL_TYPES.includes(normalized as SkillType) ? (normalized as SkillType) : 'other'
+	const canonical = rpiAction(`rpi:${normalized}`)?.id ?? normalized
+	return VALID_SKILL_TYPES.includes(canonical as SkillType) ? (canonical as SkillType) : 'other'
 }
 
 export async function extractNextStep(

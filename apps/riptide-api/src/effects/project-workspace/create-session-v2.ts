@@ -6,6 +6,7 @@ import { userSettings } from '@humanlayer/db/tables/user-settings'
 import { workspaces, workspaceSelectSchema } from '@humanlayer/db/tables/workspaces'
 import type { CreateSessionV2Input } from '@humanlayer/riptide-api-contract/api/sessions/v2/create'
 import { resolveTaskWorkspacePathSegment } from '@humanlayer/riptide-api-contract/lib/task-workspace-path'
+import { rpiLaunchAction } from '@humanlayer/schemas/effect/session/rpi-action'
 import * as Sentry from '@sentry/node'
 import { and, eq } from 'drizzle-orm'
 import { Effect } from 'effect'
@@ -33,6 +34,7 @@ export const createSessionV2 = Effect.fn('project_workspace.create_session_v2')(
 	const postgres = yield* PostgresDb
 	const sessionTitleGeneration = yield* SessionTitleGeneration
 	const requestedTitle = input.title?.trim() ? input.title : null
+	const action = rpiLaunchAction(input.text)
 
 	if (input.draftId && input.sessionId && input.draftId !== input.sessionId) {
 		return yield* new ProjectLocationInvalid({ message: 'Draft and session IDs must match' })
@@ -191,6 +193,7 @@ export const createSessionV2 = Effect.fn('project_workspace.create_session_v2')(
 					task_id: input.taskId,
 					organization_id: input.actor.organizationId,
 					status: 'ready_for_launch' as const,
+					labels: action ? [action.label] : undefined,
 					title: requestedTitle,
 					prompt: input.text,
 					coding_agent: input.codingAgent,

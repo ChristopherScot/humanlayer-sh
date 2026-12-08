@@ -12,10 +12,9 @@ import { useFocusStore } from '@/hooks/stores/focusStore'
 import { useEventInViewport } from '@/hooks/useEventInViewport'
 import { useNextStepIndicatorVisible } from '@/hooks/useNextStepIndicatorVisible'
 import { useSmartSessionEntryScroll } from '@/hooks/useSmartSessionEntryScroll'
+import { handoffDraftSearch } from '@/utils/rpi-handoff'
 
 import type { SessionDetailSession } from './useSessionDetailData'
-
-type DraftSearch = (typeof import('@/routes/_app/sessions/draft').Route)['types']['fullSearchSchema']
 
 /**
  * Next-step and pending-approval navigation for the session detail page:
@@ -168,10 +167,16 @@ export function useSessionNextStep({
 
 			const slashCommand = SKILL_ID_TO_SLASH_COMMAND[nextStepType]
 			const workingDir = suggestedDirectory || session?.working_directory
-			const search: DraftSearch = { slashCommand, updateTaskDir: true }
-			if (session?.task_id) search.taskId = session.task_id
-			if (workingDir) search.workingDirectory = workingDir
-			if (session?.permissions_mode) search.permissionsMode = session.permissions_mode
+			const search = handoffDraftSearch({
+				intent: 'advance',
+				action: slashCommand,
+				prompt: suggestion.extraction.nextStepPrompt,
+				sourceSessionId: session?.id,
+				hostId: session?.host_id,
+				taskId: session?.task_id,
+				workingDirectory: workingDir,
+				permissionsMode: session?.permissions_mode,
+			})
 
 			dismissNextStep()
 			navigate({
@@ -186,7 +191,7 @@ export function useSessionNextStep({
 	// Only consider siblings created AFTER the current session to handle rewind/redo scenarios
 	const { siblingSessionId } = useExistingSessionForNextStep(
 		session?.task_id,
-		autoAdvanceConfig.targetLabel,
+		autoAdvanceConfig.targetLabel === 'rpi:implementation' ? null : autoAdvanceConfig.targetLabel,
 		session?.created_at,
 		session?.id,
 	)

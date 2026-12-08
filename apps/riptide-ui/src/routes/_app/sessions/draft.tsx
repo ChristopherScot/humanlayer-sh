@@ -17,6 +17,9 @@ const DraftSearchSchema = z.object({
 	// New fields for next step pre-population
 	prompt: z.string().optional(),
 	slashCommand: z.string().optional(),
+	workflowHandoff: z.boolean().optional(),
+	hostId: z.string().optional(),
+	sourceSessionId: z.uuid().optional(),
 	title: z.string().optional(),
 	workingDirectory: z.string().optional(),
 	permissionsMode: permissionsModeSchema.optional(),
@@ -43,6 +46,9 @@ function RouteComponent() {
 		taskId,
 		prompt,
 		slashCommand,
+		workflowHandoff,
+		hostId,
+		sourceSessionId,
 		title,
 		workingDirectory,
 		permissionsMode,
@@ -67,6 +73,15 @@ function RouteComponent() {
 	)
 
 	const existingDraft = draftData?.[0] as ExistingDraft | undefined
+	const source = useLiveQuery(
+		(q) => {
+			if (!sourceSessionId || !taskId) return undefined
+			return q
+				.from({ sessions: sessionsCollection })
+				.where(({ sessions }) => and(eq(sessions.id, sourceSessionId), eq(sessions.task_id, taskId)))
+		},
+		[sessionsCollection, sourceSessionId, taskId],
+	)
 
 	// Load task if taskId is provided (to get default_working_directory)
 	const { data: taskData } = useLiveQuery(
@@ -120,6 +135,9 @@ function RouteComponent() {
 		workspaceSetupState: workspaceSetupData?.[0]?.workspace_setup_state ?? null,
 	})
 
+	if (sourceSessionId && taskId && !source.isReady && !source.isError)
+		return <p role="status">Loading session settings…</p>
+
 	// Use key to reset form state when draft or search params change
 	// This avoids useEffect for initial value setup - when key changes, React resets component state
 	// Include resolved working directory so remount happens when task data loads
@@ -128,6 +146,9 @@ function RouteComponent() {
 		taskId ?? '',
 		prompt ? prompt.slice(0, 50) : '', // Use first 50 chars of prompt for key
 		slashCommand ?? '',
+		workflowHandoff ? 'workflowHandoff' : '',
+		hostId ?? '',
+		sourceSessionId ?? '',
 		title ?? '',
 		resolvedWorkingDirectory ?? '',
 		permissionsMode ?? '',
@@ -145,6 +166,9 @@ function RouteComponent() {
 			taskId={taskId}
 			initialPrompt={prompt}
 			initialSlashCommand={slashCommand}
+			workflowHandoff={workflowHandoff}
+			initialHostId={hostId}
+			sourceSession={source.data?.[0]}
 			initialTitle={title}
 			initialWorkingDirectory={resolvedWorkingDirectory}
 			initialPermissionsMode={permissionsMode}

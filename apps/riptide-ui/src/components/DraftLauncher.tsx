@@ -1,4 +1,5 @@
 import { standardSchemaResolver } from '@hookform/resolvers/standard-schema'
+import type { Session } from '@humanlayer/db/tables/sessions'
 import { getPrimaryTargetDirectory } from '@humanlayer/db/utils/repository-directory'
 import { useHotkeys } from '@humanlayer/react-hotkeys-hook'
 import {
@@ -6,6 +7,7 @@ import {
 	type LaunchableCodingAgent,
 	LAUNCHABLE_CODING_AGENT_VALUES,
 } from '@humanlayer/schemas/coding-agent'
+import { rpiLaunchAction } from '@humanlayer/schemas/effect/session/rpi-action'
 import { SelectableModelProviderZodSchema } from '@humanlayer/schemas/model-provider'
 import { Button } from '@humanlayer/ui/components/button'
 import { BypassPermissionsDialog } from '@humanlayer/ui/components/bypass-permissions-dialog'
@@ -92,6 +94,7 @@ import {
 	resolveHostScopedTaskDirectory,
 } from '@/lib/workspace-launch'
 import { useRiptideApi } from '@/orpc/client'
+import { handoffActionTitle } from '@/utils/rpi-handoff'
 
 type LaunchAgentType = LaunchableCodingAgent
 type SelectableLaunchAgentType = LaunchableCodingAgent
@@ -123,6 +126,8 @@ export type ExistingDraft = {
 	host_id: string | null
 	model: string | null
 	provider: string | null
+	effort?: string | null
+	fast_mode?: boolean | null
 	permissions_mode: string | null
 	coding_agent: CodingAgent | null
 }
@@ -302,6 +307,9 @@ export interface DraftLauncherPageContentProps {
 	initialPrompt?: string
 	/** Slash command to pre-fill as a mention badge (e.g. '/rpi:create-plan') */
 	initialSlashCommand?: string
+	workflowHandoff?: boolean
+	initialHostId?: string
+	sourceSession?: Pick<Session, 'coding_agent' | 'provider' | 'model' | 'effort' | 'fast_mode'>
 	initialTitle?: string
 	initialWorkingDirectory?: string
 	initialPermissionsMode?: PermissionsMode
@@ -317,6 +325,9 @@ export function DraftLauncher({
 	taskId,
 	initialPrompt,
 	initialSlashCommand,
+	workflowHandoff = false,
+	initialHostId,
+	sourceSession,
 	initialTitle,
 	initialWorkingDirectory,
 	initialPermissionsMode,
@@ -646,23 +657,27 @@ export function DraftLauncher({
 				model,
 				codingAgent,
 				provider,
-				effort: getConfiguredDefaultEffort(codingAgent, provider, model),
-				fastMode: getConfiguredDefaultFastMode(codingAgent, provider, model),
+				effort: existingDraft.effort ?? getConfiguredDefaultEffort(codingAgent, provider, model),
+				fastMode: existingDraft.fast_mode ?? getConfiguredDefaultFastMode(codingAgent, provider, model),
 			}
 		}
-		const codingAgent = getDefaultCodingAgent()
-		const provider = getDefaultProvider(codingAgent)
-		const model = getAvailableModel(codingAgent, provider, initialModel)
+		const codingAgent = resolveCodingAgent(sourceSession?.coding_agent, getDefaultCodingAgent())
+		const sourceProvider = SelectableModelProviderZodSchema.safeParse(sourceSession?.provider)
+		const provider =
+			codingAgent !== 'claude' && sourceProvider.success
+				? getCodelayerProviderForLaunch(sourceProvider.data, useFoldCodingAgent)
+				: getDefaultProvider(codingAgent)
+		const model = getAvailableModel(codingAgent, provider, initialModel ?? sourceSession?.model)
 		return {
-			title: initialTitle ?? deriveDefaultTitle(),
+			title: initialTitle ?? (workflowHandoff ? '' : deriveDefaultTitle()),
 			workingDirectory: initialWorkingDirectory ?? useSettingsStore.getState().defaultDirectory,
-			hostId: '',
+			hostId: initialHostId ?? '',
 			text: getTextFromContent(initialContent),
 			model,
 			codingAgent,
 			provider,
-			effort: getConfiguredDefaultEffort(codingAgent, provider, model),
-			fastMode: getConfiguredDefaultFastMode(codingAgent, provider, model),
+			effort: sourceSession?.effort ?? getConfiguredDefaultEffort(codingAgent, provider, model),
+			fastMode: sourceSession?.fast_mode ?? getConfiguredDefaultFastMode(codingAgent, provider, model),
 		}
 	})()
 
@@ -695,6 +710,8 @@ export function DraftLauncher({
 
 	// TipTap content state (managed separately as it's a complex object)
 	const [content, setContent] = useState<Content | null>(initialContent)
+	const handoffAction = rpiLaunchAction(form.watch('text'))
+	const handoffTitle = handoffAction ? handoffActionTitle(handoffAction) : ''
 
 	// Permissions UI state - controls what permissionsMode is sent to API
 	// Persist permissions mode preference to localStorage
@@ -1209,6 +1226,10 @@ export function DraftLauncher({
 	}
 
 	const onSubmit = async (data: LaunchFormInput) => {
+		if (workflowHandoff && !rpiLaunchAction(data.text)) {
+			toast.error('Choose a workflow action before launching')
+			return
+		}
 		// Guard the editor's Mod-Enter submit path: hostId is no longer a required form field (it's
 		// derived), so enforce an effective host here. The submit button is already disabled in this
 		// state via submitDisabled.
@@ -1251,7 +1272,7 @@ export function DraftLauncher({
 			draftId: draftId ?? undefined,
 			taskId: selectedTaskId,
 			workspaceId: selectedTaskWorkspaceId,
-			title: data.title || null,
+			title: data.title || handoffTitle || null,
 			text: data.text,
 			workingDirectory: launchWorkingDirectory,
 			repositoryDirectory: selectedRepositoryDirectory,
@@ -1437,6 +1458,8 @@ export function DraftLauncher({
 						codingAgent: persistedCodingAgent,
 						provider,
 						model: values.model,
+						effort: selectedEffort,
+						fastMode: fastModeCapability.supported ? values.fastMode : undefined,
 						permissionsMode: getPermissionsMode(),
 						status: 'draft',
 					})
@@ -1665,6 +1688,7 @@ export function DraftLauncher({
 	const submitDisabled =
 		(!isProjectBackedTask && !plannedWorkspaceDirectory && !form.watch('workingDirectory')) ||
 		isContentEmpty ||
+		(workflowHandoff && !handoffAction) ||
 		!hostId ||
 		isAtLeastOneArtifactUploading ||
 		repositoryLocationMissing ||
@@ -1868,8 +1892,15 @@ export function DraftLauncher({
 						/>
 					)}
 
+					{(workflowHandoff || handoffAction) && (
+						<p className="text-sm text-muted-foreground">
+							{handoffAction
+								? `${handoffTitle} · Label: ${handoffAction.label.title}`
+								: 'Choose a workflow action with / in the message.'}
+						</p>
+					)}
 					<DraftLauncherForm
-						title={form.watch('title')}
+						title={form.watch('title') || handoffTitle}
 						onTitleChange={(value) => form.setValue('title', value)}
 						workingDir={displayedWorkingDirectory}
 						hideWorkingDirectory={hideWorkingDirectory}
