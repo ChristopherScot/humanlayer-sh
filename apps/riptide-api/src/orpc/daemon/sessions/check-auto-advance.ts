@@ -1,3 +1,4 @@
+import { artifactOperationsLog } from '@humanlayer/db/tables/artifact-operations-log'
 import { artifacts } from '@humanlayer/db/tables/artifacts'
 import { conversationEvents } from '@humanlayer/db/tables/conversation-events'
 import { sessions } from '@humanlayer/db/tables/sessions'
@@ -11,7 +12,7 @@ import {
 	usesSinglePhaseImplementation,
 } from '@humanlayer/schemas/effect/session/rpi-action'
 import { rpiNextActions } from '@humanlayer/schemas/effect/session/workflow-progression'
-import { and, asc, eq, gt, gte, isNull, not, sql } from 'drizzle-orm'
+import { and, asc, eq, exists, gt, gte, isNull, ne, not, notExists, or, sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { Effect } from 'effect'
 
@@ -234,6 +235,36 @@ export async function checkAutoAdvance(
 				// Artifact-based: Task has an artifact with matching frontmatter type
 				// Drizzle double-serializes JSONB, so frontmatter is stored as a JSON string.
 				// Unwrap with #>> '{}' to get the inner text, cast back to jsonb, then extract 'type'.
+				let writeEvidence
+				if (turn) {
+					const writes = and(
+						eq(artifactOperationsLog.artifact_id, artifacts.id),
+						eq(artifactOperationsLog.organization_id, organizationId),
+						ne(artifactOperationsLog.operation_type, 'Read'),
+						gte(artifactOperationsLog.created_at, turn.startedAt),
+					)
+					const sessionWrite = exists(
+						db
+							.select({ id: artifactOperationsLog.id })
+							.from(artifactOperationsLog)
+							.where(and(writes, eq(artifactOperationsLog.session_id, sessionId))),
+					)
+					// An integration without write attribution needs a matching completion suggestion too.
+					writeEvidence = matchesCurrentSuggestion
+						? or(
+								sessionWrite,
+								and(
+									gte(artifacts.last_updated_at, turn.startedAt),
+									notExists(
+										db
+											.select({ id: artifactOperationsLog.id })
+											.from(artifactOperationsLog)
+											.where(writes),
+									),
+								),
+							)
+						: sessionWrite
+				}
 				const [artifact] = await db
 					.select({ id: artifacts.id })
 					.from(artifacts)
@@ -242,12 +273,7 @@ export async function checkAutoAdvance(
 							eq(artifacts.task_id, session.task_id),
 							eq(artifacts.is_deleted, false),
 							turn && eq(artifacts.organization_id, organizationId),
-							turn && eq(artifacts.created_by, session.created_by),
-							turn &&
-								gte(
-									matchesCurrentSuggestion ? artifacts.last_updated_at : artifacts.created_at,
-									turn.startedAt,
-								),
+							writeEvidence,
 							eq(
 								sql`(${artifacts.frontmatter} #>> '{}')::jsonb ->> 'type'`,
 								transition.artifactFrontmatterType,

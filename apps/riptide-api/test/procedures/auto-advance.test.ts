@@ -1,8 +1,8 @@
-// File: apps/riptide-api/test/procedures/auto-advance.test.ts
-
 import { randomUUID } from 'node:crypto'
+// File: apps/riptide-api/test/procedures/auto-advance.test.ts
 import { tmpdir } from 'node:os'
 
+import { artifactOperationsLog } from '@humanlayer/db/tables/artifact-operations-log'
 import { artifacts } from '@humanlayer/db/tables/artifacts'
 import { organizations } from '@humanlayer/db/tables/organizations'
 import { sessions } from '@humanlayer/db/tables/sessions'
@@ -867,18 +867,37 @@ describe('Auto-Advance: research → design-discussion', async () => {
 			})
 			.returning()
 
-		await db.insert(artifacts).values({
-			organization_id: organizationId,
-			resource_owner_user_id: userId,
-			task_id: task!.id,
-			file_name: '02-research-feature-name.md',
-			frontmatter: { type: 'research' },
-			content: '# Research\n\nTest content',
-			content_hash: 'test-hash-research-prd',
-			created_by: userId,
-		})
+		const [artifact] = await db
+			.insert(artifacts)
+			.values({
+				organization_id: organizationId,
+				resource_owner_user_id: userId,
+				task_id: task!.id,
+				file_name: '02-research-feature-name.md',
+				frontmatter: { type: 'research' },
+				content: '# Research\n\nTest content',
+				content_hash: 'test-hash-research-prd',
+				created_by: userId,
+			})
+			.returning()
 
-		await checkAutoAdvance(db, session!.id, organizationId)
+		const turn = { suggestion: null, sourcePhase: 'rpi:research', startedAt: session!.created_at }
+		await checkAutoAdvance(db, session!.id, organizationId, undefined, turn)
+		expect(await db.select({ id: sessions.id }).from(sessions).where(eq(sessions.task_id, task!.id))).toHaveLength(
+			1,
+		)
+
+		await db.insert(artifactOperationsLog).values({
+			artifact_id: artifact!.id,
+			session_id: session!.id,
+			task_id: task!.id,
+			resource_owner_user_id: userId,
+			created_by: userId,
+			organization_id: organizationId,
+			operation_type: 'Write',
+			operation_contents: { content: '# Research' },
+		})
+		await checkAutoAdvance(db, session!.id, organizationId, undefined, turn)
 
 		const newSessions = await db
 			.select()
