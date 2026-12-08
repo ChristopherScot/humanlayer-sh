@@ -237,19 +237,24 @@ export async function checkAutoAdvance(
 				// Unwrap with #>> '{}' to get the inner text, cast back to jsonb, then extract 'type'.
 				let writeEvidence
 				if (turn) {
-					const writes = and(
+					const recentOperations = and(
 						eq(artifactOperationsLog.artifact_id, artifacts.id),
 						eq(artifactOperationsLog.organization_id, organizationId),
-						ne(artifactOperationsLog.operation_type, 'Read'),
 						gte(artifactOperationsLog.created_at, turn.startedAt),
 					)
 					const sessionWrite = exists(
 						db
 							.select({ id: artifactOperationsLog.id })
 							.from(artifactOperationsLog)
-							.where(and(writes, eq(artifactOperationsLog.session_id, sessionId))),
+							.where(
+								and(
+									recentOperations,
+									eq(artifactOperationsLog.session_id, sessionId),
+									ne(artifactOperationsLog.operation_type, 'Read'),
+								),
+							),
 					)
-					// An integration without write attribution needs a matching completion suggestion too.
+					// Fall back only when no operation was logged. A read-sync also updates the timestamp.
 					writeEvidence = matchesCurrentSuggestion
 						? or(
 								sessionWrite,
@@ -259,7 +264,7 @@ export async function checkAutoAdvance(
 										db
 											.select({ id: artifactOperationsLog.id })
 											.from(artifactOperationsLog)
-											.where(writes),
+											.where(recentOperations),
 									),
 								),
 							)

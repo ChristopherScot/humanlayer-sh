@@ -887,16 +887,34 @@ describe('Auto-Advance: research → design-discussion', async () => {
 			1,
 		)
 
-		await db.insert(artifactOperationsLog).values({
+		const artifactOperation = {
 			artifact_id: artifact!.id,
 			session_id: session!.id,
 			task_id: task!.id,
 			resource_owner_user_id: userId,
 			created_by: userId,
 			organization_id: organizationId,
-			operation_type: 'Write',
 			operation_contents: { content: '# Research' },
+		}
+		await db.insert(artifactOperationsLog).values({ ...artifactOperation, operation_type: 'Read' })
+		await checkAutoAdvance(db, session!.id, organizationId, undefined, {
+			...turn,
+			suggestion: {
+				parsedAt: Date.now(),
+				extraction: {
+					type: 'next_step_found',
+					nextStepPrompt: '/rpi:create-prd',
+					nextStepType: 'create-prd',
+					nextStepSummary: 'Write the PRD',
+					taskReference: '',
+				},
+			},
 		})
+		expect(await db.select({ id: sessions.id }).from(sessions).where(eq(sessions.task_id, task!.id))).toHaveLength(
+			1,
+		)
+
+		await db.insert(artifactOperationsLog).values({ ...artifactOperation, operation_type: 'Write' })
 		await checkAutoAdvance(db, session!.id, organizationId, undefined, turn)
 
 		const newSessions = await db
