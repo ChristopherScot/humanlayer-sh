@@ -55,3 +55,5 @@ export const extractNextStepEffect = (messageContent: string) =>
 	extractNextStepEffectWithService(messageContent).pipe(Effect.provide(NextStepExtractorLive))
 
 export { NextStepExtractionError }
+
+export { extractExplicitOutlineNextStep } from './explicit-outline-next-step'

@@ -1,7 +1,7 @@
-import { extractNextStepEffect } from '@humanlayer/ai/extract-next-step/effect'
+import { extractExplicitOutlineNextStep, extractNextStepEffect } from '@humanlayer/ai/extract-next-step/effect'
 import { conversationEvents } from '@humanlayer/db/tables/conversation-events'
 import { queuedMessages } from '@humanlayer/db/tables/queued-messages'
-import { sessions } from '@humanlayer/db/tables/sessions'
+import { sessionSelectSchema, sessions } from '@humanlayer/db/tables/sessions'
 import { tasks } from '@humanlayer/db/tables/tasks'
 import { userSettings } from '@humanlayer/db/tables/user-settings'
 import { resolveEffectiveContextWindow } from '@humanlayer/schemas/effect/model-context'
@@ -65,6 +65,7 @@ export const updateSessionProcedure = daemonBase.sessions.update
 						model_usage: sessions.model_usage,
 						applied_usage_report_keys: sessions.applied_usage_report_keys,
 						status: sessions.status,
+						labels: sessions.labels,
 					})
 					.from(sessions)
 					.where(and(eq(sessions.id, input.sessionId), eq(sessions.organization_id, organizationId)))
@@ -415,6 +416,9 @@ export const updateSessionProcedure = daemonBase.sessions.update
 
 			// Fire-and-forget AI extractions AFTER transaction completes
 			if (input.status === 'ready_for_input' && txResult.conversationEventsResult.length > 0) {
+				const labels = sessionSelectSchema.shape.labels.safeParse(txResult.session.labels)
+				const phaseLabels = labels.data?.filter((label) => label.name.startsWith('rpi:'))
+				const isDesignDiscussion = phaseLabels?.length === 1 && phaseLabels[0]?.name === 'rpi:design'
 				// Chain extraction → auto-advance (extraction must complete first so auto-advance
 				// can read next_step_suggestions for artifact-less transitions)
 				void runExtractionThenAutoAdvanceAsync(
@@ -424,6 +428,7 @@ export const updateSessionProcedure = daemonBase.sessions.update
 					context.auth.userId,
 					txResult.conversationEventsResult,
 					services.effectRuntime,
+					isDesignDiscussion,
 				)
 			}
 
@@ -445,19 +450,25 @@ async function runExtractionAsync(
 	userId: string,
 	messageContent: string,
 	eventId: string,
+	isDesignDiscussion: boolean,
 ) {
 	try {
-		const extraction = await Effect.runPromise(
-			extractNextStepEffect(messageContent).pipe(
-				Effect.catch((error) =>
-					Effect.succeed({
-						parsedAt: Date.now(),
-						extraction: { type: 'no_next_step' as const, reason: 'Extraction failed' },
-						extractionError: error.message,
-					}),
+		const hasModelCredentials = Boolean(process.env.ANTHROPIC_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim())
+		const explicitOutline =
+			isDesignDiscussion && !hasModelCredentials ? extractExplicitOutlineNextStep(messageContent) : undefined
+		const extraction =
+			explicitOutline ??
+			(await Effect.runPromise(
+				extractNextStepEffect(messageContent).pipe(
+					Effect.catch((error) =>
+						Effect.succeed({
+							parsedAt: Date.now(),
+							extraction: { type: 'no_next_step' as const, reason: 'Extraction failed' },
+							extractionError: error.message,
+						}),
+					),
 				),
-			),
-		)
+			))
 		if (extraction.extractionError) {
 			logger.error({ sessionId, error: extraction.extractionError }, 'Next step extraction failed')
 			Sentry.captureException(new Error(extraction.extractionError), {
@@ -510,6 +521,7 @@ async function runExtractionThenAutoAdvanceAsync(
 	userId: string,
 	conversationEvents: ConversationEventInputWithId[],
 	effectRuntime: import('../../../effects/app-runtime').AppRuntime,
+	isDesignDiscussion: boolean,
 ) {
 	// Step 1: Run extraction (has its own try/catch + Sentry — never throws)
 	const lastAssistantMessage = conversationEvents
@@ -524,6 +536,7 @@ async function runExtractionThenAutoAdvanceAsync(
 			userId,
 			lastAssistantMessage.content,
 			lastAssistantMessage.id,
+			isDesignDiscussion,
 		)
 	}
 
