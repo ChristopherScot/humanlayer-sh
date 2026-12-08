@@ -1,84 +1,65 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { ORPHAN_CHECK_INTERVAL_MS, startOrphanDetection } from '../../../src/lib/orphan-detection'
+import { startOrphanDetection } from '../../../src/lib/orphan-detection'
 
 const originalPpidDescriptor = Object.getOwnPropertyDescriptor(process, 'ppid')
-const originalSetInterval = globalThis.setInterval
-const originalClearInterval = globalThis.clearInterval
-let intervalCallback: (() => void) | undefined
-let intervalMs: number | undefined
+const workerOptions = vi.fn()
+let watchdog: EventTarget & { terminate: ReturnType<typeof vi.fn>; postMessage: ReturnType<typeof vi.fn> }
 
 function setPpid(ppid: number) {
-	Object.defineProperty(process, 'ppid', {
-		configurable: true,
-		get: () => ppid,
-	})
-}
-
-function tickInterval() {
-	intervalCallback?.()
+	Object.defineProperty(process, 'ppid', { configurable: true, get: () => ppid })
 }
 
 describe('startOrphanDetection', () => {
 	beforeEach(() => {
-		intervalCallback = undefined
-		intervalMs = undefined
-		globalThis.setInterval = vi.fn((callback: () => void, ms?: number) => {
-			intervalCallback = callback
-			intervalMs = ms
-			return 1 as unknown as ReturnType<typeof setInterval>
-		}) as unknown as typeof setInterval
-		globalThis.clearInterval = vi.fn(() => {}) as unknown as typeof clearInterval
+		watchdog = Object.assign(new EventTarget(), { terminate: vi.fn(), postMessage: vi.fn() })
+		workerOptions.mockClear()
+		vi.stubGlobal(
+			'Worker',
+			class {
+				constructor(path: string, options: WorkerOptions) {
+					workerOptions(path, options)
+					return watchdog
+				}
+			},
+		)
 		setPpid(123)
 	})
 
 	afterEach(() => {
-		globalThis.setInterval = originalSetInterval
-		globalThis.clearInterval = originalClearInterval
+		vi.unstubAllGlobals()
 		if (originalPpidDescriptor) {
 			Object.defineProperty(process, 'ppid', originalPpidDescriptor)
 		}
 	})
 
-	test('returns cleanup and does not call onOrphaned before ppid changes', () => {
+	test('runs the watchdog without keeping the daemon alive and stops it at cleanup', () => {
 		const onOrphaned = vi.fn()
 		const stop = startOrphanDetection(onOrphaned)
 
-		expect(intervalMs).toBe(ORPHAN_CHECK_INTERVAL_MS)
-		tickInterval()
-		stop()
-
+		expect(workerOptions).toHaveBeenCalledWith(
+			expect.stringContaining('orphan-watchdog'),
+			expect.objectContaining({ ref: false }),
+		)
 		expect(onOrphaned).not.toHaveBeenCalled()
-		expect(clearInterval).toHaveBeenCalledTimes(1)
+		stop()
+		expect(watchdog.terminate).toHaveBeenCalledOnce()
 	})
 
-	test('does not start polling when already parented by pid 1', () => {
+	test('preserves the existing behavior if the daemon starts parented by pid 1', () => {
 		setPpid(1)
-		const onOrphaned = vi.fn()
-		const stop = startOrphanDetection(onOrphaned)
-
-		tickInterval()
-		stop()
-
-		expect(setInterval).not.toHaveBeenCalled()
-		expect(clearInterval).not.toHaveBeenCalled()
-		expect(onOrphaned).not.toHaveBeenCalled()
+		startOrphanDetection(vi.fn())()
+		expect(workerOptions).not.toHaveBeenCalled()
 	})
 
-	test('calls onOrphaned once when ppid becomes 1', () => {
-		let currentPpid = 123
-		Object.defineProperty(process, 'ppid', {
-			configurable: true,
-			get: () => currentPpid,
-		})
+	test('starts graceful shutdown when the watchdog detects parent exit', () => {
 		const onOrphaned = vi.fn()
 		const stop = startOrphanDetection(onOrphaned)
 
-		currentPpid = 1
-		tickInterval()
-		tickInterval()
-		stop()
+		setPpid(1)
+		watchdog.dispatchEvent(new Event('message'))
 
-		expect(onOrphaned).toHaveBeenCalledTimes(1)
+		expect(onOrphaned).toHaveBeenCalledOnce()
+		stop()
 	})
 })

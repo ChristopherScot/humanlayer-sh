@@ -46,7 +46,6 @@ export const createGracefulShutdown = (options: ShutdownOptions) => {
 		if (shutdown !== undefined) return shutdown
 		shutdown = (async () => {
 			logger.info({ signal }, 'Received shutdown signal, interrupting running sessions')
-			options.stopOrphanDetection()
 			options.stopHeartbeat()
 
 			const attempt = async (name: string, operation: () => unknown) => {
@@ -86,7 +85,7 @@ export const createGracefulShutdown = (options: ShutdownOptions) => {
 			logger.info('Graceful shutdown complete')
 			await Sentry.flush(2_000)
 			await Sentry.close(2_000)
-		})()
+		})().finally(options.stopOrphanDetection)
 		return shutdown
 	}
 }

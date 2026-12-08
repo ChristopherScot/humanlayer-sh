@@ -9,7 +9,8 @@ const bunFileImportForVitest = () => ({
 	transform(code: string, id: string) {
 		if (
 			!id.includes('/src/plugins/bundled-humanlayer-plugin.ts') &&
-			!id.includes('/src/plugins/bundled-rpi-plugin.ts')
+			!id.includes('/src/plugins/bundled-rpi-plugin.ts') &&
+			!id.includes('/src/lib/orphan-detection.ts')
 		) {
 			return null
 		}

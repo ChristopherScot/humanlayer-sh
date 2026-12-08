@@ -406,7 +406,9 @@ async function startDaemonInitialized(
 		}
 
 		if (process.env.RIPTIDE_DAEMON_USE_ORPHAN_DETECTION === '1') {
-			stopOrphanDetection = startOrphanDetection(() => handleShutdown('ORPHANED'))
+			stopOrphanDetection = startOrphanDetection(() => {
+				if (!shutdownDeadline.isStarted()) handleShutdown('ORPHANED')
+			})
 		} else {
 			logger.info('Orphan detection disabled')
 		}

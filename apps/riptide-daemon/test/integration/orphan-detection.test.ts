@@ -1,8 +1,9 @@
-import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
-import { mkdtemp, readFile } from 'node:fs/promises'
+import { type ChildProcessWithoutNullStreams, execFile, spawn } from 'node:child_process'
+import { mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
+import { promisify } from 'node:util'
 
 import { describe, expect, test } from 'vitest'
 
@@ -65,7 +66,7 @@ async function killIfRunning(pid: number) {
 	await waitForProcessExit(pid, 1000)
 }
 
-async function spawnChildThroughParent(options: { orphanDetectionEnabled: boolean }) {
+async function spawnChildThroughParent(options: { orphanDetectionEnabled: boolean; blockMainThread?: boolean }) {
 	const dir = await mkdtemp(join(tmpdir(), 'riptide-orphan-'))
 	const readyMarker = join(dir, 'ready.txt')
 	const orphanedMarker = join(dir, 'orphaned.txt')
@@ -73,7 +74,7 @@ async function spawnChildThroughParent(options: { orphanDetectionEnabled: boolea
 	const escapedOrphanedMarker = JSON.stringify(orphanedMarker)
 	const childScript = `
 		import { writeFileSync } from 'node:fs'
-		import { startOrphanDetection } from './src/lib/orphan-detection'
+		import { startOrphanDetection } from ${JSON.stringify(resolve('src/lib/orphan-detection.ts'))}
 
 		if (process.env.RIPTIDE_DAEMON_USE_ORPHAN_DETECTION === '1') {
 			startOrphanDetection(() => {
@@ -82,16 +83,32 @@ async function spawnChildThroughParent(options: { orphanDetectionEnabled: boolea
 			})
 		}
 
+		if (${Boolean(options.blockMainThread)}) await Bun.sleep(500)
 		writeFileSync(${escapedReadyMarker}, 'ready')
+		if (${Boolean(options.blockMainThread)}) {
+			Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0)
+		}
 		setInterval(() => {}, 1000)
 	`
+	let command = 'bun'
+	let args = ['--eval', childScript]
+	if (options.blockMainThread) {
+		const entry = join(dir, 'child.ts')
+		const executable = join(dir, 'child')
+		await writeFile(entry, childScript)
+		await promisify(execFile)('bun', ['build', '--compile', entry, '--outfile', executable])
+		await unlink(entry)
+		command = executable
+		args = []
+	}
 	const parentScript = `
 		const { spawn } = await import('node:child_process')
-		const child = spawn('bun', ['--eval', ${JSON.stringify(childScript)}], {
-			cwd: ${JSON.stringify(process.cwd())},
+		const child = spawn(${JSON.stringify(command)}, ${JSON.stringify(args)}, {
+			cwd: ${JSON.stringify(dir)},
 			stdio: ['ignore', 'ignore', 'ignore'],
 			env: {
 				...process.env,
+				LOG_BASE: ${JSON.stringify(dir)},
 				RIPTIDE_DAEMON_USE_ORPHAN_DETECTION: ${JSON.stringify(options.orphanDetectionEnabled ? '1' : undefined)},
 			},
 		})
@@ -106,7 +123,7 @@ async function spawnChildThroughParent(options: { orphanDetectionEnabled: boolea
 	expect(childPidText.trim()).toMatch(/^\d+$/)
 	await waitForFileContent(readyMarker, 'ready', 3000)
 
-	return { childPid, orphanedMarker, parent }
+	return { childPid, orphanedMarker, parent, cleanup: () => rm(dir, { recursive: true, force: true }) }
 }
 
 async function waitForChildProcessExit(child: ChildProcessWithoutNullStreams): Promise<void> {
@@ -115,15 +132,42 @@ async function waitForChildProcessExit(child: ChildProcessWithoutNullStreams): P
 }
 
 describe('orphan detection integration', () => {
+	test.skipIf(CI || process.platform !== 'darwin')(
+		'force-stops a compiled orphan even when its main thread cannot handle shutdown',
+		async () => {
+			const { childPid, orphanedMarker, parent, cleanup } = await spawnChildThroughParent({
+				orphanDetectionEnabled: true,
+				blockMainThread: true,
+			})
+			try {
+				parent.kill('SIGKILL')
+				await waitForChildProcessExit(parent)
+
+				expect(await waitForProcessExit(childPid, ORPHAN_TIMEOUT_MS + 6000)).toBe(true)
+				expect(await readFile(orphanedMarker, 'utf8').catch(() => '')).toBe('')
+			} finally {
+				await killIfRunning(childPid)
+				await cleanup()
+			}
+		},
+		ORPHAN_TIMEOUT_MS + 10_000,
+	)
+
 	test.skipIf(CI)(
 		'opted-in child exits when parent process dies',
 		async () => {
-			const { orphanedMarker, parent } = await spawnChildThroughParent({ orphanDetectionEnabled: true })
+			const { childPid, orphanedMarker, parent, cleanup } = await spawnChildThroughParent({
+				orphanDetectionEnabled: true,
+			})
+			try {
+				parent.kill('SIGKILL')
+				await waitForChildProcessExit(parent)
 
-			parent.kill('SIGKILL')
-			await waitForChildProcessExit(parent)
-
-			await waitForFileContent(orphanedMarker, 'orphaned', ORPHAN_TIMEOUT_MS)
+				await waitForFileContent(orphanedMarker, 'orphaned', ORPHAN_TIMEOUT_MS)
+			} finally {
+				await waitForProcessExit(childPid, 1000)
+				await cleanup()
+			}
 		},
 		ORPHAN_CHECK_INTERVAL_MS + 5000,
 	)
@@ -131,7 +175,7 @@ describe('orphan detection integration', () => {
 	test(
 		'non-opted-in child stays alive when parent process dies',
 		async () => {
-			const { childPid, orphanedMarker, parent } = await spawnChildThroughParent({
+			const { childPid, orphanedMarker, parent, cleanup } = await spawnChildThroughParent({
 				orphanDetectionEnabled: false,
 			})
 
@@ -144,6 +188,7 @@ describe('orphan detection integration', () => {
 				expect(await waitForProcessExit(childPid, 100)).toBe(false)
 			} finally {
 				await killIfRunning(childPid)
+				await cleanup()
 			}
 		},
 		ORPHAN_CHECK_INTERVAL_MS + 5000,
