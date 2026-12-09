@@ -90,13 +90,8 @@ export function useSessionHotkeys({
 
 	const { isColocated } = host
 	const { bypassDialogOpen, handleBypassPermissions, handleAutoAcceptToggle } = permissionControls
-	const {
-		isAutoAdvanceEnabled,
-		autoAdvanceConfig,
-		iterateSlashCommand,
-		handleAutoAdvanceToggle,
-		handleIterateInNewSession,
-	} = autoAdvance
+	const { isAutoAdvanceEnabled, autoAdvanceConfig, canIterate, handleAutoAdvanceToggle, handleIterateInNewSession } =
+		autoAdvance
 	const {
 		siblingSessionId,
 		handleNavigateToSibling,
@@ -634,7 +629,7 @@ export function useSessionHotkeys({
 		{
 			scopes: [HOTKEY_SCOPES.SESSION_DETAIL, HOTKEY_SCOPES.ARTIFACT_PANEL],
 			enabled:
-				!!iterateSlashCommand &&
+				canIterate &&
 				session?.context_window_tokens != null &&
 				session.context_window_tokens >= getContextWarningThreshold(session?.provider, session?.model) &&
 				session?.status !== 'running' &&
@@ -643,7 +638,7 @@ export function useSessionHotkeys({
 			enableOnContentEditable: true,
 		},
 		[
-			iterateSlashCommand,
+			canIterate,
 			session?.context_window_tokens,
 			session?.provider,
 			session?.model,

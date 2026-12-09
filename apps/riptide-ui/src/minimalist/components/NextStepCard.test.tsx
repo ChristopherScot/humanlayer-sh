@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { NextStepCard } from './NextStepCard'
 
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
+const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }))
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
 vi.mock('@/orpc/client', () => ({ useRiptideApi: () => ({ client: {} }) }))
 vi.mock('@/minimalist/lib/use-action', () => ({ useAction: () => ({ pending: false, run: vi.fn() }) }))
 vi.mock('@/hooks/live-queries/useExistingSessionForNextStep', () => ({
@@ -35,10 +36,30 @@ const session = (id: string) =>
 const task = { id: 'task', workspace_id: null }
 const host = { online: true } as Parameters<typeof NextStepCard>[0]['host']
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+	localStorage.clear()
+	navigate.mockClear()
+})
 afterEach(cleanup)
 
 describe('NextStepCard', () => {
+	it('opens the shared draft with the chosen action and the source session settings', () => {
+		render(<NextStepCard session={session('a')} task={task} host={host} />)
+		fireEvent.click(screen.getByRole('button', { name: /Continue/ }))
+		expect(navigate).toHaveBeenCalledWith({
+			to: '/sessions/draft',
+			search: expect.objectContaining({
+				sourceSessionId: 'a',
+				taskId: 'task',
+				hostId: 'host',
+				workingDirectory: '/repo',
+				slashCommand: '/rpi:create-plan',
+				prompt: 'for the task',
+				workflowHandoff: true,
+			}),
+		})
+	})
+
 	it('folds into a thin row for that session and opens again from it', () => {
 		const { rerender } = render(<NextStepCard session={session('a')} task={task} host={host} />)
 		expect(screen.getByRole('group', { name: 'Next step' })).toHaveTextContent('Write the plan')

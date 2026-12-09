@@ -1,9 +1,8 @@
+import type { ConversationEvent } from '@humanlayer/ui/components/conversation-stream'
 import type { RichTextEditorRef } from '@humanlayer/ui/components/rich-text-editor'
-import { PHASE_LABEL_TO_ITERATE_SLASH_COMMAND } from '@humanlayer/ui/constants/rpi-skills'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useNavigate } from '@tanstack/react-router'
 import { useLocalStorage } from '@uidotdev/usehooks'
-import { Option, Schema } from 'effect'
 import { type RefObject, useCallback, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -17,32 +16,10 @@ import {
 } from '@/lib/auto-advance-policy'
 import { ITERATE_DIALOG_SILENCED_KEY } from '@/lib/preferences'
 import { useRiptideApi } from '@/orpc/client'
+import { getLatestInvokedRpiPhase } from '@/utils/phase-tips'
+import { handoffDraftSearch, hasIterationPhase, iterationHandoff } from '@/utils/rpi-handoff'
 
 import type { SessionDetailSession } from './useSessionDetailData'
-
-type DraftSearch = (typeof import('@/routes/_app/sessions/draft').Route)['types']['fullSearchSchema']
-
-const ITERABLE_PHASE_LABELS = [
-	'rpi:research-questions',
-	'rpi:research',
-	'rpi:design',
-	'rpi:design-prd',
-	'rpi:design-tdd',
-	'rpi:structure',
-	'rpi:plan',
-	'rpi:implementation',
-] as const
-const IterablePhaseLabel = Schema.Literals(ITERABLE_PHASE_LABELS)
-const IterableSessionLabel = Schema.Struct({ name: IterablePhaseLabel })
-
-function findIterablePhaseLabel(labels: unknown): typeof IterablePhaseLabel.Type | undefined {
-	if (!Array.isArray(labels)) return undefined
-	for (const label of labels) {
-		const parsed = Option.getOrUndefined(Schema.decodeUnknownOption(IterableSessionLabel)(label))
-		if (parsed) return parsed.name
-	}
-	return undefined
-}
 
 /**
  * RPI workflow state for the session detail page: the session's task (with
@@ -52,10 +29,12 @@ function findIterablePhaseLabel(labels: unknown): typeof IterablePhaseLabel.Type
  */
 export function useSessionAutoAdvance({
 	session,
+	events,
 	userId,
 	continueEditorRef,
 }: {
 	session: SessionDetailSession | undefined
+	events: readonly ConversationEvent[]
 	userId: string | undefined
 	continueEditorRef: RefObject<RichTextEditorRef | null>
 }) {
@@ -158,9 +137,10 @@ export function useSessionAutoAdvance({
 	// Iterate-in-new-session: compute the iterate slash command for the current workflow phase
 	const iterateSlashCommand = useMemo(() => {
 		if (!session?.task_id) return null
-		const phaseLabel = findIterablePhaseLabel(session.labels)
-		return phaseLabel ? (PHASE_LABEL_TO_ITERATE_SLASH_COMMAND[phaseLabel] ?? null) : null
-	}, [session?.task_id, session?.labels])
+		return iterationHandoff(session.labels, getLatestInvokedRpiPhase(events))
+	}, [session?.task_id, session?.labels, events])
+
+	const canIterate = Boolean(session?.task_id && (iterateSlashCommand || hasIterationPhase(session.labels)))
 
 	// Handle auto-advance toggle — uses config to determine which flag to toggle
 	const handleAutoAdvanceToggle = useCallback(() => {
@@ -187,31 +167,33 @@ export function useSessionAutoAdvance({
 
 	// Handler for "Continue in New Session" iterate button
 	const navigateToIterateDraft = useCallback(() => {
-		if (!iterateSlashCommand || !session) return
+		if (!canIterate || !session) return
 		// Pull any unsent message from the editor into the draft launcher prompt
 		const pendingText = continueEditorRef.current?.editor?.getText()?.trim()
-		const search: DraftSearch = {
-			slashCommand: iterateSlashCommand,
-			taskId: session.task_id ?? undefined,
-			workingDirectory: session.working_directory ?? undefined,
-			updateTaskDir: true,
-		}
-		if (session.permissions_mode) search.permissionsMode = session.permissions_mode
-		if (pendingText) search.prompt = pendingText
+		const search = handoffDraftSearch({
+			intent: 'iterate',
+			action: iterateSlashCommand,
+			sourceSessionId: session.id,
+			hostId: session.host_id,
+			taskId: session.task_id,
+			workingDirectory: session.working_directory,
+			permissionsMode: session.permissions_mode,
+			prompt: pendingText,
+		})
 		navigate({
 			to: '/sessions/draft',
 			search,
 		})
-	}, [iterateSlashCommand, session, navigate, continueEditorRef])
+	}, [canIterate, iterateSlashCommand, session, navigate, continueEditorRef])
 
 	const handleIterateInNewSession = useCallback(() => {
-		if (!iterateSlashCommand || !session) return
+		if (!canIterate || !session) return
 		if (iterateDialogSilenced) {
 			navigateToIterateDraft()
 		} else {
 			setIterateDialogOpen(true)
 		}
-	}, [iterateSlashCommand, session, iterateDialogSilenced, navigateToIterateDraft])
+	}, [canIterate, session, iterateDialogSilenced, navigateToIterateDraft])
 
 	// Handler for iterate dialog confirmation
 	const handleIterateConfirm = useCallback(() => {
@@ -223,6 +205,7 @@ export function useSessionAutoAdvance({
 		terminalWorkingDirectory,
 		autoAdvanceConfig,
 		isAutoAdvanceEnabled,
+		canIterate,
 		iterateSlashCommand,
 		handleAutoAdvanceToggle,
 		iterateDialogOpen,

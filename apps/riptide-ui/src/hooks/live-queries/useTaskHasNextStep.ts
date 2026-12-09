@@ -12,6 +12,7 @@ export interface NextStepData {
 	taskReference: string
 	suggestedDirectory?: string
 	// Session context for fallbacks
+	hostId?: string | null
 	workingDirectory?: string | null
 	permissionsMode?: string | null
 	taskId?: string | null
@@ -29,6 +30,7 @@ type TaskSessionCandidate = {
 	id: string
 	created_at: bigint
 	next_step_suggestions: unknown
+	host_id: string | null
 	working_directory: string | null
 	permissions_mode: string | null
 	task_id: string | null
@@ -52,6 +54,7 @@ export function useTaskHasNextStep(taskId: string | undefined): TaskHasNextStepR
 					id: sessions.id,
 					created_at: sessions.created_at,
 					next_step_suggestions: sessions.next_step_suggestions,
+					host_id: sessions.host_id,
 					working_directory: sessions.working_directory,
 					permissions_mode: sessions.permissions_mode,
 					task_id: sessions.task_id,
@@ -119,6 +122,7 @@ export function useTaskHasNextStep(taskId: string | undefined): TaskHasNextStepR
 				taskReference: extraction.taskReference,
 				suggestedDirectory: extraction.suggestedDirectory,
 				// Session context for fallbacks
+				hostId: mostRecentSession.host_id,
 				workingDirectory: mostRecentSession.working_directory,
 				permissionsMode: mostRecentSession.permissions_mode,
 				taskId: mostRecentSession.task_id,

@@ -37,6 +37,18 @@ describe('getLatestInvokedRpiPhase', () => {
 		).toBe('design-prd')
 	})
 
+	test('ignores a child agent invocation after the root agent changed phases', () => {
+		expect(
+			getLatestInvokedRpiPhase([
+				toolCall({ toolInputJson: JSON.stringify({ skill: 'rpi:create-structure-outline' }) }),
+				toolCall({
+					parentToolUseId: 'subagent',
+					toolInputJson: JSON.stringify({ skill: 'rpi:create-research' }),
+				}),
+			]),
+		).toBe('structure')
+	})
+
 	test('ignores messages, malformed input, and non-RPI skills', () => {
 		expect(
 			getLatestInvokedRpiPhase([

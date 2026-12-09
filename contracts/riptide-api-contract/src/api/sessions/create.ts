@@ -15,6 +15,8 @@ export const CreateSessionInputSchema = z.object({
 	codingAgent: CodingAgentSchema.describe('The coding agent backend'),
 	provider: z.string().default('anthropic').describe('The model provider'),
 	model: z.string().default('opus').describe('The model to use'),
+	effort: z.string().nullish(),
+	fastMode: z.boolean().nullish(),
 	permissionsMode: PermissionsModeSchema.describe('The permissions mode'),
 	status: SessionStatusSchema.extract(['draft', 'ready_for_launch'])
 		.default('draft')

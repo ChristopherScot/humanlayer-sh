@@ -161,6 +161,29 @@ describe('sessions.launch — task_user_settings upsert', async () => {
 			.onConflictDoNothing()
 	}, 30000)
 
+	test('labels a selected RPI action before the agent runs', async () => {
+		const task = await createSharedTask('handover-legacy', null, 'never')
+		const response = await call(
+			launchSessionProcedure,
+			{
+				taskId: task.id,
+				text: 'use the rpi:iterate-outline skill\n\nClarify the checks',
+				title: 'Revise outline',
+				workingDirectory: '/owner-default',
+				hostId,
+				codingAgent: 'claude',
+				provider: 'anthropic',
+				model: 'claude-sonnet-4-5',
+				permissionsMode: 'default',
+			},
+			{ context: makeContext(ownerUserId) },
+		)
+		expect(response.session).toMatchObject({
+			title: 'Revise outline',
+			labels: [{ name: 'rpi:structure', title: 'structure' }],
+		})
+	})
+
 	test('non-owner launch with no prior task_user_settings row creates one with session working_directory and host_id', async () => {
 		const task = await createSharedTask('launch-upsert-insert')
 		const workingDir = `${tmpdir()}/non-owner-launch-1`

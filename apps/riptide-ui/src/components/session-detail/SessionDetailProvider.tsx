@@ -115,7 +115,7 @@ function useSessionDetailState(sessionId: string) {
 
 	// Feature hooks own state and commands, not shortcut registrations.
 	const archiveTask = useSessionArchiveAndTask({ session, sessionActions })
-	const autoAdvance = useSessionAutoAdvance({ session, userId: user?.id, continueEditorRef })
+	const autoAdvance = useSessionAutoAdvance({ session, events, userId: user?.id, continueEditorRef })
 	const host = useSessionHostStatus(session)
 	const canSendPromptToHost = canSendPrompt && !host.isHostOffline
 	const canResolveApprovalForHost = canResolveApproval && !host.isHostOffline

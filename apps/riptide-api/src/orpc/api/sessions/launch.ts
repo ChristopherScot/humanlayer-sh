@@ -3,6 +3,7 @@ import { conversationEvents } from '@humanlayer/db/tables/conversation-events'
 import { sessions } from '@humanlayer/db/tables/sessions'
 import { taskWorkspaceSetupForHost } from '@humanlayer/db/tables/task-workspace-setup-for-host'
 import { tasks } from '@humanlayer/db/tables/tasks'
+import { rpiLaunchAction } from '@humanlayer/schemas/effect/session/rpi-action'
 import { ORPCError } from '@orpc/server'
 import { and, eq } from 'drizzle-orm'
 
@@ -54,6 +55,7 @@ export const launchSessionProcedure = apiBaseOrgRequired.sessions.launch
 		// A blank title means "untitled", stored as null so title generation can fill it in
 		// (it only writes rows whose title IS NULL). Same rule as sessions.v2.create.
 		const title = requestedTitle?.trim() ? requestedTitle : null
+		const action = rpiLaunchAction(text)
 
 		if (!isEffortSupported(codingAgent, provider, model, effort)) {
 			throw new ORPCError('BAD_REQUEST', {
@@ -140,6 +142,7 @@ export const launchSessionProcedure = apiBaseOrgRequired.sessions.launch
 							task_id: taskId ?? existing.task_id,
 							resource_owner_user_id: resourceOwnerUserId,
 							status: 'ready_for_launch',
+							labels: action ? [action.label] : existing.labels,
 							title,
 							prompt: text,
 							coding_agent: codingAgent,
@@ -208,6 +211,7 @@ export const launchSessionProcedure = apiBaseOrgRequired.sessions.launch
 						createdBy: context.auth.userId,
 						title,
 						prompt: text,
+						labels: action ? [action.label] : undefined,
 						workingDirectory,
 						hostId,
 						codingAgent,

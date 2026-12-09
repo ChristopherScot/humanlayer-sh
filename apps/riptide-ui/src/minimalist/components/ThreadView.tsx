@@ -1,4 +1,5 @@
 import type { Session } from '@humanlayer/db/tables/sessions'
+import { useNavigate } from '@tanstack/react-router'
 import { ArrowDown, PanelRight } from 'lucide-react'
 import { type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -43,6 +44,8 @@ import { useAction } from '@/minimalist/lib/use-action'
 import { useAttachments } from '@/minimalist/lib/use-attachments'
 import { useStickToBottom } from '@/minimalist/lib/use-stick-to-bottom'
 import { useRiptideApi } from '@/orpc/client'
+import { getLatestInvokedRpiPhase } from '@/utils/phase-tips'
+import { handoffDraftSearch, hasIterationPhase, iterationHandoff } from '@/utils/rpi-handoff'
 
 /** One session's thread, with its task's other sessions in the chapter menu. Everything derives from the id. */
 export function ThreadView({
@@ -57,9 +60,35 @@ export function ThreadView({
 	visible?: boolean
 }) {
 	const { client: api } = useRiptideApi()
+	const navigate = useNavigate()
 	const { showToast } = useUi()
 	const { session, events, pendingApprovals, queued, isReady } = useSessionThread(sessionId)
 	const taskId = session?.task_id ?? null
+	const invokedPhase = useMemo(
+		() =>
+			getLatestInvokedRpiPhase(
+				events
+					.filter(
+						(event) =>
+							event.event_type === 'tool_call' &&
+							!event.parent_tool_use_id &&
+							event.tool_name?.toLowerCase() === 'skill',
+					)
+					.sort((a, b) => Number(a.created_at) - Number(b.created_at) || a.id.localeCompare(b.id))
+					.map((event) => ({
+						eventType: event.event_type,
+						toolName: event.tool_name ?? undefined,
+						toolInputJson:
+							typeof event.tool_input_json === 'string'
+								? event.tool_input_json
+								: JSON.stringify(event.tool_input_json),
+						parentToolUseId: event.parent_tool_use_id ?? undefined,
+					})),
+			),
+		[events],
+	)
+	const iterateCommand = iterationHandoff(session?.labels, invokedPhase)
+
 	const artifacts = useTaskArtifacts(taskId)
 	const { task } = useTask(taskId)
 	const attachments = useAttachments(taskId, true)
@@ -256,6 +285,34 @@ export function ThreadView({
 						</button>
 					) : null}
 					<SessionNotice session={session} host={host} taskId={taskId} />
+					{taskId &&
+					canSendPrompt &&
+					!running &&
+					!settingUp &&
+					!hostOffline &&
+					(iterateCommand || hasIterationPhase(session.labels)) ? (
+						<button
+							type="button"
+							className="btn quiet"
+							onClick={() =>
+								void navigate({
+									to: '/sessions/draft',
+									search: handoffDraftSearch({
+										intent: 'iterate',
+										taskId,
+										action: iterateCommand,
+										sourceSessionId: session.id,
+										prompt: draft.trim() || undefined,
+										hostId: session.host_id,
+										workingDirectory: session.working_directory,
+										permissionsMode: session.permissions_mode,
+									}),
+								})
+							}
+						>
+							Continue in new session
+						</button>
+					) : null}
 					{pendingApprovals[0] && canResolveApproval && !denying ? (
 						<AskCard
 							key={pendingApprovals[0].id}

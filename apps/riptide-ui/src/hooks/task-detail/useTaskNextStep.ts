@@ -8,8 +8,7 @@ import { useCallback, useMemo } from 'react'
 import { HOTKEY_SCOPES } from '@/hooks/hotkeys/scopes'
 import { useExistingSessionForNextStep } from '@/hooks/live-queries/useExistingSessionForNextStep'
 import { useTaskHasNextStep } from '@/hooks/live-queries/useTaskHasNextStep'
-
-type DraftSearch = (typeof import('@/routes/_app/sessions/draft').Route)['types']['fullSearchSchema']
+import { handoffDraftSearch } from '@/utils/rpi-handoff'
 
 const PermissionsMode = Schema.Literals(PERMISSION_MODES)
 
@@ -50,7 +49,7 @@ export function useTaskNextStep({
 	// Only consider siblings created AFTER the source session to handle rewind/redo scenarios
 	const { siblingSessionId } = useExistingSessionForNextStep(
 		taskId,
-		nextStepTargetLabel,
+		nextStepTargetLabel === 'rpi:implementation' ? null : nextStepTargetLabel,
 		nextStepSourceCreatedAt,
 		nextStepSourceSessionId,
 	)
@@ -70,16 +69,22 @@ export function useTaskNextStep({
 		const permissionsMode = Option.getOrUndefined(
 			Schema.decodeUnknownOption(PermissionsMode)(nextStepData.permissionsMode),
 		)
-		const search: DraftSearch = { slashCommand, updateTaskDir: true }
-		if (nextStepData.taskId) search.taskId = nextStepData.taskId
-		if (workingDir) search.workingDirectory = workingDir
-		if (permissionsMode) search.permissionsMode = permissionsMode
+		const search = handoffDraftSearch({
+			intent: 'advance',
+			action: slashCommand,
+			prompt: nextStepData.nextStepPrompt,
+			sourceSessionId: nextStepSourceSessionId ?? undefined,
+			hostId: nextStepData.hostId,
+			taskId: nextStepData.taskId,
+			workingDirectory: workingDir,
+			permissionsMode,
+		})
 
 		navigate({
 			to: '/sessions/draft',
 			search,
 		})
-	}, [nextStepData, navigate, siblingSessionId])
+	}, [nextStepData, navigate, nextStepSourceSessionId, siblingSessionId])
 
 	// When the sibling session already exists, the TaskSummary button becomes a
 	// "View <phase> session" outline link instead of a launch action.

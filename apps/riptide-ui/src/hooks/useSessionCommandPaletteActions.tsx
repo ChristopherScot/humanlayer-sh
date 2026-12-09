@@ -117,13 +117,8 @@ export function useSessionCommandPaletteActions({
 	const keybindingDisplays = useKeybindingDisplays()
 	const { isColocated } = host
 	const { handleBypassPermissions, handleAutoAcceptToggle } = permissionControls
-	const {
-		isAutoAdvanceEnabled,
-		autoAdvanceConfig,
-		iterateSlashCommand,
-		handleAutoAdvanceToggle,
-		handleIterateInNewSession,
-	} = autoAdvance
+	const { isAutoAdvanceEnabled, autoAdvanceConfig, canIterate, handleAutoAdvanceToggle, handleIterateInNewSession } =
+		autoAdvance
 	const { isForkMode, userMessageCount, handleEnterForkMode } = fork
 	const { handleInterrupt } = sendControls
 	const {
@@ -336,7 +331,7 @@ export function useSessionCommandPaletteActions({
 		shortcut: hotkeysCatalog.sessionDetail.shortcuts.iterate.display,
 		enabled:
 			canManageSession &&
-			Boolean(iterateSlashCommand) &&
+			canIterate &&
 			session?.context_window_tokens != null &&
 			session.context_window_tokens >= getContextWarningThreshold(session.provider, session.model) &&
 			session.status !== 'running' &&

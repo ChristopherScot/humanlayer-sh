@@ -1,8 +1,8 @@
-// File: apps/riptide-api/test/procedures/auto-advance.test.ts
-
 import { randomUUID } from 'node:crypto'
+// File: apps/riptide-api/test/procedures/auto-advance.test.ts
 import { tmpdir } from 'node:os'
 
+import { artifactOperationsLog } from '@humanlayer/db/tables/artifact-operations-log'
 import { artifacts } from '@humanlayer/db/tables/artifacts'
 import { organizations } from '@humanlayer/db/tables/organizations'
 import { sessions } from '@humanlayer/db/tables/sessions'
@@ -867,18 +867,55 @@ describe('Auto-Advance: research → design-discussion', async () => {
 			})
 			.returning()
 
-		await db.insert(artifacts).values({
-			organization_id: organizationId,
-			resource_owner_user_id: userId,
-			task_id: task!.id,
-			file_name: '02-research-feature-name.md',
-			frontmatter: { type: 'research' },
-			content: '# Research\n\nTest content',
-			content_hash: 'test-hash-research-prd',
-			created_by: userId,
-		})
+		const [artifact] = await db
+			.insert(artifacts)
+			.values({
+				organization_id: organizationId,
+				resource_owner_user_id: userId,
+				task_id: task!.id,
+				file_name: '02-research-feature-name.md',
+				frontmatter: { type: 'research' },
+				content: '# Research\n\nTest content',
+				content_hash: 'test-hash-research-prd',
+				created_by: userId,
+			})
+			.returning()
 
-		await checkAutoAdvance(db, session!.id, organizationId)
+		const turn = { suggestion: null, sourcePhase: 'rpi:research', startedAt: session!.created_at }
+		await checkAutoAdvance(db, session!.id, organizationId, undefined, turn)
+		expect(await db.select({ id: sessions.id }).from(sessions).where(eq(sessions.task_id, task!.id))).toHaveLength(
+			1,
+		)
+
+		const artifactOperation = {
+			artifact_id: artifact!.id,
+			session_id: session!.id,
+			task_id: task!.id,
+			resource_owner_user_id: userId,
+			created_by: userId,
+			organization_id: organizationId,
+			operation_contents: { content: '# Research' },
+		}
+		await db.insert(artifactOperationsLog).values({ ...artifactOperation, operation_type: 'Read' })
+		await checkAutoAdvance(db, session!.id, organizationId, undefined, {
+			...turn,
+			suggestion: {
+				parsedAt: Date.now(),
+				extraction: {
+					type: 'next_step_found',
+					nextStepPrompt: '/rpi:create-prd',
+					nextStepType: 'create-prd',
+					nextStepSummary: 'Write the PRD',
+					taskReference: '',
+				},
+			},
+		})
+		expect(await db.select({ id: sessions.id }).from(sessions).where(eq(sessions.task_id, task!.id))).toHaveLength(
+			1,
+		)
+
+		await db.insert(artifactOperationsLog).values({ ...artifactOperation, operation_type: 'Write' })
+		await checkAutoAdvance(db, session!.id, organizationId, undefined, turn)
 
 		const newSessions = await db
 			.select()
@@ -1745,7 +1782,7 @@ describe('Auto-Advance: plan → worktree-setup', async () => {
 		expect(implSession?.title).toBe('implementation: Test Plan To Impl Now')
 		expect(implSession?.prompt).toContain('implement-plan')
 		expect(implSession?.prompt).toContain('test-plan-to-impl-now')
-		expect(implSession?.prompt).toContain('implement all phases consecutively')
+		expect(implSession?.prompt).toContain('Implement the next incomplete phase only.')
 
 		const rawLabels = implSession?.labels
 		const implLabels = (typeof rawLabels === 'string' ? JSON.parse(rawLabels) : rawLabels) as Array<{
@@ -2184,7 +2221,7 @@ describe('Auto-Advance: worktree-setup → implementation', async () => {
 		// Verify prompt contains implement-plan skill, task slug, and promptSuffix
 		expect(implSession?.prompt).toContain('implement-plan')
 		expect(implSession?.prompt).toContain('test-worktree-to-impl')
-		expect(implSession?.prompt).toContain('implement all phases consecutively without pausing between phases')
+		expect(implSession?.prompt).toContain('Implement the next incomplete phase only.')
 
 		// Verify labels
 		const rawLabels = implSession?.labels

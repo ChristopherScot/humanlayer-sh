@@ -1,0 +1,33 @@
+import { rpiLaunchAction } from '@humanlayer/schemas/effect/session/rpi-action'
+import { describe, expect, it } from 'vitest'
+
+import { handoffActionTitle, iterationHandoff, nextStepDraftPrompt } from './rpi-handoff'
+
+describe('RPI handover drafts', () => {
+	it('uses the invoked phase rather than the order of historical labels', () => {
+		const labels = [{ name: 'rpi:design' }, { name: 'rpi:structure' }]
+		expect(iterationHandoff(labels, 'structure')).toBe('/rpi:iterate-structure-outline')
+		expect(iterationHandoff(labels, null)).toBeNull()
+		expect(iterationHandoff([{ name: 'rpi:structure' }, { name: 'constructor' }], null)).toBe(
+			'/rpi:iterate-structure-outline',
+		)
+	})
+
+	it('derives the title and label from the edited action and numbered implementation scope', () => {
+		const revision = rpiLaunchAction('use the rpi:iterate-structure-outline skill\n\nClarify the checks')
+		const implementation = rpiLaunchAction('/rpi:implement-outline Implement Phase 2 only')
+		expect(revision && handoffActionTitle(revision)).toBe('Revise outline')
+		expect(revision?.label.name).toBe('rpi:structure')
+		expect(implementation && handoffActionTitle(implementation)).toBe('Implement Phase 2')
+		expect(implementation?.label.name).toBe('rpi:implementation')
+	})
+
+	it('sets a review boundary for plan and outline handoffs', () => {
+		expect(nextStepDraftPrompt('/rpi:implement-outline', '/rpi:implement-outline')).toBe(
+			'Implement the next incomplete phase only. Run its checks, then stop for review.',
+		)
+		expect(nextStepDraftPrompt('/rpi:implement-plan', '/rpi:implement-plan Use the ticket')).toContain(
+			'Implement the next incomplete phase only. Run its checks, then stop for review.',
+		)
+	})
+})

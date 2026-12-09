@@ -1,0 +1,237 @@
+/**
+ * RPI Skill definition - single source of truth for skill metadata
+ */
+export interface RpiSkill {
+	/** Full command name with prefix (e.g., 'rpi:create-research-questions') */
+	name: string
+	/** Skill ID without prefix (e.g., 'create-research-questions') */
+	skillId: string
+	/** Session label for this skill */
+	label: { name: string; title: string }
+	/** Button text for next step prompts */
+	buttonText: string
+}
+
+export const RPI_SKILL_ALIASES = [
+	{
+		name: 'rpi:create-worktree',
+		insertText: '/rpi:setup-worktree',
+	},
+	{
+		name: 'rpi:configure-workspace',
+		insertText: '/rpi:configure-workspaces',
+	},
+	{
+		name: 'rpi:create-research-plan',
+		insertText: '/rpi:create-research-questions',
+	},
+	{
+		name: 'rpi:create-outline',
+		insertText: '/rpi:create-structure-outline',
+	},
+	{
+		name: 'rpi:iterate-outline',
+		insertText: '/rpi:iterate-structure-outline',
+	},
+] as const
+
+/**
+ * Complete list of RPI workflow skills
+ * This is the single source of truth for RPI skill metadata in the UI
+ */
+export const RPI_SKILLS: readonly RpiSkill[] = [
+	// Research phase
+	{
+		name: 'rpi:create-research-questions',
+		skillId: 'create-research-questions',
+		label: { name: 'rpi:research-questions', title: 'research-questions' },
+		buttonText: 'proceed to research questions',
+	},
+	{
+		name: 'rpi:iterate-research-questions',
+		skillId: 'iterate-research-questions',
+		label: { name: 'rpi:research-questions', title: 'research-questions' },
+		buttonText: 'iterate research questions',
+	},
+	{
+		name: 'rpi:create-research',
+		skillId: 'create-research',
+		label: { name: 'rpi:research', title: 'research' },
+		buttonText: 'proceed to research',
+	},
+	{
+		name: 'rpi:iterate-research',
+		skillId: 'iterate-research',
+		label: { name: 'rpi:research', title: 'research' },
+		buttonText: 'iterate research',
+	},
+	// Design phase
+	//
+	// NOTE: the order of phases below is load-bearing. RPI_LABELS derives its
+	// progression rank from the order labels first appear here, so phases must be
+	// listed in progression order: design < design-prd < design-tdd < structure.
+	{
+		name: 'rpi:create-design-discussion',
+		skillId: 'create-design-discussion',
+		label: { name: 'rpi:design', title: 'design' },
+		buttonText: 'proceed to design',
+	},
+	{
+		name: 'rpi:iterate-design-discussion',
+		skillId: 'iterate-design-discussion',
+		label: { name: 'rpi:design', title: 'design' },
+		buttonText: 'iterate design',
+	},
+	// PRD phase (optional product-focused design)
+	{
+		name: 'rpi:create-prd',
+		skillId: 'create-prd',
+		label: { name: 'rpi:design-prd', title: 'design-prd' },
+		buttonText: 'proceed to PRD',
+	},
+	{
+		name: 'rpi:iterate-prd',
+		skillId: 'iterate-prd',
+		label: { name: 'rpi:design-prd', title: 'design-prd' },
+		buttonText: 'iterate PRD',
+	},
+	// TDD phase (optional technical design bridging PRD to implementation)
+	{
+		name: 'rpi:create-tdd',
+		skillId: 'create-tdd',
+		label: { name: 'rpi:design-tdd', title: 'design-tdd' },
+		buttonText: 'proceed to TDD',
+	},
+	{
+		name: 'rpi:iterate-tdd',
+		skillId: 'iterate-tdd',
+		label: { name: 'rpi:design-tdd', title: 'design-tdd' },
+		buttonText: 'iterate TDD',
+	},
+	// Structure phase
+	{
+		name: 'rpi:create-structure-outline',
+		skillId: 'create-structure-outline',
+		label: { name: 'rpi:structure', title: 'structure' },
+		buttonText: 'proceed to outline',
+	},
+	{
+		name: 'rpi:iterate-structure-outline',
+		skillId: 'iterate-structure-outline',
+		label: { name: 'rpi:structure', title: 'structure' },
+		buttonText: 'iterate outline',
+	},
+	// Plan phase
+	{
+		name: 'rpi:create-plan',
+		skillId: 'create-plan',
+		label: { name: 'rpi:plan', title: 'plan' },
+		buttonText: 'write plan',
+	},
+	{
+		name: 'rpi:iterate-plan',
+		skillId: 'iterate-plan',
+		label: { name: 'rpi:plan', title: 'plan' },
+		buttonText: 'iterate plan',
+	},
+	// Implementation phase
+	{
+		name: 'rpi:configure-workspaces',
+		skillId: 'configure-workspaces',
+		label: { name: 'rpi:worktree-setup', title: 'worktree-setup' },
+		buttonText: 'configure workspaces',
+	},
+	{
+		name: 'rpi:setup-worktree',
+		skillId: 'setup-worktree',
+		label: { name: 'rpi:worktree-setup', title: 'worktree-setup' },
+		buttonText: 'setup worktree',
+	},
+	{
+		name: 'rpi:implement-plan',
+		skillId: 'implement-plan',
+		label: { name: 'rpi:implementation', title: 'implementation' },
+		buttonText: 'implement',
+	},
+	{
+		name: 'rpi:implement-outline',
+		skillId: 'implement-outline',
+		label: { name: 'rpi:implementation', title: 'implementation' },
+		buttonText: 'implement from outline',
+	},
+	{
+		name: 'rpi:iterate-implementation',
+		skillId: 'iterate-implementation',
+		label: { name: 'rpi:implementation', title: 'implementation' },
+		buttonText: 'iterate implementation',
+	},
+	// PR phase
+	{
+		name: 'rpi:describe-pr',
+		skillId: 'describe-pr',
+		label: { name: 'rpi:describe-pr', title: 'describe-pr' },
+		buttonText: 'create pull request',
+	},
+	{
+		name: 'rpi:ci-commit',
+		skillId: 'ci-commit',
+		label: { name: 'rpi:implementation', title: 'implementation' },
+		buttonText: 'commit changes',
+	},
+	// Review phase (standalone, not part of main workflow)
+	{
+		name: 'rpi:review-artifact-comments',
+		skillId: 'review-artifact-comments',
+		label: { name: 'rpi:review', title: 'review' },
+		buttonText: 'review comments',
+	},
+] as const
+
+const byName = new Map(RPI_SKILLS.map((skill) => [skill.name, skill]))
+const aliases = new Map<string, string>(RPI_SKILL_ALIASES.map(({ name, insertText }) => [name, insertText.slice(1)]))
+
+export function rpiAction(name: string) {
+	const skill = byName.get(aliases.get(name) ?? name)
+	return skill ? { id: skill.skillId, name: skill.name, label: skill.label } : null
+}
+
+/** Only an explicit leading command selects a launch action. Mentions later in a prompt are ordinary text. */
+export function rpiLaunchAction(text: string) {
+	const match = /^\s*(?:\/(rpi:[a-z-]+)|use the (rpi:[a-z-]+) skill)(?=\s|$)/i.exec(text)
+	const name = match?.[1] ?? match?.[2]
+	const action = name ? rpiAction(name.toLowerCase()) : null
+	return action && match ? { ...action, instructions: text.slice(match[0].length).trim() } : null
+}
+
+export function rpiActionFromSkillTool(toolName: string | null | undefined, input: unknown) {
+	if (toolName?.toLowerCase() !== 'skill') return null
+	try {
+		const value: unknown = typeof input === 'string' ? JSON.parse(input) : input
+		if (typeof value !== 'object' || value === null) return null
+		const fields = value as { skill?: unknown; name?: unknown }
+		const name = typeof fields.skill === 'string' && fields.skill ? fields.skill : fields.name
+		if (typeof name !== 'string') return null
+		const normalized = name.toLowerCase()
+		return rpiAction(normalized.includes(':') ? normalized : `rpi:${normalized}`)
+	} catch {
+		return null
+	}
+}
+
+export function numberedImplementationPhase(instructions: string) {
+	return /^implement phase (\d+) only\b/i.exec(instructions)?.[1]
+}
+
+export function singlePhaseImplementationInstructions(phase?: string) {
+	const scope = phase ? `Implement Phase ${phase} only.` : 'Implement the next incomplete phase only.'
+	return `${scope} Run its checks, then stop for review.`
+}
+
+export function usesSinglePhaseImplementation(text: string) {
+	const action = rpiLaunchAction(text)
+	return (
+		action?.label.name === 'rpi:implementation' &&
+		(Boolean(numberedImplementationPhase(action.instructions)) ||
+			/^implement the next incomplete phase only\b/i.test(action.instructions))
+	)
+}

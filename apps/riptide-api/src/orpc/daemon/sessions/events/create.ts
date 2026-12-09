@@ -1,10 +1,11 @@
 import { conversationEvents } from '@humanlayer/db/tables/conversation-events'
-import { type SessionLabel, type SessionStatus, sessions } from '@humanlayer/db/tables/sessions'
+import { type SessionStatus, sessions } from '@humanlayer/db/tables/sessions'
 import { tasks } from '@humanlayer/db/tables/tasks'
+import { rpiActionFromSkillTool } from '@humanlayer/schemas/effect/session/rpi-action'
 import * as Sentry from '@sentry/node'
 import { and, eq, sql } from 'drizzle-orm'
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core'
-import { Effect, Option, Schema } from 'effect'
+import { Effect } from 'effect'
 
 import { getTxId } from '../../../../db/get-tx-id'
 import { canWriteTaskForSession } from '../../../../db/task-auth'
@@ -13,85 +14,23 @@ import { stripNullBytes } from '../../../../lib/strip-null-bytes'
 import logger from '../../../../logger'
 import { daemonBase, requiresDaemonBillingMiddleware, type Services } from '../../../base'
 
-const RPI_SKILL_NAMES = [
-	'create-research-questions',
-	'iterate-research-questions',
-	'create-research',
-	'iterate-research',
-	'create-prd',
-	'iterate-prd',
-	'create-tdd',
-	'iterate-tdd',
-	'create-design-discussion',
-	'iterate-design-discussion',
-	'create-structure-outline',
-	'iterate-structure-outline',
-	'create-plan',
-	'iterate-plan',
-	'setup-worktree',
-	'implement-plan',
-	'implement-outline',
-	'iterate-implementation',
-	'describe-pr',
-] as const
-const RpiSkillName = Schema.Literals(RPI_SKILL_NAMES)
-type RpiSkillName = (typeof RPI_SKILL_NAMES)[number]
-
-const SkillToolInput = Schema.Struct({
-	skill: Schema.optional(Schema.String),
-	name: Schema.optional(Schema.String),
-})
-
-// Map RPI skills to labels - defined outside handler to avoid recreation
-const skillToLabel: Record<RpiSkillName, SessionLabel> = {
-	'create-research-questions': { name: 'rpi:research-questions', title: 'research-questions' },
-	'iterate-research-questions': { name: 'rpi:research-questions', title: 'research-questions' },
-	'create-research': { name: 'rpi:research', title: 'research' },
-	'iterate-research': { name: 'rpi:research', title: 'research' },
-	'create-prd': { name: 'rpi:design-prd', title: 'design-prd' },
-	'iterate-prd': { name: 'rpi:design-prd', title: 'design-prd' },
-	'create-tdd': { name: 'rpi:design-tdd', title: 'design-tdd' },
-	'iterate-tdd': { name: 'rpi:design-tdd', title: 'design-tdd' },
-	'create-design-discussion': { name: 'rpi:design', title: 'design' },
-	'iterate-design-discussion': { name: 'rpi:design', title: 'design' },
-	'create-structure-outline': { name: 'rpi:structure', title: 'structure' },
-	'iterate-structure-outline': { name: 'rpi:structure', title: 'structure' },
-	'create-plan': { name: 'rpi:plan', title: 'plan' },
-	'iterate-plan': { name: 'rpi:plan', title: 'plan' },
-	'setup-worktree': { name: 'rpi:worktree-setup', title: 'worktree-setup' },
-	'implement-plan': { name: 'rpi:implementation', title: 'implementation' },
-	'implement-outline': { name: 'rpi:implementation', title: 'implementation' },
-	'iterate-implementation': { name: 'rpi:implementation', title: 'implementation' },
-	'describe-pr': { name: 'rpi:describe-pr', title: 'describe-pr' },
-}
-
-// Map RPI skills to the Linear status they advance the linked issue into.
-// Keyed off the BARE skill name (plugin prefix stripped) to match the
-// `skillToLabel` convention above and share extraction via `extractSkillName`.
-// Ported from the (now-retired) Claude Code client hook
-// (claudecode/hooks/linear-advance-status-hook.ts). Skill-based advancement only —
-// no document-write (`*-in-review`) path. `describe-pr` intentionally advances no status.
-const SKILL_TO_STATUS: Record<RpiSkillName, string | undefined> = {
-	'create-research-questions': 'questions-in-progress',
-	'iterate-research-questions': 'questions-in-progress',
-	'create-research': 'research-in-progress',
-	'iterate-research': 'research-in-progress',
-	'create-prd': undefined,
-	'iterate-prd': undefined,
-	'create-tdd': undefined,
-	'iterate-tdd': undefined,
-	'create-design-discussion': 'design-in-progress',
-	'iterate-design-discussion': 'design-in-progress',
-	'create-structure-outline': 'structure-in-progress',
-	'iterate-structure-outline': 'structure-in-progress',
-	'create-plan': 'plan-in-progress',
-	'iterate-plan': 'plan-in-progress',
-	'setup-worktree': 'in-dev',
-	'implement-plan': 'in-dev',
-	'implement-outline': 'in-dev',
-	'iterate-implementation': 'in-dev',
-	'describe-pr': undefined,
-}
+// Only skills that change the linked Linear issue's status need entries here.
+const SKILL_TO_STATUS = new Map([
+	['create-research-questions', 'questions-in-progress'],
+	['iterate-research-questions', 'questions-in-progress'],
+	['create-research', 'research-in-progress'],
+	['iterate-research', 'research-in-progress'],
+	['create-design-discussion', 'design-in-progress'],
+	['iterate-design-discussion', 'design-in-progress'],
+	['create-structure-outline', 'structure-in-progress'],
+	['iterate-structure-outline', 'structure-in-progress'],
+	['create-plan', 'plan-in-progress'],
+	['iterate-plan', 'plan-in-progress'],
+	['setup-worktree', 'in-dev'],
+	['implement-plan', 'in-dev'],
+	['implement-outline', 'in-dev'],
+	['iterate-implementation', 'in-dev'],
+])
 
 const EVENT_REPAIRABLE_SESSION_STATUSES: SessionStatus[] = [
 	'lost',
@@ -113,37 +52,6 @@ function provesActiveExecution(eventType: string, role: string): boolean {
 }
 
 /**
- * Extracts the normalized bare skill name from a Skill tool call.
- * Returns undefined if this isn't a Skill call or the skill name can't be parsed.
- * Shared by both the RPI label lookup and the Linear status-advance lookup so the
- * tool input is only parsed once.
- */
-function extractSkillName(toolName: string | null | undefined, toolInputJson: unknown): RpiSkillName | undefined {
-	const normalizedToolName = toolName?.toLowerCase()
-	if (normalizedToolName !== 'skill' || !toolInputJson) {
-		return undefined
-	}
-
-	try {
-		// Handle both string and object inputs
-		const rawToolInput: unknown = typeof toolInputJson === 'string' ? JSON.parse(toolInputJson) : toolInputJson
-		const toolInput = Option.getOrUndefined(Schema.decodeUnknownOption(SkillToolInput)(rawToolInput))
-		let skillName = toolInput?.skill ?? toolInput?.name
-		if (!skillName) return undefined
-
-		// Strip plugin prefix if present (e.g., "rpi:create-plan" -> "create-plan")
-		if (skillName.includes(':')) {
-			skillName = skillName.split(':').pop()
-		}
-
-		return Option.getOrUndefined(Schema.decodeUnknownOption(RpiSkillName)(skillName))
-	} catch {
-		// Invalid JSON - not an RPI skill
-		return undefined
-	}
-}
-
-/**
  * Create a conversation event for a session.
  *
  * Authorization:
@@ -155,9 +63,10 @@ export const createEventProcedure = daemonBase.sessions.events.create
 	.handler(async ({ input, context, errors }) => {
 		// Parse the skill name ONCE before the transaction - parsing errors won't poison it.
 		// Both the RPI label append and the Linear status-advance lookup reuse it.
-		const skillName = extractSkillName(input.toolName, input.toolInputJson)
-		const rpiLabel = skillName ? skillToLabel[skillName] : undefined
-		const advanceStatus = skillName ? SKILL_TO_STATUS[skillName] : undefined
+		const action = rpiActionFromSkillTool(input.toolName, input.toolInputJson)
+		const skillName = action?.id
+		const rpiLabel = action?.label
+		const advanceStatus = skillName ? SKILL_TO_STATUS.get(skillName) : undefined
 		const { userId, organizationId, hostId } = context.auth
 		// Postgres rejects U+0000 in text and jsonb. Agents emit it when they read or write
 		// code that mentions null bytes (see lib/strip-null-bytes.ts). Without this the insert
