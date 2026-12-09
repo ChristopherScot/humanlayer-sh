@@ -18,6 +18,8 @@ export const SHAREABLE_CONVERSATION_ARTIFACT_TYPES = new Set([
 	'design-discussion',
 	'design-prd',
 	'design-tdd',
+	'design-system',
+	'design-program',
 	'structure-outline',
 ])
 

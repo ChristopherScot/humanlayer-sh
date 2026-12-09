@@ -6,6 +6,8 @@ const PHASE_NAMES = {
 	'rpi:design': 'Design',
 	'rpi:design-prd': 'PRD',
 	'rpi:design-tdd': 'TDD',
+	'rpi:design-system': 'System design',
+	'rpi:design-program': 'Program design',
 	'rpi:structure': 'Outline',
 	'rpi:plan': 'Plan',
 	'rpi:worktree-setup': 'Worktree',
