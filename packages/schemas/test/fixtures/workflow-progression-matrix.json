@@ -1,0 +1,1614 @@
+{
+	"rpi research-questions now": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"rpi research-questions later": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"rpi research-questions never": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"rpi research-questions null": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"rpi research now": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"rpi research later": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"rpi research never": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"rpi research null": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"rpi design now": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"rpi design later": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"rpi design never": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"rpi design null": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"rpi design-prd now": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"rpi design-prd later": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"rpi design-prd never": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"rpi design-prd null": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"rpi design-tdd now": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"rpi design-tdd later": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"rpi design-tdd never": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"rpi design-tdd null": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"rpi structure now": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline",
+			"create-plan"
+		]
+	},
+	"rpi structure later": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-outline",
+			"create-plan"
+		]
+	},
+	"rpi structure never": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline",
+			"create-plan"
+		]
+	},
+	"rpi structure null": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-outline",
+			"create-plan"
+		]
+	},
+	"rpi plan now": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"rpi plan later": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-plan"
+		]
+	},
+	"rpi plan never": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"rpi plan null": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-plan"
+		]
+	},
+	"rpi worktree-setup now": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"rpi worktree-setup later": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"rpi worktree-setup never": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"rpi worktree-setup null": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"rpi implementation now": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"rpi implementation later": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"rpi implementation never": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"rpi implementation null": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"rpi describe-pr now": {
+		"expected": null,
+		"allowed": []
+	},
+	"rpi describe-pr later": {
+		"expected": null,
+		"allowed": []
+	},
+	"rpi describe-pr never": {
+		"expected": null,
+		"allowed": []
+	},
+	"rpi describe-pr null": {
+		"expected": null,
+		"allowed": []
+	},
+	"rpi review now": {
+		"expected": null,
+		"allowed": []
+	},
+	"rpi review later": {
+		"expected": null,
+		"allowed": []
+	},
+	"rpi review never": {
+		"expected": null,
+		"allowed": []
+	},
+	"rpi review null": {
+		"expected": null,
+		"allowed": []
+	},
+	"rpi unknown-phase now": {
+		"expected": null,
+		"allowed": []
+	},
+	"rpi unknown-phase later": {
+		"expected": null,
+		"allowed": []
+	},
+	"rpi unknown-phase never": {
+		"expected": null,
+		"allowed": []
+	},
+	"rpi unknown-phase null": {
+		"expected": null,
+		"allowed": []
+	},
+	"outline_only research-questions now": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"outline_only research-questions later": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"outline_only research-questions never": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"outline_only research-questions null": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"outline_only research now": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"outline_only research later": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"outline_only research never": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"outline_only research null": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"outline_only design now": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"outline_only design later": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"outline_only design never": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"outline_only design null": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"outline_only design-prd now": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"outline_only design-prd later": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"outline_only design-prd never": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"outline_only design-prd null": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"outline_only design-tdd now": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"outline_only design-tdd later": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"outline_only design-tdd never": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"outline_only design-tdd null": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"outline_only structure now": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"outline_only structure later": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-outline"
+		]
+	},
+	"outline_only structure never": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"outline_only structure null": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-outline"
+		]
+	},
+	"outline_only plan now": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"outline_only plan later": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-plan"
+		]
+	},
+	"outline_only plan never": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"outline_only plan null": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-plan"
+		]
+	},
+	"outline_only worktree-setup now": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"outline_only worktree-setup later": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"outline_only worktree-setup never": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"outline_only worktree-setup null": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"outline_only implementation now": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"outline_only implementation later": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"outline_only implementation never": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"outline_only implementation null": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"outline_only describe-pr now": {
+		"expected": null,
+		"allowed": []
+	},
+	"outline_only describe-pr later": {
+		"expected": null,
+		"allowed": []
+	},
+	"outline_only describe-pr never": {
+		"expected": null,
+		"allowed": []
+	},
+	"outline_only describe-pr null": {
+		"expected": null,
+		"allowed": []
+	},
+	"outline_only review now": {
+		"expected": null,
+		"allowed": []
+	},
+	"outline_only review later": {
+		"expected": null,
+		"allowed": []
+	},
+	"outline_only review never": {
+		"expected": null,
+		"allowed": []
+	},
+	"outline_only review null": {
+		"expected": null,
+		"allowed": []
+	},
+	"outline_only unknown-phase now": {
+		"expected": null,
+		"allowed": []
+	},
+	"outline_only unknown-phase later": {
+		"expected": null,
+		"allowed": []
+	},
+	"outline_only unknown-phase never": {
+		"expected": null,
+		"allowed": []
+	},
+	"outline_only unknown-phase null": {
+		"expected": null,
+		"allowed": []
+	},
+	"prd_tdd research-questions now": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"prd_tdd research-questions later": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"prd_tdd research-questions never": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"prd_tdd research-questions null": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"prd_tdd research now": {
+		"expected": "create-prd",
+		"allowed": [
+			"create-prd"
+		]
+	},
+	"prd_tdd research later": {
+		"expected": "create-prd",
+		"allowed": [
+			"create-prd"
+		]
+	},
+	"prd_tdd research never": {
+		"expected": "create-prd",
+		"allowed": [
+			"create-prd"
+		]
+	},
+	"prd_tdd research null": {
+		"expected": "create-prd",
+		"allowed": [
+			"create-prd"
+		]
+	},
+	"prd_tdd design now": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"prd_tdd design later": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"prd_tdd design never": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"prd_tdd design null": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"prd_tdd design-prd now": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"prd_tdd design-prd later": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"prd_tdd design-prd never": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"prd_tdd design-prd null": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"prd_tdd design-tdd now": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"prd_tdd design-tdd later": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"prd_tdd design-tdd never": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"prd_tdd design-tdd null": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"prd_tdd structure now": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"prd_tdd structure later": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-outline"
+		]
+	},
+	"prd_tdd structure never": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"prd_tdd structure null": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-outline"
+		]
+	},
+	"prd_tdd plan now": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"prd_tdd plan later": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-plan"
+		]
+	},
+	"prd_tdd plan never": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"prd_tdd plan null": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-plan"
+		]
+	},
+	"prd_tdd worktree-setup now": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"prd_tdd worktree-setup later": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"prd_tdd worktree-setup never": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"prd_tdd worktree-setup null": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"prd_tdd implementation now": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"prd_tdd implementation later": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"prd_tdd implementation never": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"prd_tdd implementation null": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"prd_tdd describe-pr now": {
+		"expected": null,
+		"allowed": []
+	},
+	"prd_tdd describe-pr later": {
+		"expected": null,
+		"allowed": []
+	},
+	"prd_tdd describe-pr never": {
+		"expected": null,
+		"allowed": []
+	},
+	"prd_tdd describe-pr null": {
+		"expected": null,
+		"allowed": []
+	},
+	"prd_tdd review now": {
+		"expected": null,
+		"allowed": []
+	},
+	"prd_tdd review later": {
+		"expected": null,
+		"allowed": []
+	},
+	"prd_tdd review never": {
+		"expected": null,
+		"allowed": []
+	},
+	"prd_tdd review null": {
+		"expected": null,
+		"allowed": []
+	},
+	"prd_tdd unknown-phase now": {
+		"expected": null,
+		"allowed": []
+	},
+	"prd_tdd unknown-phase later": {
+		"expected": null,
+		"allowed": []
+	},
+	"prd_tdd unknown-phase never": {
+		"expected": null,
+		"allowed": []
+	},
+	"prd_tdd unknown-phase null": {
+		"expected": null,
+		"allowed": []
+	},
+	"oneshot research-questions now": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"oneshot research-questions later": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"oneshot research-questions never": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"oneshot research-questions null": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"oneshot research now": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"oneshot research later": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"oneshot research never": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"oneshot research null": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"oneshot design now": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"oneshot design later": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"oneshot design never": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"oneshot design null": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"oneshot design-prd now": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"oneshot design-prd later": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"oneshot design-prd never": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"oneshot design-prd null": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"oneshot design-tdd now": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"oneshot design-tdd later": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"oneshot design-tdd never": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"oneshot design-tdd null": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"oneshot structure now": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"oneshot structure later": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-outline"
+		]
+	},
+	"oneshot structure never": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"oneshot structure null": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-outline"
+		]
+	},
+	"oneshot plan now": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"oneshot plan later": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-plan"
+		]
+	},
+	"oneshot plan never": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"oneshot plan null": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-plan"
+		]
+	},
+	"oneshot worktree-setup now": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"oneshot worktree-setup later": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"oneshot worktree-setup never": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"oneshot worktree-setup null": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"oneshot implementation now": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"oneshot implementation later": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"oneshot implementation never": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"oneshot implementation null": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"oneshot describe-pr now": {
+		"expected": null,
+		"allowed": []
+	},
+	"oneshot describe-pr later": {
+		"expected": null,
+		"allowed": []
+	},
+	"oneshot describe-pr never": {
+		"expected": null,
+		"allowed": []
+	},
+	"oneshot describe-pr null": {
+		"expected": null,
+		"allowed": []
+	},
+	"oneshot review now": {
+		"expected": null,
+		"allowed": []
+	},
+	"oneshot review later": {
+		"expected": null,
+		"allowed": []
+	},
+	"oneshot review never": {
+		"expected": null,
+		"allowed": []
+	},
+	"oneshot review null": {
+		"expected": null,
+		"allowed": []
+	},
+	"oneshot unknown-phase now": {
+		"expected": null,
+		"allowed": []
+	},
+	"oneshot unknown-phase later": {
+		"expected": null,
+		"allowed": []
+	},
+	"oneshot unknown-phase never": {
+		"expected": null,
+		"allowed": []
+	},
+	"oneshot unknown-phase null": {
+		"expected": null,
+		"allowed": []
+	},
+	"freeform research-questions now": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"freeform research-questions later": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"freeform research-questions never": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"freeform research-questions null": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"freeform research now": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"freeform research later": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"freeform research never": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"freeform research null": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"freeform design now": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"freeform design later": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"freeform design never": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"freeform design null": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"freeform design-prd now": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"freeform design-prd later": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"freeform design-prd never": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"freeform design-prd null": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"freeform design-tdd now": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"freeform design-tdd later": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"freeform design-tdd never": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"freeform design-tdd null": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"freeform structure now": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"freeform structure later": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-outline"
+		]
+	},
+	"freeform structure never": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"freeform structure null": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-outline"
+		]
+	},
+	"freeform plan now": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"freeform plan later": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-plan"
+		]
+	},
+	"freeform plan never": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"freeform plan null": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-plan"
+		]
+	},
+	"freeform worktree-setup now": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"freeform worktree-setup later": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"freeform worktree-setup never": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"freeform worktree-setup null": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"freeform implementation now": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"freeform implementation later": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"freeform implementation never": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"freeform implementation null": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"freeform describe-pr now": {
+		"expected": null,
+		"allowed": []
+	},
+	"freeform describe-pr later": {
+		"expected": null,
+		"allowed": []
+	},
+	"freeform describe-pr never": {
+		"expected": null,
+		"allowed": []
+	},
+	"freeform describe-pr null": {
+		"expected": null,
+		"allowed": []
+	},
+	"freeform review now": {
+		"expected": null,
+		"allowed": []
+	},
+	"freeform review later": {
+		"expected": null,
+		"allowed": []
+	},
+	"freeform review never": {
+		"expected": null,
+		"allowed": []
+	},
+	"freeform review null": {
+		"expected": null,
+		"allowed": []
+	},
+	"freeform unknown-phase now": {
+		"expected": null,
+		"allowed": []
+	},
+	"freeform unknown-phase later": {
+		"expected": null,
+		"allowed": []
+	},
+	"freeform unknown-phase never": {
+		"expected": null,
+		"allowed": []
+	},
+	"freeform unknown-phase null": {
+		"expected": null,
+		"allowed": []
+	},
+	"unknown-workflow research-questions now": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"unknown-workflow research-questions later": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"unknown-workflow research-questions never": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"unknown-workflow research-questions null": {
+		"expected": "create-research",
+		"allowed": [
+			"create-research"
+		]
+	},
+	"unknown-workflow research now": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"unknown-workflow research later": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"unknown-workflow research never": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"unknown-workflow research null": {
+		"expected": "create-design-discussion",
+		"allowed": [
+			"create-design-discussion"
+		]
+	},
+	"unknown-workflow design now": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"unknown-workflow design later": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"unknown-workflow design never": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"unknown-workflow design null": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"unknown-workflow design-prd now": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"unknown-workflow design-prd later": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"unknown-workflow design-prd never": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"unknown-workflow design-prd null": {
+		"expected": "create-tdd",
+		"allowed": [
+			"create-tdd"
+		]
+	},
+	"unknown-workflow design-tdd now": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"unknown-workflow design-tdd later": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"unknown-workflow design-tdd never": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"unknown-workflow design-tdd null": {
+		"expected": "create-structure-outline",
+		"allowed": [
+			"create-structure-outline"
+		]
+	},
+	"unknown-workflow structure now": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"unknown-workflow structure later": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-outline"
+		]
+	},
+	"unknown-workflow structure never": {
+		"expected": "implement-outline",
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"unknown-workflow structure null": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-outline"
+		]
+	},
+	"unknown-workflow plan now": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"unknown-workflow plan later": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-plan"
+		]
+	},
+	"unknown-workflow plan never": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"unknown-workflow plan null": {
+		"expected": "setup-worktree",
+		"allowed": [
+			"setup-worktree",
+			"implement-plan"
+		]
+	},
+	"unknown-workflow worktree-setup now": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"unknown-workflow worktree-setup later": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"unknown-workflow worktree-setup never": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"unknown-workflow worktree-setup null": {
+		"expected": "implement-plan",
+		"allowed": [
+			"implement-plan"
+		]
+	},
+	"unknown-workflow implementation now": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"unknown-workflow implementation later": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"unknown-workflow implementation never": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"unknown-workflow implementation null": {
+		"expected": "describe-pr",
+		"allowed": [
+			"describe-pr"
+		]
+	},
+	"unknown-workflow describe-pr now": {
+		"expected": null,
+		"allowed": []
+	},
+	"unknown-workflow describe-pr later": {
+		"expected": null,
+		"allowed": []
+	},
+	"unknown-workflow describe-pr never": {
+		"expected": null,
+		"allowed": []
+	},
+	"unknown-workflow describe-pr null": {
+		"expected": null,
+		"allowed": []
+	},
+	"unknown-workflow review now": {
+		"expected": null,
+		"allowed": []
+	},
+	"unknown-workflow review later": {
+		"expected": null,
+		"allowed": []
+	},
+	"unknown-workflow review never": {
+		"expected": null,
+		"allowed": []
+	},
+	"unknown-workflow review null": {
+		"expected": null,
+		"allowed": []
+	},
+	"unknown-workflow unknown-phase now": {
+		"expected": null,
+		"allowed": []
+	},
+	"unknown-workflow unknown-phase later": {
+		"expected": null,
+		"allowed": []
+	},
+	"unknown-workflow unknown-phase never": {
+		"expected": null,
+		"allowed": []
+	},
+	"unknown-workflow unknown-phase null": {
+		"expected": null,
+		"allowed": []
+	}
+}

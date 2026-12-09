@@ -1,0 +1,18 @@
+import { describe, expect, test } from 'vitest'
+
+import { expectedRpiNextAction, rpiNextActions } from '../src/effect/session/workflow-progression'
+import matrix from './fixtures/workflow-progression-matrix.json'
+
+// The fixture was generated from the resolver before it was rebuilt on workflow definitions.
+// It covers every workflow, phase and worktree timing, plus unknown stored values.
+describe('workflow resolver matrix', () => {
+	const cases = Object.entries(matrix).map(([key, value]) => {
+		const [workflow = '', phase = '', timing = ''] = key.split(' ')
+		return { workflow, phase, timing: timing === 'null' ? null : timing, ...value }
+	})
+
+	test.each(cases)('$workflow $phase $timing', ({ workflow, phase, timing, expected, allowed }) => {
+		expect(expectedRpiNextAction(workflow, phase, timing)).toBe(expected)
+		expect(rpiNextActions(workflow, phase, timing)).toEqual(allowed)
+	})
+})
