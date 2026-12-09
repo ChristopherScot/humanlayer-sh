@@ -1,3 +1,4 @@
+import { WORKFLOWS } from '@humanlayer/schemas/effect/session/workflow-progression'
 import type { ResolvedTaskWorkflow } from '@humanlayer/schemas/effect/taskconfiguration'
 import { useLocalStorage } from '@uidotdev/usehooks'
 
@@ -44,7 +45,7 @@ export const TASK_SIZES: readonly TaskSizeOption[] = [
 	},
 	{
 		value: 'technical-design',
-		label: 'Technical design',
+		label: WORKFLOWS.technical_design.displayName,
 		description: 'Review the system design, then the program design, before the outline',
 		workflow: { workflowType: 'technical_design', autoAdvance: true },
 	},

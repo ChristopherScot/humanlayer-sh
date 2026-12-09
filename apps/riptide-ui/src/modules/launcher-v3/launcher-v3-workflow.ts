@@ -1,4 +1,4 @@
-import { nextPhaseLabel } from '@humanlayer/schemas/effect/session/workflow-progression'
+import { nextPhaseLabel, WORKFLOWS } from '@humanlayer/schemas/effect/session/workflow-progression'
 import {
 	isStructuredTaskWorkflow,
 	type ResolvedTaskWorkflow,
@@ -21,25 +21,25 @@ export interface LauncherWorkflowOption<T extends string = string> {
 export const NAMED_WORKFLOW_OPTIONS = [
 	{
 		value: 'rpi',
-		label: 'RPI',
+		label: WORKFLOWS.outline_only.displayName,
 		description: 'Research, design, outline, implement, and prepare the pull request',
 		workflow: { workflowType: 'outline_only', autoAdvance: true },
 	},
 	{
 		value: 'prd-tdd',
-		label: 'PRD / TDD',
+		label: WORKFLOWS.prd_tdd.displayName,
 		description: 'Define product requirements and technical design before implementation',
 		workflow: { workflowType: 'prd_tdd', autoAdvance: true },
 	},
 	{
 		value: 'technical-design',
-		label: 'Technical design',
+		label: WORKFLOWS.technical_design.displayName,
 		description: 'Research, then review the system design and program design before the outline',
 		workflow: { workflowType: 'technical_design', autoAdvance: true },
 	},
 	{
 		value: 'freeform',
-		label: 'Freeform',
+		label: WORKFLOWS.freeform.displayName,
 		description: 'Start direct work from the prompt without a guided workflow',
 		workflow: { workflowType: 'freeform', autoAdvance: false },
 	},

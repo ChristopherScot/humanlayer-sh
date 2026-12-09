@@ -1,3 +1,4 @@
+import { NO_STAGE_KEY } from '@humanlayer/riptide-api-contract/api/metrics/stageSpendTrend'
 /**
  * Pure display + pivot logic behind the stage-attribution cards. Kept free of
  * React/recharts (like weeklyStacks) so the naming rules, series ordering,
@@ -8,8 +9,7 @@
  * color that both cards share, assigned by workflow position rather than by
  * window ranking so a stage keeps its color across weeks, ranges, and cards.
  */
-
-import { NO_STAGE_KEY } from '@humanlayer/riptide-api-contract/api/metrics/stageSpendTrend'
+import { workflowDisplayName } from '@humanlayer/schemas/effect/session/workflow-progression'
 import { RPI_LABELS } from '@humanlayer/ui/constants/rpi-skills'
 
 import { densifyBucketRows } from './bucketStacks'
@@ -78,22 +78,7 @@ export function stageDisplayName(stage: string): string {
  * up (ugly but present) instead of vanishing.
  */
 export function modeDisplayName(mode: string): string {
-	switch (mode) {
-		case 'oneshot':
-			return 'oneshot'
-		case 'outline_only':
-			return 'outline only'
-		case 'prd_tdd':
-			return 'PRD / TDD'
-		case 'technical_design':
-			return 'technical design'
-		case 'freeform':
-			return 'freeform'
-		case 'rpi':
-			return 'rpi (legacy)'
-		default:
-			return mode
-	}
+	return workflowDisplayName(mode)
 }
 
 export interface StageSeries {
