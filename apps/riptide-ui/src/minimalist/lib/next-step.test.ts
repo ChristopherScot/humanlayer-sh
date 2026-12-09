@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { WORKFLOW_ACTIONS } from '@humanlayer/schemas/effect/session/workflow-progression'
 
 import { parseNextStep } from './next-step'
 
@@ -57,5 +58,23 @@ describe('parseNextStep', () => {
 		)
 		expect(parseNextStep(null)).toBeNull()
 		expect(parseNextStep('not json')).toBeNull()
+	})
+})
+
+describe('next-step action names', () => {
+	it.each(WORKFLOW_ACTIONS)('names %s instead of echoing the extracted summary', (action) => {
+		const step = parseNextStep([
+			{
+				parsedAt: 0,
+				extraction: {
+					type: 'next_step_found',
+					nextStepPrompt: `use the rpi:${action} skill`,
+					nextStepSummary: 'extracted summary',
+					nextStepType: action,
+					taskReference: 'task',
+				},
+			},
+		])
+		expect(step?.action).not.toBe('extracted summary')
 	})
 })

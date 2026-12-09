@@ -7,6 +7,7 @@ import {
 import { PHASE_LABEL_TO_ITERATE_SLASH_COMMAND } from '@humanlayer/ui/constants/rpi-skills'
 
 const TITLES = new Map([
+	['create-research-questions', 'Write research questions'],
 	['iterate-research-questions', 'Revise research questions'],
 	['create-research', 'Research the codebase'],
 	['iterate-research', 'Revise research'],
@@ -16,6 +17,10 @@ const TITLES = new Map([
 	['iterate-prd', 'Revise PRD'],
 	['create-tdd', 'Write technical design'],
 	['iterate-tdd', 'Revise technical design'],
+	['create-system-design', 'Write system design'],
+	['iterate-system-design', 'Revise system design'],
+	['create-program-design', 'Write program design'],
+	['iterate-program-design', 'Revise program design'],
 	['create-structure-outline', 'Outline the changes'],
 	['iterate-structure-outline', 'Revise outline'],
 	['create-plan', 'Write plan'],

@@ -1,4 +1,5 @@
 import { rpiLaunchAction } from '@humanlayer/schemas/effect/session/rpi-action'
+import { WORKFLOW_ACTIONS } from '@humanlayer/schemas/effect/session/workflow-progression'
 import { describe, expect, it } from 'vitest'
 
 import { handoffActionTitle, iterationHandoff, nextStepDraftPrompt } from './rpi-handoff'
@@ -29,5 +30,12 @@ describe('RPI handover drafts', () => {
 		expect(nextStepDraftPrompt('/rpi:implement-plan', '/rpi:implement-plan Use the ticket')).toContain(
 			'Implement the next incomplete phase only. Run its checks, then stop for review.',
 		)
+	})
+})
+
+describe('hand-off titles', () => {
+	it.each(WORKFLOW_ACTIONS)('titles %s instead of falling back to its label', (id) => {
+		const action = { id, label: { name: `rpi:${id}`, title: 'label title' }, instructions: '' }
+		expect(handoffActionTitle(action as Parameters<typeof handoffActionTitle>[0])).not.toBe('label title')
 	})
 })
