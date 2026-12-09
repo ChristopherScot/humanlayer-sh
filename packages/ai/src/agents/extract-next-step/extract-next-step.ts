@@ -1,5 +1,5 @@
 import type { LanguageModelV3 } from '@ai-sdk/provider'
-import type { NextStepAiOutput, NextStepSuggestion } from '@humanlayer/db/zodschemas/next-step'
+import { NEXT_STEP_TYPES, type NextStepAiOutput, type NextStepSuggestion } from '@humanlayer/db/zodschemas/next-step'
 import { rpiAction } from '@humanlayer/schemas/effect/session/rpi-action'
 import { generateText, Output } from 'ai'
 import z from 'zod/v4'
@@ -30,8 +30,7 @@ If found, set found=true and extract:
 If NOT found (no code block with a skill prompt, or just an open-ended question without a specific prompt), set found=false with a reason.
 
 The skill types are:
-- rpi:create-research-questions, rpi:create-research, rpi:create-design-discussion, rpi:create-prd, rpi:create-tdd, rpi:create-structure-outline, rpi:create-plan, rpi:implement-plan, rpi:implement-outline, rpi:setup-worktree
-- rpi:iterate-research-questions, rpi:iterate-research, rpi:iterate-design-discussion, rpi:iterate-structure-outline, rpi:iterate-plan, rpi:iterate-implementation
+{skillTypes}
 - rpi:describe-pr: For generating PR descriptions after implementation is complete
 - other: Any other skill or unrecognized type
 
@@ -53,38 +52,18 @@ const ExtractionSchema = z.object({
 
 type ExtractionResult = z.infer<typeof ExtractionSchema>
 
-// Valid nextStepType values
-const VALID_SKILL_TYPES = [
-	'create-research-questions',
-	'create-research',
-	'create-design-discussion',
-	'create-prd',
-	'create-tdd',
-	'create-structure-outline',
-	'create-plan',
-	'implement-plan',
-	'implement-outline',
-	'setup-worktree',
-	'iterate-research-questions',
-	'iterate-research',
-	'iterate-design-discussion',
-	'iterate-structure-outline',
-	'iterate-plan',
-	'iterate-implementation',
-	'describe-pr',
-	'other',
-] as const
+const SKILL_TYPES = NEXT_STEP_TYPES.map((type) => `rpi:${type}`)
+	.filter((type) => type !== 'rpi:describe-pr' && type !== 'rpi:other')
+	.join(', ')
 
-type SkillType = (typeof VALID_SKILL_TYPES)[number]
-
-function normalizeSkillType(value: string | undefined): SkillType {
+function normalizeSkillType(value: string | undefined): string {
 	if (!value) return 'other'
 	let normalized = value.toLowerCase().trim()
 	if (normalized.startsWith('rpi:')) {
 		normalized = normalized.slice('rpi:'.length)
 	}
 	const canonical = rpiAction(`rpi:${normalized}`)?.id ?? normalized
-	return VALID_SKILL_TYPES.includes(canonical as SkillType) ? (canonical as SkillType) : 'other'
+	return NEXT_STEP_TYPES.includes(canonical) ? canonical : 'other'
 }
 
 export async function extractNextStep(
@@ -94,7 +73,10 @@ export async function extractNextStep(
 	const parsedAt = Date.now()
 
 	try {
-		const prompt = EXTRACTION_PROMPT.replace('{messageContent}', messageContent)
+		const prompt = EXTRACTION_PROMPT.replace('{skillTypes}', `- ${SKILL_TYPES}`).replace(
+			'{messageContent}',
+			messageContent,
+		)
 
 		const { output } = await generateText({
 			model,

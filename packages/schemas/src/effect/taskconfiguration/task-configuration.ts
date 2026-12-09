@@ -1,13 +1,13 @@
 import * as Schema from 'effect/Schema'
 
+import { WORKFLOWS } from '../session/workflow-progression'
+
 export const TASK_WORKFLOW_TYPES = ['rpi', 'outline_only', 'prd_tdd', 'oneshot', 'freeform'] as const
 export const TaskWorkflowType = Schema.Literals(TASK_WORKFLOW_TYPES)
 export type TaskWorkflowType = typeof TaskWorkflowType.Type
 
-const STRUCTURED_TASK_WORKFLOW_TYPES: ReadonlySet<TaskWorkflowType> = new Set(['rpi', 'outline_only', 'prd_tdd'])
-
 export function isStructuredTaskWorkflow(workflowType: TaskWorkflowType): boolean {
-	return STRUCTURED_TASK_WORKFLOW_TYPES.has(workflowType)
+	return WORKFLOWS[workflowType]?.structured === true
 }
 
 export const RESOLVED_TASK_WORKFLOW_TYPES = ['outline_only', 'prd_tdd', 'oneshot', 'freeform'] as const

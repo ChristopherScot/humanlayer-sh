@@ -1,42 +1,222 @@
-export function isOutlineImplementationWorkflow(workflow: string | null | undefined) {
-	return workflow === 'outline_only' || workflow === 'prd_tdd'
+import type { TaskWorkflowType } from '../taskconfiguration/task-configuration'
+import { rpiAction } from './rpi-action'
+
+/**
+ * The task's auto-advance switches, named for the phase they hand off from. Each maps to one
+ * column on tasks and task_user_settings. The set is closed: a new workflow reuses these switches
+ * (research hands off on the research switch whatever comes next), and a phase without one never
+ * auto-advances.
+ */
+export const AUTO_ADVANCE_SWITCHES = {
+	questions: { column: 'auto_advance_questions_to_research', setting: 'autoAdvanceQuestionsToResearch' },
+	research: { column: 'auto_advance_research_to_design', setting: 'autoAdvanceResearchToDesign' },
+	plan: { column: 'auto_advance_plan_to_worktree', setting: 'autoAdvancePlanToWorktree' },
+	worktree: { column: 'auto_advance_worktree_to_implementation', setting: 'autoAdvanceWorktreeToImplementation' },
+	implementation: { column: 'auto_advance_implementation_to_pr', setting: 'autoAdvanceImplementationToPr' },
+} as const
+export type AutoAdvanceSwitch = keyof typeof AUTO_ADVANCE_SWITCHES
+
+/** One step of a workflow, named by the skills that run it. Skill ids are RPI skill ids without the `rpi:` prefix. */
+export interface WorkflowPhaseDefinition {
+	/** Starts the phase. Its session label is the phase's label. */
+	readonly create: string
+	/** Revises the phase's artifact in a new session. */
+	readonly iterate: string | null
+	/** Builds from this phase's artifact. Set on phases implementation can start from. */
+	readonly implement?: string
+	/** The switch that lets the phase hand off on its own. */
+	readonly autoAdvance?: AutoAdvanceSwitch
+	/** Frontmatter `type` of the artifact whose write proves the phase finished. Without it, the agent's next-step suggestion does. */
+	readonly artifactType?: string
+}
+
+export interface WorkflowDefinition {
+	/** Guided: the task moves through its phases. Unstructured workflows list only the phases they launch. */
+	readonly structured: boolean
+	readonly phases: readonly WorkflowPhaseDefinition[]
+}
+
+const QUESTIONS: WorkflowPhaseDefinition = {
+	create: 'create-research-questions',
+	iterate: 'iterate-research-questions',
+	autoAdvance: 'questions',
+	artifactType: 'research-questions',
+}
+const RESEARCH: WorkflowPhaseDefinition = {
+	create: 'create-research',
+	iterate: 'iterate-research',
+	autoAdvance: 'research',
+	artifactType: 'research',
+}
+const DESIGN: WorkflowPhaseDefinition = { create: 'create-design-discussion', iterate: 'iterate-design-discussion' }
+const PRD: WorkflowPhaseDefinition = { create: 'create-prd', iterate: 'iterate-prd' }
+const TDD: WorkflowPhaseDefinition = { create: 'create-tdd', iterate: 'iterate-tdd' }
+const OUTLINE: WorkflowPhaseDefinition = {
+	create: 'create-structure-outline',
+	iterate: 'iterate-structure-outline',
+	implement: 'implement-outline',
+}
+const PLAN: WorkflowPhaseDefinition = {
+	create: 'create-plan',
+	iterate: 'iterate-plan',
+	implement: 'implement-plan',
+	autoAdvance: 'plan',
+}
+const IMPLEMENT_OUTLINE: WorkflowPhaseDefinition = {
+	create: 'implement-outline',
+	iterate: 'iterate-implementation',
+	autoAdvance: 'implementation',
+}
+const IMPLEMENT_PLAN: WorkflowPhaseDefinition = { ...IMPLEMENT_OUTLINE, create: 'implement-plan' }
+const PR: WorkflowPhaseDefinition = { create: 'describe-pr', iterate: null }
+
+/**
+ * Every workflow a task can use. A new workflow is one entry here plus its skills.
+ *
+ * Order matters in one way: when a session runs a phase its task's workflow does not list, the
+ * phase resolves through the first workflow that does. `rpi` comes first because the plugin's
+ * skill templates suggest rpi's hand-offs; the daemon tells the agent when a task's workflow
+ * differs (`workflowRedirect`). Worktree setup is never listed: it comes before implementation
+ * when the task sets its worktree up later.
+ */
+export const WORKFLOWS: Readonly<Record<TaskWorkflowType, WorkflowDefinition>> = {
+	rpi: { structured: true, phases: [QUESTIONS, RESEARCH, DESIGN, OUTLINE, PLAN, IMPLEMENT_PLAN, PR] },
+	outline_only: { structured: true, phases: [QUESTIONS, RESEARCH, DESIGN, OUTLINE, IMPLEMENT_OUTLINE, PR] },
+	prd_tdd: { structured: true, phases: [QUESTIONS, RESEARCH, PRD, TDD, OUTLINE, IMPLEMENT_OUTLINE, PR] },
+	oneshot: { structured: false, phases: [IMPLEMENT_PLAN, PR] },
+	freeform: { structured: false, phases: [] },
+}
+
+const WORKFLOW_ORDER = Object.keys(WORKFLOWS) as TaskWorkflowType[]
+
+export interface WorkflowPhase extends WorkflowPhaseDefinition {
+	/** Stored session label, e.g. `rpi:design-prd`. */
+	readonly label: string
+}
+
+function phaseLabel(phase: WorkflowPhaseDefinition) {
+	const label = rpiAction(`rpi:${phase.create}`)?.label.name
+	if (!label) throw new Error(`Workflow phase skill rpi:${phase.create} is not an RPI skill`)
+	return label
+}
+
+const labelledPhases = new Map(
+	WORKFLOW_ORDER.map((type) => [
+		type,
+		WORKFLOWS[type].phases.map((phase): WorkflowPhase => ({ ...phase, label: phaseLabel(phase) })),
+	]),
+)
+
+export function isWorkflowType(value: unknown): value is TaskWorkflowType {
+	return typeof value === 'string' && Object.hasOwn(WORKFLOWS, value)
+}
+
+/** The phases a workflow moves through, with their labels. Unknown stored values have none. */
+export function workflowPhases(workflow: string | null | undefined): readonly WorkflowPhase[] {
+	return isWorkflowType(workflow) ? (labelledPhases.get(workflow) ?? []) : []
+}
+
+/** The skill a new task's first session runs, or null when the task starts from its prompt. */
+export function workflowFirstAction(workflow: TaskWorkflowType): string | null {
+	return workflowPhases(workflow)[0]?.create ?? null
+}
+
+/** Every skill a workflow hands off to, for next-step extraction. */
+export const WORKFLOW_ACTIONS: readonly string[] = [
+	...new Set(
+		[...labelledPhases.values()]
+			.flat()
+			.flatMap((phase) => [phase.create, phase.iterate, phase.implement])
+			.concat('setup-worktree')
+			.filter((action): action is string => typeof action === 'string'),
+	),
+]
+
+type Located = { phases: readonly WorkflowPhase[]; index: number; own: boolean }
+
+/**
+ * Find a phase in the task's workflow or, when someone ran a skill the workflow does not list,
+ * in the first workflow that does. Unknown and unstructured workflows resolve the same way.
+ */
+function locate(workflow: string, label: string): Located | null {
+	const own = workflowPhases(workflow).findIndex((phase) => phase.label === label)
+	if (own !== -1) return { phases: workflowPhases(workflow), index: own, own: true }
+	for (const type of WORKFLOW_ORDER) {
+		const phases = workflowPhases(type)
+		const index = phases.findIndex((phase) => phase.label === label)
+		if (index !== -1) return { phases, index, own: false }
+	}
+	return null
+}
+
+function phaseAt(workflow: string, label: string) {
+	const located = locate(workflow, label)
+	return located ? located.phases[located.index] : undefined
+}
+
+/** What worktree setup leads to: the skill that builds from the workflow's last implementable phase. */
+function implementAfterWorktree(workflow: string) {
+	for (const type of [workflow, ...WORKFLOW_ORDER]) {
+		const implement = [...workflowPhases(type)].reverse().find((phase) => phase.implement)?.implement
+		if (implement) return implement
+	}
+	return null
+}
+
+function setsUpWorktreeFirst(worktreeTiming: string | null) {
+	return (worktreeTiming ?? 'later') === 'later'
 }
 
 /** Forward actions for guided workflows. Iteration is a separate, same-phase action. */
 export function expectedRpiNextAction(workflow: string, phase: string, worktreeTiming: string | null) {
-	const outline = isOutlineImplementationWorkflow(workflow)
-	switch (phase) {
-		case 'research-questions':
-			return 'create-research'
-		case 'research':
-			return workflow === 'prd_tdd' ? 'create-prd' : 'create-design-discussion'
-		case 'design':
-		case 'design-tdd':
-			return 'create-structure-outline'
-		case 'design-prd':
-			return 'create-tdd'
-		case 'structure':
-			return (worktreeTiming ?? 'later') === 'later' ? 'setup-worktree' : 'implement-outline'
-		case 'plan':
-			return (worktreeTiming ?? 'later') === 'later' ? 'setup-worktree' : 'implement-plan'
-		case 'worktree-setup':
-			return outline ? 'implement-outline' : 'implement-plan'
-		case 'implementation':
-			return 'describe-pr'
-		default:
-			return null
-	}
+	if (phase === 'worktree-setup') return implementAfterWorktree(workflow)
+	const located = locate(workflow, `rpi:${phase}`)
+	if (!located) return null
+	const current = located.phases[located.index]
+	if (current?.implement) return setsUpWorktreeFirst(worktreeTiming) ? 'setup-worktree' : current.implement
+	return located.phases[located.index + 1]?.create ?? null
 }
 
-// The outline can discover an already checked-out worktree even when task setup was deferred.
+/**
+ * Every action that may follow a phase, the expected one first. A phase implementation can start
+ * from always allows it, since a worktree may already exist. When the task's own next phase can
+ * also be implemented from, starting it is allowed too: that is how rpi offers a plan after the
+ * outline.
+ */
 export function rpiNextActions(workflow: string, phase: string, worktreeTiming: string | null) {
 	const expected = expectedRpiNextAction(workflow, phase, worktreeTiming)
 	if (!expected) return []
-	if (phase === 'structure') {
-		const valid = new Set([expected, 'implement-outline'])
-		if (workflow === 'rpi') valid.add('create-plan')
-		return [...valid]
-	}
-	if (phase === 'plan' && expected === 'setup-worktree') return [expected, 'implement-plan']
-	return [expected]
+	const located = phase === 'worktree-setup' ? null : locate(workflow, `rpi:${phase}`)
+	const current = located?.phases[located.index]
+	if (!located || !current?.implement) return [expected]
+	const valid = new Set([expected, current.implement])
+	const next = located.phases[located.index + 1]
+	if (located.own && next?.implement) valid.add(next.create)
+	return [...valid]
+}
+
+/**
+ * The next action, when the task's workflow leaves a phase differently from what the phase's skill
+ * suggests on its own. A skill's template was written for the first workflow that lists its
+ * phase, so only a different hand-off needs telling.
+ */
+export function workflowRedirect(workflow: string, phase: string, worktreeTiming: string | null) {
+	const label = `rpi:${phase}`
+	const home = WORKFLOW_ORDER.find((type) => workflowPhases(type).some((candidate) => candidate.label === label))
+	if (!home || home === workflow) return null
+	const expected = expectedRpiNextAction(workflow, phase, worktreeTiming)
+	return expected && expected !== expectedRpiNextAction(home, phase, worktreeTiming) ? expected : null
+}
+
+/** How a session with this label auto-advances in the workflow: its switch and completion evidence. */
+export function autoAdvancePolicy(workflow: string, label: string) {
+	if (label === 'rpi:worktree-setup') return { switch: 'worktree' as const, artifactType: null }
+	const phase = phaseAt(workflow, label)
+	return phase?.autoAdvance ? { switch: phase.autoAdvance, artifactType: phase.artifactType ?? null } : null
+}
+
+/** The label of the session a phase hands off to, or null at the end of the workflow. */
+export function nextPhaseLabel(workflow: string, label: string, worktreeTiming: string | null) {
+	const next = label.startsWith('rpi:') ? expectedRpiNextAction(workflow, label.slice(4), worktreeTiming) : null
+	return next ? (rpiAction(`rpi:${next}`)?.label.name ?? null) : null
 }
