@@ -32,6 +32,12 @@ export const NAMED_WORKFLOW_OPTIONS = [
 		workflow: { workflowType: 'prd_tdd', autoAdvance: true },
 	},
 	{
+		value: 'technical-design',
+		label: 'Technical design',
+		description: 'Research, then review the system design and program design before the outline',
+		workflow: { workflowType: 'technical_design', autoAdvance: true },
+	},
+	{
 		value: 'freeform',
 		label: 'Freeform',
 		description: 'Start direct work from the prompt without a guided workflow',

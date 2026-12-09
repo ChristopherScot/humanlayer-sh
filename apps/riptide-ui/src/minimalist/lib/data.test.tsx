@@ -1,3 +1,4 @@
+import { RPI_SLASH_COMMANDS } from '@humanlayer/ui/constants/rpi-skills'
 import { createCollection, type SyncConfig } from '@tanstack/db'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
@@ -179,7 +180,9 @@ describe('optional sync query IDs', () => {
 				wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
 			},
 		)
-		expect(result.current.filter((command) => command.name.startsWith('/rpi:'))).toHaveLength(27)
+		expect(result.current.filter((command) => command.name.startsWith('/rpi:'))).toHaveLength(
+			RPI_SLASH_COMMANDS.length,
+		)
 		expect(result.current).toContainEqual(expect.objectContaining({ name: '/hl:show-me', kind: 'skill' }))
 		expect(result.current.some((command) => command.name === '/compact')).toBe(false)
 		expect(slashCommands.sync).not.toHaveBeenCalled()
@@ -190,7 +193,9 @@ describe('optional sync query IDs', () => {
 				expect.objectContaining({ name: '/test', source: 'local', kind: 'command' }),
 			),
 		)
-		expect(result.current.filter((command) => command.name.startsWith('/rpi:'))).toHaveLength(27)
+		expect(result.current.filter((command) => command.name.startsWith('/rpi:'))).toHaveLength(
+			RPI_SLASH_COMMANDS.length,
+		)
 	})
 })
 
@@ -214,7 +219,9 @@ describe('minimalist command discovery', () => {
 					),
 				},
 			)
-			expect(result.current.filter((command) => command.name.startsWith('/rpi:'))).toHaveLength(27)
+			expect(result.current.filter((command) => command.name.startsWith('/rpi:'))).toHaveLength(
+				RPI_SLASH_COMMANDS.length,
+			)
 			expect(result.current.find((command) => command.name === '/rpi:create-outline')?.insertText).toBe(
 				'/rpi:create-structure-outline',
 			)
@@ -296,7 +303,9 @@ describe('minimalist command discovery', () => {
 		rerender({ agent: 'codelayer', workspacePath: '/selected' })
 		await waitFor(() => expect(result.current.some((command) => command.name === '/codex-command')).toBe(true))
 		expect(result.current.some((command) => command.name === '/host-command')).toBe(false)
-		expect(result.current.filter((command) => command.name.startsWith('/rpi:'))).toHaveLength(27)
+		expect(result.current.filter((command) => command.name.startsWith('/rpi:'))).toHaveLength(
+			RPI_SLASH_COMMANDS.length,
+		)
 	})
 })
 

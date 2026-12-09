@@ -13,6 +13,8 @@ export const RPI_STAGE_PROGRESSION = [
 	'rpi:design',
 	'rpi:design-prd',
 	'rpi:design-tdd',
+	'rpi:design-system',
+	'rpi:design-program',
 	'rpi:structure',
 	'rpi:plan',
 	'rpi:worktree-setup',

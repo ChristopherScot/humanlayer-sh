@@ -50,7 +50,7 @@ describe('workflow definitions', () => {
 	})
 
 	it('mark guided workflows as structured', () => {
-		expect(TASK_WORKFLOW_TYPES.filter(isStructuredTaskWorkflow)).toEqual(['rpi', 'outline_only', 'prd_tdd'])
+		expect(TASK_WORKFLOW_TYPES.filter(isStructuredTaskWorkflow)).toEqual(['rpi', 'outline_only', 'prd_tdd', 'technical_design'])
 	})
 
 	it('start a task with its first phase', () => {

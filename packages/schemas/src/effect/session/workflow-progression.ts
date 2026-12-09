@@ -51,6 +51,8 @@ const RESEARCH: WorkflowPhaseDefinition = {
 const DESIGN: WorkflowPhaseDefinition = { create: 'create-design-discussion', iterate: 'iterate-design-discussion' }
 const PRD: WorkflowPhaseDefinition = { create: 'create-prd', iterate: 'iterate-prd' }
 const TDD: WorkflowPhaseDefinition = { create: 'create-tdd', iterate: 'iterate-tdd' }
+const SYSTEM_DESIGN: WorkflowPhaseDefinition = { create: 'create-system-design', iterate: 'iterate-system-design' }
+const PROGRAM_DESIGN: WorkflowPhaseDefinition = { create: 'create-program-design', iterate: 'iterate-program-design' }
 const OUTLINE: WorkflowPhaseDefinition = {
 	create: 'create-structure-outline',
 	iterate: 'iterate-structure-outline',
@@ -83,6 +85,10 @@ export const WORKFLOWS: Readonly<Record<TaskWorkflowType, WorkflowDefinition>> =
 	rpi: { structured: true, phases: [QUESTIONS, RESEARCH, DESIGN, OUTLINE, PLAN, IMPLEMENT_PLAN, PR] },
 	outline_only: { structured: true, phases: [QUESTIONS, RESEARCH, DESIGN, OUTLINE, IMPLEMENT_OUTLINE, PR] },
 	prd_tdd: { structured: true, phases: [QUESTIONS, RESEARCH, PRD, TDD, OUTLINE, IMPLEMENT_OUTLINE, PR] },
+	technical_design: {
+		structured: true,
+		phases: [QUESTIONS, RESEARCH, SYSTEM_DESIGN, PROGRAM_DESIGN, OUTLINE, IMPLEMENT_OUTLINE, PR],
+	},
 	oneshot: { structured: false, phases: [IMPLEMENT_PLAN, PR] },
 	freeform: { structured: false, phases: [] },
 }

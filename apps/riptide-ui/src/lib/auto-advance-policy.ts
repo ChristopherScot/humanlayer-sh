@@ -16,6 +16,8 @@ const NEXT_STEP_NAMES = new Map([
 	['rpi:design', 'design'],
 	['rpi:design-prd', 'PRD'],
 	['rpi:design-tdd', 'TDD'],
+	['rpi:design-system', 'system design'],
+	['rpi:design-program', 'program design'],
 	['rpi:structure', 'structure outline'],
 	['rpi:plan', 'plan'],
 	['rpi:worktree-setup', 'worktree setup'],

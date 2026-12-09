@@ -15,6 +15,11 @@ export const TASK_WORKFLOWS: readonly WorkflowOption[] = [
 	{ value: 'freeform', label: 'Freeform', description: 'Work straight from the prompt' },
 	{ value: 'outline_only', label: 'RPI', description: 'Research and outline the work before implementation' },
 	{ value: 'prd_tdd', label: 'PRD-TDD', description: 'Define product and technical design before implementation' },
+	{
+		value: 'technical_design',
+		label: 'Technical design',
+		description: 'Review the system design, then the program design, before the outline',
+	},
 ]
 
 const ONESHOT: WorkflowOption = {

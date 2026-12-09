@@ -29,6 +29,7 @@ describe('workflow options', () => {
 			'freeform',
 			'outline_only',
 			'prd_tdd',
+			'technical_design',
 		])
 		expect(workflowOptions('oneshot').map((option) => option.value)).toContain('oneshot')
 	})

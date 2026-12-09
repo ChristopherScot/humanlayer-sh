@@ -163,6 +163,6 @@ describe('pivotModeBuckets', () => {
 			'2026-01-05',
 			'week',
 		)
-		expect(series[0]!.key).toBe('mode_1')
+		expect(series[0]!.key).toBe(`mode_${MODE_ORDER.indexOf('outline_only')}`)
 	})
 })

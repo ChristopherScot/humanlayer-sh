@@ -3,7 +3,7 @@ import { useLocalStorage } from '@uidotdev/usehooks'
 
 import { DEFAULT_RESOLVED_TASK_WORKFLOW, TASK_SIZE_WORKFLOW_OPTIONS } from '@/modules/launcher-v3/launcher-v3-workflow'
 
-export type TaskSize = 'small' | 'medium' | 'large' | 'unknown'
+export type TaskSize = 'small' | 'medium' | 'large' | 'technical-design' | 'unknown'
 
 type TaskSizeOption = { value: TaskSize; label: string; description: string; workflow: ResolvedTaskWorkflow }
 
@@ -20,7 +20,8 @@ const UNKNOWN_SIZE: TaskSizeOption = {
 /**
  * How big the new task is, and the workflow each size launches. Small work and work you can't size
  * yet start freeform from the prompt; small work also aims at a pull request. Medium runs RPI and
- * large runs PRD / TDD, with the standard launcher's auto-advance defaults.
+ * large runs PRD / TDD, with the standard launcher's auto-advance defaults. Technical design is an
+ * explicit choice rather than a size: it splits the TDD into two reviewed steps.
  */
 export const TASK_SIZES: readonly TaskSizeOption[] = [
 	{
@@ -40,6 +41,12 @@ export const TASK_SIZES: readonly TaskSizeOption[] = [
 		label: 'Large',
 		description: `${sharedDescription('large')} (PRD-TDD)`,
 		workflow: { workflowType: 'prd_tdd', autoAdvance: true },
+	},
+	{
+		value: 'technical-design',
+		label: 'Technical design',
+		description: 'Review the system design, then the program design, before the outline',
+		workflow: { workflowType: 'technical_design', autoAdvance: true },
 	},
 	UNKNOWN_SIZE,
 ]

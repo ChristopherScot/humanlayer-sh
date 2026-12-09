@@ -39,7 +39,7 @@ export const NO_STAGE_SERIES_KEY = 'stage_none'
  * stacked bar, where color is the only thing naming a segment. Asserted
  * against STAGE_ORDER in stageAttribution.test.ts.
  */
-export const CHART_PALETTE_SIZE = 12
+export const CHART_PALETTE_SIZE = 13
 
 /** Synthetic, CSS-safe series key for a stage. */
 export function stageSeriesKey(stage: string): string {
@@ -85,6 +85,8 @@ export function modeDisplayName(mode: string): string {
 			return 'outline only'
 		case 'prd_tdd':
 			return 'PRD / TDD'
+		case 'technical_design':
+			return 'technical design'
 		case 'freeform':
 			return 'freeform'
 		case 'rpi':
@@ -169,7 +171,14 @@ export function pivotStageBuckets(
  * structured at the bottom and unstructured on top. Legacy 'rpi' sits with
  * the structured modes it predates.
  */
-export const MODE_ORDER: readonly string[] = ['prd_tdd', 'outline_only', 'rpi', 'oneshot', 'freeform']
+export const MODE_ORDER: readonly string[] = [
+	'prd_tdd',
+	'technical_design',
+	'outline_only',
+	'rpi',
+	'oneshot',
+	'freeform',
+]
 
 /** Synthetic, CSS-safe series key for a mode. */
 export function modeSeriesKey(mode: string): string {

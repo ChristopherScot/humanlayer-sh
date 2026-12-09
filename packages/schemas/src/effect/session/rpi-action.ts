@@ -108,6 +108,31 @@ export const RPI_SKILLS: readonly RpiSkill[] = [
 		label: { name: 'rpi:design-tdd', title: 'design-tdd' },
 		buttonText: 'iterate TDD',
 	},
+	// System and program design phases (technical design split into two reviewed steps)
+	{
+		name: 'rpi:create-system-design',
+		skillId: 'create-system-design',
+		label: { name: 'rpi:design-system', title: 'design-system' },
+		buttonText: 'proceed to system design',
+	},
+	{
+		name: 'rpi:iterate-system-design',
+		skillId: 'iterate-system-design',
+		label: { name: 'rpi:design-system', title: 'design-system' },
+		buttonText: 'iterate system design',
+	},
+	{
+		name: 'rpi:create-program-design',
+		skillId: 'create-program-design',
+		label: { name: 'rpi:design-program', title: 'design-program' },
+		buttonText: 'proceed to program design',
+	},
+	{
+		name: 'rpi:iterate-program-design',
+		skillId: 'iterate-program-design',
+		label: { name: 'rpi:design-program', title: 'design-program' },
+		buttonText: 'iterate program design',
+	},
 	// Structure phase
 	{
 		name: 'rpi:create-structure-outline',

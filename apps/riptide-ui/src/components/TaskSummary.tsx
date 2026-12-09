@@ -173,6 +173,8 @@ function workflowTypeLabel(workflowType: string): string {
 			return 'OUTLINE ONLY'
 		case 'prd_tdd':
 			return 'PRD/TDD'
+		case 'technical_design':
+			return 'TECHNICAL DESIGN'
 		case 'oneshot':
 			return 'ONESHOT'
 		default:
