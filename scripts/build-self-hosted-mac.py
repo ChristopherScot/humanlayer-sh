@@ -125,7 +125,7 @@ def main():
     if not bun or "bun@" + subprocess.check_output([bun, "--version"], text=True).strip() != expected:
         parser.error(f"install {expected} and run bun install --frozen-lockfile in the repository")
     env.update(BUILD_TYPE="local", BUILD_VERSION=version, NODE_ENV="production",
-               VITE_PUBLIC_BUILD_TYPE="local", VITE_PUBLIC_REMOTE_DAEMON_BUILD_TYPE="local",
+               VITE_PUBLIC_SELF_HOSTED_MAC="1", VITE_PUBLIC_BUILD_TYPE="local", VITE_PUBLIC_REMOTE_DAEMON_BUILD_TYPE="local",
                VITE_PUBLIC_BUILD_VERSION=version, VITE_PUBLIC_DAEMON_VERSION=version,
                VITE_PUBLIC_DEEP_LINK_SCHEME=args.deep_link_scheme, VITE_PUBLIC_WORKOS_CLIENT_ID=args.workos_client_id,
                VITE_PUBLIC_DEVSTACK_ID="", VITE_PUBLIC_DEVSTACK_COLOR="",
@@ -154,6 +154,7 @@ def main():
         config["build"] = {"frontendDist": "frontend"}
         config["app"]["windows"][0]["title"] = args.app_name
         config["bundle"].update(targets=["app"], createUpdaterArtifacts=False)
+        config["bundle"]["resources"].append("bin/humanlayer")
         config["bundle"]["macOS"]["signingIdentity"] = "-"
         config["plugins"]["deep-link"]["desktop"]["schemes"] = [args.deep_link_scheme]
         config["plugins"]["updater"]["endpoints"] = []
@@ -161,6 +162,9 @@ def main():
         (stage / "bin").mkdir()
         env["RIPTIDE_DAEMON_OUTFILE"] = str(stage / "bin/riptided")
 
+        bundled_cli = stage / "bin/humanlayer"
+        run([bun, "--no-env-file", "build.ts", "--self-hosted-outfile", bundled_cli], ROOT / "apps/cli")
+        run(["codesign", "--force", "--sign", "-", bundled_cli], stage)
         run([bun, "run", "build.ts"], DAEMON)
         run([UI / "node_modules/.bin/vite", "build", "--outDir", stage / "frontend"], UI)
         run([NATIVE / "node_modules/.bin/tauri", "build", "--bundles", "app"], stage)
@@ -169,10 +173,10 @@ def main():
         cli = bundle.parent / "humanlayer"
         with tempfile.TemporaryDirectory(dir=cli.parent) as cli_stage:
             executable = Path(cli_stage) / cli.name
-            run([bun, "--no-env-file", "build.ts", "--self-hosted-outfile", executable], ROOT / "apps/cli")
-            run(["codesign", "--force", "--sign", "-", executable], stage)
-            run(["codesign", "--verify", "--strict", executable], stage)
-            run([executable, "--version"], stage)
+            packaged_cli = bundle / "Contents/Resources/bin/humanlayer"
+            run(["codesign", "--verify", "--strict", packaged_cli], stage)
+            run([packaged_cli, "--version"], stage)
+            shutil.copy2(packaged_cli, executable)
             executable.replace(cli)
         print(f"Built {bundle}\nBuilt {cli}")
 

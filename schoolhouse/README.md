@@ -6,15 +6,9 @@ The pilot server runs on a Mac and serves the web app over Tailscale. Engineers 
 
 1. Connect Tailscale with the engineer’s Schoolhouse identity. Get the pilot Mac’s HTTPS origin from the operator. In the commands below, substitute its actual name for `pilot.example.ts.net`.
 2. Invite the engineer under **Settings → Members**. Have them accept the WorkOS invitation with the invited address, then open the web app on port **8447**. An accepted invite gives them organization membership. They still need a host under their own account to start sessions.
-3. Install the Schoolhouse desktop build described below. Sign in, then check **Settings → Hosts** for an online Mac. Install the application’s normal dependencies on that host before assigning it a task.
-4. For Codex, run the following on that same Mac using the HumanLayer CLI with the `agents auth` command. If both CodeLayer and Fold already report authenticated, skip the login command.
-
-   ```sh
-   humanlayer agents auth codex status
-   humanlayer agents auth codex login
-   ```
-
-   In the desktop app, use **Settings → Agent sign-in → Check both**. The browser can still show **Set up Codex** after a terminal login. Once the host passes the check, select **Continue with Codex**. The checkbox remembers the choice for that host. For Claude, sign in to Claude Code on the host and use the same desktop check.
+3. Install the Schoolhouse desktop app and sign in. Choose **Use agents on this Mac** from the new-task screen or **Settings → Agent sign-in**. Once the Mac is online, select **Claude Code** or **Codex**. If prompted, complete provider sign-in. If Claude Code is missing, use **Run** to install it, then select it again.
+4. When the check passes, choose a repository folder and start your task. Keep the app open for local tasks. The Mac needs the repository's normal build tools.
+5. For skills that run commands such as `humanlayer --dev api tasks list`, expand **Sign in for skills that use the HumanLayer CLI** and select **Run**. Complete the browser login with the same account and organization. This verifies CLI API access separately from provider sign-in. The app bundles the matching CLI and puts it on the daemon's command search path.
 
 ## How the server fits together
 
@@ -56,7 +50,7 @@ set -- --root-url "$SCHOOLHOUSE_URL" --layout ports \
 
 Check the four service origins printed by the first command. These identity options preserve the pilot's installed app and registered WorkOS callback. The second script invocation builds the desktop app and a standalone `humanlayer` CLI for the build Mac’s architecture. It embeds the same service origins and public WorkOS client ID in both and prints both output paths. Quit the Schoolhouse app, then use Finder to copy `HumanLayer Schoolhouse.app` from the printed output directory into `~/Applications/`. Reopen it and check the online host. Updates are manual. Distribution beyond the pilot would need its own signing, notarization and update process.
 
-Give engineers the CLI executable alongside the app. They can run it on a Mac of the same architecture with access to the deployment. On the build Mac, install the executable with the commands below. On another Mac, substitute the path to the copy you received.
+For use in a terminal outside the app, distribute the standalone CLI. Engineers can run it on a Mac of the same architecture with access to the deployment. On the build Mac, install the executable with the commands below. On another Mac, substitute the path to the copy you received.
 
 ```sh
 mkdir -p "$HOME/.local/bin"

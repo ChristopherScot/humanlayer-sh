@@ -5,6 +5,7 @@ import type { ProviderSignInProvider } from '@/components/provider-sign-in/Provi
 import { WiredProviderSignInCard } from '@/components/provider-sign-in/WiredProviderSignInCard'
 import { useInAppSignInProvider } from '@/hooks/useInAppSignIn'
 import type { CodingAgent } from '@/integrations/desktop/diagnostics'
+import { selfHostedMacBuild } from '@/lib/config'
 
 import { Command } from '../Command'
 import { getProbeFailureSummary } from '../probe-repair'
@@ -55,6 +56,8 @@ export function AgentFailureDetails({
 		failure.reason === 'not_found' ||
 		failure.reason === 'authentication_required' ||
 		failure.reason === 'unsupported_version'
+	if (selfHostedMacBuild && agent === 'codex' && failure.reason === 'not_found')
+		return <p>{getProbeFailureSummary(agent, failure.reason)}</p>
 	return (
 		<>
 			<p>{getProbeFailureSummary(agent, failure.reason)}</p>

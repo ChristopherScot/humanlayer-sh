@@ -19,6 +19,7 @@ const DraftSearchSchema = z.object({
 	slashCommand: z.string().optional(),
 	workflowHandoff: z.boolean().optional(),
 	hostId: z.string().optional(),
+	localAgent: z.enum(['claude', 'codex']).optional(),
 	sourceSessionId: z.uuid().optional(),
 	title: z.string().optional(),
 	workingDirectory: z.string().optional(),
@@ -50,6 +51,7 @@ function RouteComponent() {
 		hostId,
 		sourceSessionId,
 		title,
+		localAgent,
 		workingDirectory,
 		permissionsMode,
 		model,
@@ -148,6 +150,7 @@ function RouteComponent() {
 		slashCommand ?? '',
 		workflowHandoff ? 'workflowHandoff' : '',
 		hostId ?? '',
+		localAgent ?? '',
 		sourceSessionId ?? '',
 		title ?? '',
 		resolvedWorkingDirectory ?? '',
@@ -168,6 +171,7 @@ function RouteComponent() {
 			initialSlashCommand={slashCommand}
 			workflowHandoff={workflowHandoff}
 			initialHostId={hostId}
+			localAgent={localAgent}
 			sourceSession={source.data?.[0]}
 			initialTitle={title}
 			initialWorkingDirectory={resolvedWorkingDirectory}

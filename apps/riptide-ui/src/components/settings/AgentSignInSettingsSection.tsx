@@ -1,7 +1,10 @@
 import { Button } from '@humanlayer/ui/components/button'
+import { Link } from '@tanstack/react-router'
 
 import { useSettingsStore } from '@/hooks/stores/settingsStore'
 import { useDismissOnboardingAction } from '@/hooks/useDismissOnboardingAction'
+import { selfHostedMacBuild } from '@/lib/config'
+import { isTauri } from '@/lib/utils'
 
 import { WiredOtherHostsSignIn } from './agent-sign-in/WiredOtherHostsSignIn'
 import { WiredThisComputerSignIn } from './agent-sign-in/WiredThisComputerSignIn'
@@ -15,6 +18,11 @@ export function AgentSignInSettingsSection() {
 				Each host signs in to Claude and ChatGPT on its own and keeps the credentials. Sessions on a host use
 				that host&apos;s sign-in.
 			</p>
+			{selfHostedMacBuild && isTauri() && (
+				<Link className="underline" to="/settings/agent-sign-in" search={{ localSetup: true }}>
+					Use agents on this Mac
+				</Link>
+			)}
 			<WiredThisComputerSignIn />
 			<WiredOtherHostsSignIn />
 			{dismissedAt !== null && (

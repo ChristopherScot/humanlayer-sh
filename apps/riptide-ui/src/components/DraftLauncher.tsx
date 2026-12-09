@@ -309,6 +309,7 @@ export interface DraftLauncherPageContentProps {
 	initialSlashCommand?: string
 	workflowHandoff?: boolean
 	initialHostId?: string
+	localAgent?: 'claude' | 'codex'
 	sourceSession?: Pick<Session, 'coding_agent' | 'provider' | 'model' | 'effort' | 'fast_mode'>
 	initialTitle?: string
 	initialWorkingDirectory?: string
@@ -327,6 +328,7 @@ export function DraftLauncher({
 	initialSlashCommand,
 	workflowHandoff = false,
 	initialHostId,
+	localAgent,
 	sourceSession,
 	initialTitle,
 	initialWorkingDirectory,
@@ -661,12 +663,17 @@ export function DraftLauncher({
 				fastMode: existingDraft.fast_mode ?? getConfiguredDefaultFastMode(codingAgent, provider, model),
 			}
 		}
-		const codingAgent = resolveCodingAgent(sourceSession?.coding_agent, getDefaultCodingAgent())
+		const codingAgent = resolveCodingAgent(
+			sourceSession?.coding_agent,
+			localAgent === 'codex' ? 'codelayer' : (localAgent ?? getDefaultCodingAgent()),
+		)
 		const sourceProvider = SelectableModelProviderZodSchema.safeParse(sourceSession?.provider)
 		const provider =
 			codingAgent !== 'claude' && sourceProvider.success
 				? getCodelayerProviderForLaunch(sourceProvider.data, useFoldCodingAgent)
-				: getDefaultProvider(codingAgent)
+				: localAgent === 'codex'
+					? 'codex'
+					: getDefaultProvider(codingAgent)
 		const model = getAvailableModel(codingAgent, provider, initialModel ?? sourceSession?.model)
 		return {
 			title: initialTitle ?? (workflowHandoff ? '' : deriveDefaultTitle()),

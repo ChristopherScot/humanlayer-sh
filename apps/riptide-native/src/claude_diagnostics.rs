@@ -5,6 +5,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tauri::Manager;
 use tokio::process::Command as TokioCommand;
 use tokio::time::timeout;
 
@@ -462,23 +463,40 @@ pub async fn check_claude_installed() -> Result<ClaudeCheckResult, String> {
 }
 
 #[tauri::command]
-pub async fn probe_coding_agent(input: ProbeCodingAgentInput) -> AgentProbeResult {
-    if input.agent == CodingAgent::Codex {
-        let shell_env =
-            match shell_env::get() {
-                Some(shell_env) => shell_env,
-                None => return failed_probe(
+pub async fn probe_coding_agent(
+    app: tauri::AppHandle,
+    mut input: ProbeCodingAgentInput,
+) -> AgentProbeResult {
+    if input.agent == CodingAgent::Codex && option_env!("RIPTIDE_NATIVE_SELF_HOSTED") == Some("1") {
+        let dir = match app.path().resource_dir() {
+            Ok(dir) => dir,
+            Err(error) => {
+                return failed_probe(
                     CodingAgent::Codex,
-                    input.preferred_path,
+                    None,
                     None,
                     None,
                     AgentProbeFailure::NotFound {
-                        details:
-                            "Failed to load the shell environment used to find the HumanLayer CLI"
-                                .to_string(),
+                        details: error.to_string(),
                     },
-                ),
-            };
+                )
+            }
+        };
+        input.preferred_path = Some(dir.join("bin/humanlayer").to_string_lossy().into_owned());
+    }
+    probe_agent(input).await
+}
+
+async fn probe_agent(input: ProbeCodingAgentInput) -> AgentProbeResult {
+    if input.agent == CodingAgent::Codex {
+        let fallback_env;
+        let shell_env = match shell_env::get() {
+            Some(env) => env,
+            None => {
+                fallback_env = std::env::vars().collect();
+                &fallback_env
+            }
+        };
         let path = match input.preferred_path {
             Some(path) if Path::new(&path).is_absolute() && Path::new(&path).is_file() => path,
             Some(path) => {
@@ -914,7 +932,7 @@ mod tests {
         std::env::set_var("CLAUDECODE", "parent-session");
         std::env::set_var("CLAUDE_CODE_ENTRYPOINT", "cli");
 
-        let result = probe_coding_agent(ProbeCodingAgentInput {
+        let result = probe_agent(ProbeCodingAgentInput {
             agent: CodingAgent::Claude,
             preferred_path: Some(executable.to_string_lossy().to_string()),
         })
@@ -945,7 +963,7 @@ mod tests {
         permissions.set_mode(0o755);
         fs::set_permissions(&executable, permissions).unwrap();
 
-        let result = probe_coding_agent(ProbeCodingAgentInput {
+        let result = probe_agent(ProbeCodingAgentInput {
             agent: CodingAgent::Codex,
             preferred_path: Some(executable.to_string_lossy().to_string()),
         })

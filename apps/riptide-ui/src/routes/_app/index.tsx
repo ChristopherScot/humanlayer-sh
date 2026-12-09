@@ -11,6 +11,7 @@ const indexSearchSchema = sessionsSearchSchema.extend({
 	project: z.string().optional(),
 	dir: z.string().optional(),
 	host: z.string().optional(),
+	localAgent: z.enum(['claude', 'codex']).optional(),
 })
 
 export const Route = createFileRoute('/_app/')({
@@ -19,16 +20,17 @@ export const Route = createFileRoute('/_app/')({
 })
 
 function AppIndexRoute() {
-	const { tab, task, project, dir, host } = Route.useSearch()
+	const { tab, task, project, dir, host, localAgent } = Route.useSearch()
 	const minimalist = useMinimalistLayout()
 	if (minimalist)
 		return (
 			<NewTask
-				key={task ?? project ?? dir ?? 'new'}
+				key={JSON.stringify([task, project, dir, host, localAgent])}
 				existingTaskId={task}
 				projectId={project}
 				directory={dir}
 				hostId={host}
+				localAgent={localAgent}
 			/>
 		)
 	return <SessionsRoutePage tab={tab} routeTo="/" />

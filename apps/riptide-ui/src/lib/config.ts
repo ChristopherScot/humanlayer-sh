@@ -51,3 +51,5 @@ export function buildDisplayLabel(
 ): string {
 	return config.devstackId ? `devstk-${config.devstackId}` : config.channelName
 }
+
+export const selfHostedMacBuild = import.meta.env.VITE_PUBLIC_SELF_HOSTED_MAC === '1'

@@ -40,6 +40,15 @@ pub fn get() -> Option<&'static HashMap<String, String>> {
         .as_ref()
 }
 
+pub fn path_with_bundled_cli(bin: &std::path::Path, inherited: &str) -> Result<String, String> {
+    let paths = std::iter::once(bin.to_path_buf()).chain(
+        env::split_paths(inherited).filter(|path| !path.as_os_str().is_empty() && path != bin),
+    );
+    env::join_paths(paths)
+        .map(|path| path.to_string_lossy().into_owned())
+        .map_err(|error| format!("Could not add the bundled CLI to PATH: {error}"))
+}
+
 /// Load the user's shell environment by spawning a login shell.
 /// This captures PATH and other environment variables from .zshrc, .bash_profile, etc.
 fn load() -> Result<HashMap<String, String>, String> {

@@ -187,6 +187,7 @@ fn kill_pty_session(pty_id: &str, session: &mut PtySession) {
 /// Returns the PTY ID. Output is streamed via the provided Channel.
 #[tauri::command]
 pub fn pty_create(
+    app: tauri::AppHandle,
     pty_manager: tauri::State<'_, PtyManager>,
     on_event: Channel<PtyEvent>,
     cwd: String,
@@ -222,6 +223,21 @@ pub fn pty_create(
     } else {
         false
     };
+
+    if option_env!("RIPTIDE_NATIVE_SELF_HOSTED") == Some("1") {
+        use tauri::Manager;
+        let bin = app
+            .path()
+            .resource_dir()
+            .map_err(|error| error.to_string())?
+            .join("bin");
+        let inherited = shell_env::get()
+            .and_then(|env| env.get("PATH").cloned())
+            .or_else(|| std::env::var("PATH").ok())
+            .unwrap_or_default();
+        cmd.env("PATH", shell_env::path_with_bundled_cli(&bin, &inherited)?);
+        cmd.env("HUMANLAYER_BUNDLED_CLI", bin.join("humanlayer"));
+    }
 
     // Ensure TERM is set - required for shell/TUI apps to work correctly.
     // When launched from GUI (Finder/Dock), TERM is not inherited.

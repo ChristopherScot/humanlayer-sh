@@ -15,7 +15,9 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { uuidv7 } from 'uuidv7'
 
+import { selfHostedMacBuild } from '@/lib/config'
 import { missingRepositorySources } from '@/lib/repository-sources'
+import { isTauri } from '@/lib/utils'
 import { Composer } from '@/minimalist/components/Composer'
 import { IssueDialog } from '@/minimalist/components/IssueDialog'
 import { DirectoryMenu, HostIcon, HostMenu, TargetMenu } from '@/minimalist/components/LaunchMenus'
@@ -49,7 +51,7 @@ import {
 	targetLabel,
 	workingCopy,
 } from '@/minimalist/lib/launch'
-import { fitSettings, modelCatalog } from '@/minimalist/lib/models'
+import { fitSettings, modelCatalog, pickModel } from '@/minimalist/lib/models'
 import {
 	TASK_SIZES,
 	type TaskSize,
@@ -69,12 +71,14 @@ export function NewTask({
 	projectId,
 	directory,
 	hostId: requestedHostId,
+	localAgent,
 }: {
 	existingTaskId?: string
 	projectId?: string
 	directory?: string
 	/** A host to start on, such as the one the offline notice offers. */
 	hostId?: string
+	localAgent?: 'claude' | 'codex'
 }) {
 	const { client: api, queryClient: orpc } = useRiptideApi()
 	const navigate = useNavigate()
@@ -96,10 +100,13 @@ export function NewTask({
 		: existing.task?.project_id
 	const [hostId, setHostId] = useState<string | null>(requestedHostId ?? null)
 	const taskHost = hosts.find((entry) => entry.host.host_id === latestExisting?.host_id) ?? null
-	const host = launchHost(hosts, {
-		picked: hostId,
-		task: existingTaskId && latestExisting?.host_id ? { hostId: latestExisting.host_id } : null,
-	})
+	const host =
+		localAgent && requestedHostId && hostId === requestedHostId
+			? (hosts.find((entry) => entry.local && entry.host.host_id === requestedHostId) ?? null)
+			: launchHost(hosts, {
+					picked: hostId,
+					task: existingTaskId && latestExisting?.host_id ? { hostId: latestExisting.host_id } : null,
+				})
 	const directories = useRecentDirectories(host?.host.host_id ?? null)
 	const taskDirectory = latestExisting?.working_directory ?? existing.task?.default_working_directory ?? null
 	const moved = Boolean(
@@ -124,7 +131,15 @@ export function NewTask({
 	const [ids] = useState(() => ({ taskId: uuidv7(), sessionId: uuidv7(), eventId: uuidv7() }))
 	const attachments = useAttachments(existingTaskId ?? ids.taskId, Boolean(existingTaskId))
 	const catalog = modelCatalog(host?.host)
-	const [picked, setSettings] = useState(savedSettings)
+	const [picked, setSettings] = useState(() => {
+		const saved = savedSettings()
+		if (!localAgent) return saved
+		const agent = localAgent === 'claude' ? 'claude' : 'codelayer'
+		const model =
+			catalog.models.find((option) => option.agent === agent && option.value === saved.model) ??
+			catalog.models.find((option) => option.agent === agent)
+		return model ? pickModel(saved, model) : saved
+	})
 	const settings = fitSettings(picked, catalog)
 	const [menu, setMenu] = useState<'target' | 'host' | 'directory' | null>(null)
 	const [taskSize, setTaskSize] = useTaskSize()
@@ -357,7 +372,23 @@ export function NewTask({
 				<Hero name={targetName} onPickTarget={() => setMenu('target')} />
 			)}
 			<div className="col">
-				{hostsReady && hosts.length === 0 ? <NoHostsNotice /> : null}
+				{selfHostedMacBuild &&
+				isTauri() &&
+				!existingTaskId &&
+				!localAgent &&
+				!projectId &&
+				!directory &&
+				!requestedHostId ? (
+					<button
+						type="button"
+						className="btn"
+						onClick={() => void navigate({ to: '/settings/agent-sign-in', search: { localSetup: true } })}
+					>
+						Use agents on this Mac
+					</button>
+				) : hostsReady && hosts.length === 0 ? (
+					<NoHostsNotice />
+				) : null}
 				<Composer
 					value={draft}
 					onChange={setDraft}
