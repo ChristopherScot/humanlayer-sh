@@ -1,38 +1,26 @@
-import type { TaskWorkflowType, WorktreeTiming } from '@humanlayer/schemas/effect/taskconfiguration'
+import { workflowPhases } from '@humanlayer/schemas/effect/session/workflow-progression'
+import {
+	isStructuredTaskWorkflow,
+	type TaskWorkflowType,
+	type WorktreeTiming,
+} from '@humanlayer/schemas/effect/taskconfiguration'
 import type { WorkflowPhase } from '@humanlayer/ui/components/workflow-graph'
 
-const WORKFLOW_PHASE_MAP: Record<TaskWorkflowType, WorkflowPhase[]> = {
-	rpi: [
-		{ name: 'rpi:research-questions', title: 'questions' },
-		{ name: 'rpi:research', title: 'research' },
-		{ name: 'rpi:design', title: 'design' },
-		{ name: 'rpi:structure', title: 'outline' },
-		{ name: 'rpi:plan', title: 'plan' },
-		{ name: 'rpi:implementation', title: 'implement' },
-		{ name: 'rpi:describe-pr', title: 'PR' },
-	],
-	outline_only: [
-		{ name: 'rpi:research-questions', title: 'questions' },
-		{ name: 'rpi:research', title: 'research' },
-		{ name: 'rpi:design', title: 'design' },
-		{ name: 'rpi:structure', title: 'outline' },
-		{ name: 'rpi:implementation', title: 'implement' },
-		{ name: 'rpi:describe-pr', title: 'PR' },
-	],
-	prd_tdd: [
-		{ name: 'rpi:research-questions', title: 'questions' },
-		{ name: 'rpi:research', title: 'research' },
-		{ name: 'rpi:design-prd', title: 'PRD' },
-		{ name: 'rpi:design-tdd', title: 'TDD' },
-		{ name: 'rpi:structure', title: 'outline' },
-		{ name: 'rpi:implementation', title: 'implement' },
-		{ name: 'rpi:describe-pr', title: 'PR' },
-	],
-	oneshot: [
-		{ name: 'rpi:implementation', title: 'implement' },
-		{ name: 'rpi:describe-pr', title: 'PR' },
-	],
-	freeform: [],
+/** Short titles for the workflow graph, keyed by phase label. */
+const PHASE_TITLES = new Map([
+	['rpi:research-questions', 'questions'],
+	['rpi:research', 'research'],
+	['rpi:design', 'design'],
+	['rpi:design-prd', 'PRD'],
+	['rpi:design-tdd', 'TDD'],
+	['rpi:structure', 'outline'],
+	['rpi:plan', 'plan'],
+	['rpi:implementation', 'implement'],
+	['rpi:describe-pr', 'PR'],
+])
+
+export function phaseTitle(label: string) {
+	return PHASE_TITLES.get(label) ?? label.replace(/^rpi:/, '')
 }
 
 const WORKTREE_PHASE: WorkflowPhase = { name: 'rpi:worktree-setup', title: 'worktree' }
@@ -48,7 +36,9 @@ export function getWorkflowPhases(
 ): WorkflowPhase[] {
 	if (!workflowType) return []
 
-	const basePhases = WORKFLOW_PHASE_MAP[workflowType] ?? []
+	const basePhases = workflowPhases(workflowType).map(
+		({ label }): WorkflowPhase => ({ name: label, title: phaseTitle(label) }),
+	)
 	if (basePhases.length === 0) return []
 	const effectiveWorktreeTiming = worktreeTiming ?? 'later'
 
@@ -56,7 +46,7 @@ export function getWorkflowPhases(
 		return [SYNTHETIC_WORKTREE_PHASE, ...basePhases]
 	}
 
-	if (effectiveWorktreeTiming === 'later' && workflowType !== 'oneshot') {
+	if (effectiveWorktreeTiming === 'later' && isStructuredTaskWorkflow(workflowType)) {
 		const implementationIndex = basePhases.findIndex((phase) => phase.name === 'rpi:implementation')
 		if (implementationIndex === -1) return basePhases
 

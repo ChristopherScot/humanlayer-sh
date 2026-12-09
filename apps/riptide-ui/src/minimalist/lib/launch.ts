@@ -205,7 +205,7 @@ export async function startTask(api: RiptideApiClient, input: NewTask): Promise<
 					slug,
 					name,
 					autoAdvanceQuestionsToResearch: flags.autoAdvanceQuestionsToResearch,
-					workflow: input.workflow.workflowType === 'oneshot' ? 'oneshot' : 'rpi',
+					workflow: input.workflow.workflowType,
 				})
 	const firstSession = {
 		id: ids.sessionId,

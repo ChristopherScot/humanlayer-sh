@@ -1,4 +1,6 @@
 import { useHotkeys } from '@humanlayer/react-hotkeys-hook'
+import { nextPhaseLabel } from '@humanlayer/schemas/effect/session/workflow-progression'
+import { isStructuredTaskWorkflow } from '@humanlayer/schemas/effect/taskconfiguration'
 import { Button } from '@humanlayer/ui/components/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@humanlayer/ui/components/tooltip'
 import { cn } from '@humanlayer/ui/lib/utils'
@@ -8,6 +10,7 @@ import { useController, useWatch } from 'react-hook-form'
 
 import { HOTKEY_SCOPES } from '@/hooks/hotkeys/scopes'
 import { hotkeysCatalog } from '@/hotkeysCatalog'
+import { phaseTitle } from '@/lib/workflow-phases'
 import type { LauncherV3FormValues } from '@/modules/launcher-v3/launcher-v3-form'
 
 export function LauncherAutoAdvanceControlWired({
@@ -34,7 +37,10 @@ export function LauncherAutoAdvanceControlWired({
 		},
 		[disabled, field.value, field.onChange],
 	)
-	const effectLabel = workflowType === 'outline_only' ? 'design' : workflowType === 'prd_tdd' ? 'PRD' : 'pull request'
+	const afterResearch = isStructuredTaskWorkflow(workflowType)
+		? nextPhaseLabel(workflowType, 'rpi:research', null)
+		: null
+	const effectLabel = afterResearch ? phaseTitle(afterResearch) : 'pull request'
 	const label = `${field.value ? 'Disable' : 'Enable'} auto advance to ${effectLabel}`
 
 	return (

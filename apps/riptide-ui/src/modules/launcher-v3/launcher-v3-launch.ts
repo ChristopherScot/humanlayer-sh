@@ -125,7 +125,7 @@ function buildFirstSessionContent(command: LauncherV3Command) {
 					slug: command.slug,
 					name: command.title,
 					autoAdvanceQuestionsToResearch: command.autoAdvanceFlags.autoAdvanceQuestionsToResearch,
-					workflow: command.workflowType === 'oneshot' ? 'oneshot' : 'rpi',
+					workflow: command.workflowType,
 				})
 	return {
 		taskContent: promptWithFileRefs,

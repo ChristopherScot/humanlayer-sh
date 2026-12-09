@@ -1,3 +1,6 @@
+import { rpiAction } from '@humanlayer/schemas/effect/session/rpi-action'
+import { workflowFirstAction } from '@humanlayer/schemas/effect/session/workflow-progression'
+import type { TaskWorkflowType } from '@humanlayer/schemas/effect/taskconfiguration'
 import type { FoldModelProvider } from '@humanlayer/schemas/model-provider'
 import { MODEL_OPTIONS, type XaiModelOption } from '@humanlayer/ui/constants/models'
 
@@ -27,8 +30,6 @@ export interface LaunchEffortDefaults {
 	defaultCodelayerCodexEffort?: string
 }
 
-export type FirstSessionWorkflow = 'rpi' | 'oneshot'
-
 /**
  * Added to a small task's prompt and task.md, so the agent ends with the describe-pr skill in a
  * code block. Next-step extraction picks that up, with or without auto-advance. It only reads a
@@ -53,14 +54,17 @@ export function getFirstSessionParams(task: {
 	slug: string | null
 	name: string
 	autoAdvanceQuestionsToResearch: boolean
-	workflow?: FirstSessionWorkflow
+	/** The task's workflow; its first phase picks the session. Defaults to the legacy guided workflow. */
+	workflow?: TaskWorkflowType
 }): {
 	title: string
 	prompt: string
 	permissionsMode: 'bypass' | 'default'
 } {
 	const identifier = task.slug || task.name
-	if (task.workflow === 'oneshot') {
+	const action = workflowFirstAction(task.workflow ?? 'rpi')
+	// Starting at implementation means there is no plan yet: build from the ticket.
+	if (action === 'implement-plan') {
 		return {
 			title: `implement-plan: Implement ${identifier}`,
 			prompt:
@@ -70,10 +74,19 @@ export function getFirstSessionParams(task: {
 		}
 	}
 
+	const permissionsMode = task.autoAdvanceQuestionsToResearch ? 'bypass' : 'default'
+	if (action && action !== 'create-research-questions') {
+		return {
+			title: `${rpiAction(`rpi:${action}`)?.label.title ?? action}: ${identifier}`,
+			prompt: `use the rpi:${action} skill for .humanlayer/tasks/${identifier}`,
+			permissionsMode,
+		}
+	}
+
 	return {
 		title: `research-questions: Research questions for ${identifier}`,
 		prompt: `use the rpi:create-research-questions skill for .humanlayer/tasks/${identifier}`,
-		permissionsMode: task.autoAdvanceQuestionsToResearch ? 'bypass' : 'default',
+		permissionsMode,
 	}
 }
 

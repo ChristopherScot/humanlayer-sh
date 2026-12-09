@@ -36,11 +36,7 @@ import { useKeybindingDisplays } from '@/hooks/useKeybindingDisplays'
 import type { useSessionActions } from '@/hooks/useSessionActions'
 import type { useTaskSettings } from '@/hooks/useTaskSettings'
 import { shortcutKeycaps } from '@/hotkeysCatalog'
-import {
-	AUTO_ADVANCE_FIELD_TO_SETTINGS_KEY,
-	AUTO_ADVANCE_TRANSITIONS,
-	findAutoAdvanceSourceLabel,
-} from '@/lib/auto-advance-policy'
+import { AUTO_ADVANCE_FIELD_TO_SETTINGS_KEY, autoAdvanceTransition } from '@/lib/auto-advance-policy'
 import { CLAUDE_SIGN_IN_VARIANT, getCodingAgentSetupTarget } from '@/lib/coding-agent-setup'
 import { getContextWarningThreshold, isContextWarningShown } from '@/lib/context-warning'
 import { BUNDLED_MODEL_REGISTRY, type ModelRegistry } from '@/lib/model-registry'
@@ -77,7 +73,7 @@ type SessionLike = {
 	model_usage?: Record<string, unknown> | string | null
 }
 
-type TaskLike = { id: string; workflow_type?: string | null; slug?: string | null }
+type TaskLike = { id: string; workflow_type?: string | null; worktree_timing?: string | null; slug?: string | null }
 
 const VALID_MODEL_VALUES = new Set(MODEL_OPTIONS.map((option) => option.value))
 
@@ -306,19 +302,16 @@ export function useMobileSessionControls({
 	})
 
 	const autoAdvanceConfig = useMemo(() => {
-		if (!session?.task_id) return { show: false, field: null, nextStepName: null }
-		const sourceLabel = findAutoAdvanceSourceLabel(session.labels)
-		if (!sourceLabel) return { show: false, field: null, nextStepName: null }
-		const transition = AUTO_ADVANCE_TRANSITIONS[sourceLabel]
-		if (sourceLabel === 'rpi:research' && currentTask?.workflow_type === 'prd_tdd') {
-			return {
-				show: transition.field !== null,
-				field: transition.field,
-				nextStepName: 'Product Requirements Document',
-			}
-		}
+		const transition = session?.task_id
+			? autoAdvanceTransition({
+					labels: session.labels,
+					workflow: currentTask?.workflow_type,
+					worktreeTiming: currentTask?.worktree_timing,
+				})
+			: null
+		if (!transition) return { show: false, field: null, nextStepName: null }
 		return { show: transition.field !== null, field: transition.field, nextStepName: transition.nextStepName }
-	}, [session, currentTask?.workflow_type])
+	}, [session, currentTask?.workflow_type, currentTask?.worktree_timing])
 
 	const isAutoAdvanceEnabled = useMemo(() => {
 		if (!autoAdvanceConfig.field) return false

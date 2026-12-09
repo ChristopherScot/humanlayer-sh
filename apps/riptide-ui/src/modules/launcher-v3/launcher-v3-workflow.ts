@@ -1,112 +1,103 @@
-import type {
-	ResolvedTaskWorkflow,
-	ResolvedTaskWorkflowType,
-	TaskAutoAdvanceFlags,
-	WorktreeTiming,
+import { nextPhaseLabel } from '@humanlayer/schemas/effect/session/workflow-progression'
+import {
+	isStructuredTaskWorkflow,
+	type ResolvedTaskWorkflow,
+	type ResolvedTaskWorkflowType,
+	type TaskAutoAdvanceFlags,
+	type WorktreeTiming,
 } from '@humanlayer/schemas/effect/taskconfiguration'
 import type { AutoAdvanceEdge } from '@humanlayer/ui/components/workflow-graph'
 
 export type WorkflowSelectorPresentation = 'named' | 'task-size'
-export type NamedWorkflowChoice = 'rpi' | 'prd-tdd' | 'freeform'
-export type TaskSizeWorkflowChoice = 'small' | 'medium' | 'large' | 'exploratory'
-export type WorkflowSelectorChoice = NamedWorkflowChoice | TaskSizeWorkflowChoice
 
-export interface LauncherWorkflowOption<T extends WorkflowSelectorChoice = WorkflowSelectorChoice> {
+export interface LauncherWorkflowOption<T extends string = string> {
 	value: T
 	label: string
 	description: string
+	/** The workflow this choice launches, with its default auto-advance. */
+	workflow: ResolvedTaskWorkflow
 }
 
-export const NAMED_WORKFLOW_OPTIONS: readonly LauncherWorkflowOption<NamedWorkflowChoice>[] = [
+export const NAMED_WORKFLOW_OPTIONS = [
 	{
 		value: 'rpi',
 		label: 'RPI',
 		description: 'Research, design, outline, implement, and prepare the pull request',
+		workflow: { workflowType: 'outline_only', autoAdvance: true },
 	},
 	{
 		value: 'prd-tdd',
 		label: 'PRD / TDD',
 		description: 'Define product requirements and technical design before implementation',
+		workflow: { workflowType: 'prd_tdd', autoAdvance: true },
 	},
 	{
 		value: 'freeform',
 		label: 'Freeform',
 		description: 'Start direct work from the prompt without a guided workflow',
+		workflow: { workflowType: 'freeform', autoAdvance: false },
 	},
-]
+] as const satisfies readonly LauncherWorkflowOption[]
 
-export const TASK_SIZE_WORKFLOW_OPTIONS: readonly LauncherWorkflowOption<TaskSizeWorkflowChoice>[] = [
-	{ value: 'small', label: 'Small', description: 'Jump to implementation and prepare a pull request' },
-	{ value: 'medium', label: 'Medium', description: 'Research and outline the work before implementation' },
-	{ value: 'large', label: 'Large', description: 'Define product and technical design before implementation' },
+export const TASK_SIZE_WORKFLOW_OPTIONS = [
+	{
+		value: 'small',
+		label: 'Small',
+		description: 'Jump to implementation and prepare a pull request',
+		workflow: { workflowType: 'freeform', autoAdvance: true },
+	},
+	{
+		value: 'medium',
+		label: 'Medium',
+		description: 'Research and outline the work before implementation',
+		workflow: { workflowType: 'outline_only', autoAdvance: true },
+	},
+	{
+		value: 'large',
+		label: 'Large',
+		description: 'Define product and technical design before implementation',
+		workflow: { workflowType: 'prd_tdd', autoAdvance: true },
+	},
 	{
 		value: 'exploratory',
 		label: 'Exploratory',
 		description: 'Investigate directly without expecting a pull request',
+		workflow: { workflowType: 'oneshot', autoAdvance: false },
 	},
+] as const satisfies readonly LauncherWorkflowOption[]
+
+export type NamedWorkflowChoice = (typeof NAMED_WORKFLOW_OPTIONS)[number]['value']
+export type TaskSizeWorkflowChoice = (typeof TASK_SIZE_WORKFLOW_OPTIONS)[number]['value']
+export type WorkflowSelectorChoice = NamedWorkflowChoice | TaskSizeWorkflowChoice
+
+const ALL_OPTIONS: readonly LauncherWorkflowOption<WorkflowSelectorChoice>[] = [
+	...NAMED_WORKFLOW_OPTIONS,
+	...TASK_SIZE_WORKFLOW_OPTIONS,
 ]
 
-export const DEFAULT_RESOLVED_TASK_WORKFLOW: Readonly<ResolvedTaskWorkflow> = {
-	workflowType: 'outline_only',
-	autoAdvance: true,
-}
+export const DEFAULT_RESOLVED_TASK_WORKFLOW: Readonly<ResolvedTaskWorkflow> = NAMED_WORKFLOW_OPTIONS[0].workflow
 
 export function resolveTaskWorkflow(choice: WorkflowSelectorChoice): ResolvedTaskWorkflow {
-	switch (choice) {
-		case 'rpi':
-		case 'medium':
-			return { workflowType: 'outline_only', autoAdvance: true }
-		case 'prd-tdd':
-		case 'large':
-			return { workflowType: 'prd_tdd', autoAdvance: true }
-		case 'small':
-			return { workflowType: 'freeform', autoAdvance: true }
-		case 'exploratory':
-			return { workflowType: 'oneshot', autoAdvance: false }
-		case 'freeform':
-			return { workflowType: 'freeform', autoAdvance: false }
-	}
+	const option = ALL_OPTIONS.find((candidate) => candidate.value === choice) ?? NAMED_WORKFLOW_OPTIONS[0]
+	return option.workflow
 }
 
+/** The choice that shows a task's workflow. Oneshot has no named choice and shows as freeform. */
 export function workflowChoiceForResolved(
 	presentation: WorkflowSelectorPresentation,
 	workflow: ResolvedTaskWorkflow,
 ): WorkflowSelectorChoice {
-	if (presentation === 'task-size') {
-		switch (workflow.workflowType) {
-			case 'outline_only':
-				return 'medium'
-			case 'prd_tdd':
-				return 'large'
-			case 'oneshot':
-				return 'exploratory'
-			case 'freeform':
-				return 'small'
-		}
-	}
-
-	switch (workflow.workflowType) {
-		case 'outline_only':
-			return 'rpi'
-		case 'prd_tdd':
-			return 'prd-tdd'
-		case 'oneshot':
-		case 'freeform':
-			return 'freeform'
-	}
+	const options: readonly LauncherWorkflowOption<WorkflowSelectorChoice>[] =
+		presentation === 'task-size' ? TASK_SIZE_WORKFLOW_OPTIONS : NAMED_WORKFLOW_OPTIONS
+	return options.find((option) => option.workflow.workflowType === workflow.workflowType)?.value ?? 'freeform'
 }
 
 export function workflowLabel(workflow: ResolvedTaskWorkflow): string {
-	switch (workflow.workflowType) {
-		case 'outline_only':
-			return 'RPI'
-		case 'prd_tdd':
-			return 'PRD / TDD'
-		case 'oneshot':
-			return workflow.autoAdvance ? 'Small' : 'Exploratory'
-		case 'freeform':
-			return 'Freeform'
-	}
+	if (workflow.workflowType === 'oneshot') return workflow.autoAdvance ? 'Small' : 'Exploratory'
+	return (
+		NAMED_WORKFLOW_OPTIONS.find((option) => option.workflow.workflowType === workflow.workflowType)?.label ??
+		workflow.workflowType
+	)
 }
 
 export type WorkflowAutoAdvanceMemory = Partial<Record<ResolvedTaskWorkflowType, boolean>>
@@ -131,14 +122,13 @@ export function projectTaskAutoAdvanceFlags(
 	workflow: ResolvedTaskWorkflow,
 	worktreeTiming: WorktreeTiming,
 ): TaskAutoAdvanceFlags {
-	const guided = workflow.workflowType === 'outline_only' || workflow.workflowType === 'prd_tdd'
+	const guided = isStructuredTaskWorkflow(workflow.workflowType)
 	return {
 		autoAdvanceQuestionsToResearch: workflow.autoAdvance && guided,
 		autoAdvanceResearchToDesign: workflow.autoAdvance && guided,
 		autoAdvancePlanToWorktree: false,
 		autoAdvanceWorktreeToImplementation: workflow.autoAdvance && guided && worktreeTiming === 'later',
-		autoAdvanceImplementationToPr:
-			workflow.autoAdvance && (workflow.workflowType === 'oneshot' || workflow.workflowType === 'freeform'),
+		autoAdvanceImplementationToPr: workflow.autoAdvance && !guided,
 	}
 }
 
@@ -152,10 +142,8 @@ export function getLauncherWorkflowAutoAdvanceEdges(
 		edges.push({ fromLabel: 'rpi:research-questions', toLabel: 'rpi:research' })
 	}
 	if (flags.autoAdvanceResearchToDesign) {
-		edges.push({
-			fromLabel: 'rpi:research',
-			toLabel: workflow.workflowType === 'prd_tdd' ? 'rpi:design-prd' : 'rpi:design',
-		})
+		const toLabel = nextPhaseLabel(workflow.workflowType, 'rpi:research', worktreeTiming)
+		if (toLabel) edges.push({ fromLabel: 'rpi:research', toLabel })
 	}
 	if (flags.autoAdvanceWorktreeToImplementation) {
 		edges.push({ fromLabel: 'rpi:worktree-setup', toLabel: 'rpi:implementation' })
