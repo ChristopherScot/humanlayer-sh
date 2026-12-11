@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { ContinueSessionInput } from '@/components/ContinueSessionInput'
 import { useSessionDetail } from '@/components/session-detail/session-detail-context'
 import { SessionQueuedMessages } from '@/components/session-detail/SessionQueuedMessages'
+import { useExistingSessionForNextStep } from '@/hooks/live-queries/useExistingSessionForNextStep'
 import { useSharedResponseOptions } from '@/hooks/session-detail/use-response-editor-collaboration'
 import { useSessionQueuedMessages } from '@/hooks/useSessionQueuedMessages'
 import { cn } from '@/lib/utils'
@@ -51,7 +52,6 @@ export function SessionPromptArea({ isConversationAbove = true }: { isConversati
 
 function ManualPhaseAdvance() {
 	const { session, autoAdvance, conversation, canSendPromptToHost } = useSessionDetail()
-	const navigate = useNavigate()
 	const task = autoAdvance.currentTask
 	if (
 		!task ||
@@ -65,6 +65,22 @@ function ManualPhaseAdvance() {
 	const phase = workflowHandoffPhase(session.labels, getLatestInvokedRpiPhase(conversation.events))
 	const action = manualDraftAdvance(phase, task.workflow_type, task.worktree_timing)
 	if (!action) return null
+	return <ManualAdvanceButton session={session} taskId={task.id} action={action} />
+}
+
+function ManualAdvanceButton({
+	session,
+	taskId,
+	action,
+}: {
+	session: ReturnType<typeof useSessionDetail>['session']
+	taskId: string
+	action: NonNullable<ReturnType<typeof manualDraftAdvance>>
+}) {
+	const navigate = useNavigate()
+	const target = action.label.name === 'rpi:implementation' ? null : action.label.name
+	const sibling = useExistingSessionForNextStep(taskId, target, session.created_at, session.id)
+	if (target && (!sibling.isReady || sibling.siblingSessionId)) return null
 
 	return (
 		<div className="mb-2 flex items-center gap-3 px-4">
@@ -78,7 +94,7 @@ function ManualPhaseAdvance() {
 						search: handoffDraftSearch({
 							intent: 'advance',
 							action: `/${action.name}`,
-							taskId: task.id,
+							taskId,
 							sourceSessionId: session.id,
 							hostId: session.host_id,
 							workingDirectory: session.working_directory,

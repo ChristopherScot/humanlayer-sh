@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
 	handoffActionTitle,
 	handoffNotes,
+	isHandoffExcerpt,
 	iterationHandoff,
 	manualDraftAdvance,
 	nextStepDraftPrompt,
@@ -15,6 +16,9 @@ describe('RPI handover drafts', () => {
 		const labels = [{ name: 'rpi:design' }, { name: 'rpi:structure' }]
 		expect(iterationHandoff(labels, 'structure')).toBe('/rpi:iterate-structure-outline')
 		expect(iterationHandoff(labels, null)).toBeNull()
+		expect(iterationHandoff([{ name: 'rpi:structure' }, { name: 'rpi:review' }], null)).toBe(
+			'/rpi:iterate-structure-outline',
+		)
 		expect(iterationHandoff([{ name: 'rpi:structure' }, { name: 'constructor' }], null)).toBe(
 			'/rpi:iterate-structure-outline',
 		)
@@ -49,35 +53,19 @@ describe('RPI handover drafts', () => {
 		const notes = handoffNotes({
 			prompt: 'Implement Phase 1 only.',
 			taskSlug: 'onboarding',
-			messages: [
-				{ id: '4', created_at: 4, role: 'assistant', content: '04-outline.md is ready.' },
-				{ id: '1', created_at: 1, role: 'assistant', content: 'Old outline is 03.' },
-				{ id: '3', created_at: 3, role: 'user', content: 'I approve 04.' },
-			],
+			userMessage: 'I approve 04.',
+			assistantUpdate: '04-outline.md is ready.',
 		})
 		expect(notes.startsWith('Implement Phase 1 only.')).toBe(true)
 		expect(notes).toContain('.humanlayer/tasks/onboarding')
 		expect(notes).toContain('I approve 04.')
 		expect(notes).toContain('04-outline.md is ready.')
-		expect(notes).not.toContain('Old outline is 03.')
 	})
 
-	it('quotes what the user wrote, not the skill prompt the agent loaded', () => {
-		const notes = handoffNotes({
-			messages: [
-				{ id: '3', created_at: 3, role: 'assistant', content: 'First question: A or B?' },
-				{
-					id: '2',
-					created_at: 2,
-					role: 'user',
-					content:
-						'Base directory for this skill: /plugins/rpi/skills/create-system-design\n\n# System Design Phase',
-				},
-				{ id: '1', created_at: 1, role: 'user', content: 'use the rpi:create-system-design skill' },
-			],
-		})
-		expect(notes).toContain('> use the rpi:create-system-design skill')
-		expect(notes).not.toContain('System Design Phase')
+	it('excludes injected user messages and preserves assistant updates about interruptions', () => {
+		expect(isHandoffExcerpt('user', 'Base directory for this skill: /plugins/rpi')).toBe(false)
+		expect(isHandoffExcerpt('user', 'use the rpi:create-system-design skill')).toBe(true)
+		expect(isHandoffExcerpt('assistant', 'I fixed the request interrupted by user error.')).toBe(true)
 	})
 })
 
