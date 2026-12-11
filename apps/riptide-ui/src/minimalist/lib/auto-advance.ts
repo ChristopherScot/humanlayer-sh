@@ -1,10 +1,12 @@
 import type { Task } from '@humanlayer/db/tables/tasks'
+import { nextPhaseLabel } from '@humanlayer/schemas/effect/session/workflow-progression'
 import type { TaskAutoAdvanceFlags } from '@humanlayer/schemas/effect/taskconfiguration'
 
 import { useSync } from '@/components/providers/SyncProvider'
 import { useBrowserAuth } from '@/hooks/use-browser-auth'
 import { useTaskPermissions } from '@/hooks/useTaskPermissions'
 import { useTaskSettings } from '@/hooks/useTaskSettings'
+import { phaseTitle } from '@/lib/workflow-phases'
 import { useTask } from '@/minimalist/lib/data'
 import { useUi } from '@/minimalist/lib/ui-state'
 import { projectTaskAutoAdvanceFlags } from '@/modules/launcher-v3/launcher-v3-workflow'
@@ -12,9 +14,9 @@ import { useRiptideApi } from '@/orpc/client'
 
 type Flag = keyof TaskAutoAdvanceFlags
 
-const HAND_OFFS: Record<Flag, (prd: boolean) => string> = {
+const HAND_OFFS: Record<Flag, (researchTo: string) => string> = {
 	autoAdvanceQuestionsToResearch: () => 'questions → research',
-	autoAdvanceResearchToDesign: (prd) => (prd ? 'research → PRD' : 'research → design'),
+	autoAdvanceResearchToDesign: (researchTo) => `research → ${researchTo}`,
 	autoAdvancePlanToWorktree: () => 'plan → worktree',
 	autoAdvanceWorktreeToImplementation: () => 'worktree → implementation',
 	autoAdvanceImplementationToPr: () => 'implementation → PR',
@@ -58,11 +60,11 @@ export function useTaskAutoAdvance(taskId: string | null | undefined) {
 	})
 	const flags = task ? autoAdvanceFlags(task) : []
 	const on = flags.length > 0 && flags.every((flag) => settings[flag])
-	const prd = task?.workflow_type === 'prd_tdd'
+	const researchTo = task ? nextPhaseLabel(task.workflow_type, 'rpi:research', task.worktree_timing) : null
 	return {
 		available: Boolean(task) && flags.length > 0 && canEditTask,
 		on,
-		handOffs: flags.map((flag) => HAND_OFFS[flag](prd)),
+		handOffs: flags.map((flag) => HAND_OFFS[flag](researchTo ? phaseTitle(researchTo) : 'design')),
 		toggle: () => {
 			if (!task || flags.length === 0) return
 			const next = !on

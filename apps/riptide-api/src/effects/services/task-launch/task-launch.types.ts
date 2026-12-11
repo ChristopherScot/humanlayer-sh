@@ -3,6 +3,7 @@ import type { TicketProvider } from '@humanlayer/db/tables/tasks'
 import type { Task } from '@humanlayer/db/tables/tasks'
 import type { CreatedWithExperimentFlags } from '@humanlayer/db/zodschemas/created-with-experiment-flags'
 import type { CodingAgent } from '@humanlayer/schemas/coding-agent'
+import type { ResolvedTaskWorkflowType } from '@humanlayer/schemas/effect/taskconfiguration'
 import type { WorkspaceSpec } from '@humanlayer/schemas/effect/workspace'
 import type { TaskIntent } from '@humanlayer/schemas/task-intent'
 
@@ -48,7 +49,7 @@ export type LaunchTaskDraftInput = {
 	readonly githubConnectionId?: string
 	readonly ticketRepositoryId?: string
 	readonly ticketRepositoryFullName?: string
-	readonly workflowType: 'outline_only' | 'prd_tdd' | 'oneshot' | 'freeform'
+	readonly workflowType: ResolvedTaskWorkflowType
 	readonly worktreeTiming: 'now' | 'later' | 'never'
 	readonly autoAdvanceQuestionsToResearch: boolean
 	readonly autoAdvanceResearchToDesign: boolean

@@ -11,7 +11,11 @@ import {
 	singlePhaseImplementationInstructions,
 	usesSinglePhaseImplementation,
 } from '@humanlayer/schemas/effect/session/rpi-action'
-import { rpiNextActions } from '@humanlayer/schemas/effect/session/workflow-progression'
+import {
+	AUTO_ADVANCE_SWITCHES,
+	autoAdvancePolicy,
+	rpiNextActions,
+} from '@humanlayer/schemas/effect/session/workflow-progression'
 import { and, asc, eq, exists, gt, gte, isNull, ne, not, notExists, or, sql } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { Effect } from 'effect'
@@ -22,14 +26,23 @@ import { OnboardingService } from '../../../effects/services/onboarding/onboardi
 import { Sentry } from '../../../instrument'
 import logger from '../../../logger'
 
-// This is only the auto-advance policy. The workflow resolver owns the next action.
-const transitions = [
-	{ taskFlag: 'auto_advance_questions_to_research', phase: 'research-questions', artifact: 'research-questions' },
-	{ taskFlag: 'auto_advance_research_to_design', phase: 'research', artifact: 'research' },
-	{ taskFlag: 'auto_advance_plan_to_worktree', phase: 'plan', artifact: null },
-	{ taskFlag: 'auto_advance_worktree_to_implementation', phase: 'worktree-setup', artifact: null },
-	{ taskFlag: 'auto_advance_implementation_to_pr', phase: 'implementation', artifact: null },
-] as const
+type AutoAdvanceColumn = (typeof AUTO_ADVANCE_SWITCHES)[keyof typeof AUTO_ADVANCE_SWITCHES]['column']
+
+/** The auto-advance rules for a session's labels. The workflow table owns switches and next actions. */
+function autoAdvanceRules(workflow: string, labels: ReadonlyArray<{ name: string }>) {
+	return labels.flatMap(({ name }) => {
+		const policy = name.startsWith('rpi:') ? autoAdvancePolicy(workflow, name) : null
+		return policy
+			? [
+					{
+						taskFlag: AUTO_ADVANCE_SWITCHES[policy.switch].column,
+						phase: name.slice(4),
+						artifact: policy.artifactType,
+					},
+				]
+			: []
+	})
+}
 
 const launchTitles = new Map([
 	['research', 'Research'],
@@ -140,7 +153,7 @@ export async function checkAutoAdvance(
 		const resolveFlag = (userVal: boolean | null, taskVal: boolean | null) =>
 			isOwner ? taskVal : (userVal ?? taskVal)
 
-		const taskFlags: Record<(typeof transitions)[number]['taskFlag'], boolean | null> = {
+		const taskFlags: Record<AutoAdvanceColumn, boolean | null> = {
 			auto_advance_questions_to_research: resolveFlag(
 				session.user_auto_advance_questions,
 				session.task_auto_advance_questions,
@@ -179,12 +192,9 @@ export async function checkAutoAdvance(
 			.limit(1)
 		const launchPrompt = initialMessage?.content ?? ''
 
-		for (const rule of transitions) {
-			const allowedActions = rpiNextActions(
-				session.task_workflow_type ?? 'rpi',
-				rule.phase,
-				session.task_worktree_timing,
-			)
+		const workflow = session.task_workflow_type ?? 'rpi'
+		for (const rule of autoAdvanceRules(workflow, labels)) {
+			const allowedActions = rpiNextActions(workflow, rule.phase, session.task_worktree_timing)
 			const currentExtraction = turn?.suggestion?.extraction
 			const proposedAction =
 				currentExtraction?.type === 'next_step_found' ? currentExtraction.nextStepType : undefined

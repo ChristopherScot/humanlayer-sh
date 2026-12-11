@@ -1,4 +1,8 @@
+import { WORKFLOW_ACTIONS } from '@humanlayer/schemas/effect/session/workflow-progression'
 import z from 'zod/v4'
+
+/** Every hand-off a workflow can suggest, plus `other` for anything outside the workflows. */
+export const NEXT_STEP_TYPES: [string, ...string[]] = ['other', ...WORKFLOW_ACTIONS]
 
 /**
  * Discriminated union for AI extraction output
@@ -9,28 +13,7 @@ export const NextStepAiOutputSchema = z.discriminatedUnion('type', [
 		type: z.literal('next_step_found'),
 		nextStepPrompt: z.string().describe('The full prompt text from the code block'),
 		nextStepSummary: z.string().describe('Short button label like "Proceed to Structure Phase"'),
-		nextStepType: z
-			.enum([
-				'create-research-questions',
-				'create-research',
-				'create-design-discussion',
-				'create-prd',
-				'create-tdd',
-				'create-structure-outline',
-				'create-plan',
-				'implement-plan',
-				'implement-outline',
-				'setup-worktree',
-				'iterate-research-questions',
-				'iterate-research',
-				'iterate-design-discussion',
-				'iterate-structure-outline',
-				'iterate-plan',
-				'iterate-implementation',
-				'describe-pr',
-				'other',
-			])
-			.describe('The RPI skill name being suggested'),
+		nextStepType: z.enum(NEXT_STEP_TYPES).describe('The RPI skill name being suggested'),
 		taskReference: z
 			.string()
 			.describe('Task identifier like "eng-1234-feature" or "ll-31-riptide-next-session-suggestions"'),

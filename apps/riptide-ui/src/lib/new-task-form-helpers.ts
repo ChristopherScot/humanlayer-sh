@@ -582,6 +582,8 @@ export async function runV2SetupOperations({
 				autoAdvanceQuestionsToResearch,
 				workflow: data.workflow === 'oneshot' ? 'oneshot' : 'rpi',
 			})
+			// Both workflows this form launches start with a skill.
+			if (!sessionParams) throw new Error(`Workflow ${data.workflow} has no first session`)
 			const sessionId = uuidv7()
 			const eventId = uuidv7()
 			const sessionTx = sessionActions.launchSession({

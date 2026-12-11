@@ -1,4 +1,5 @@
 import { buildCreatedWithExperimentFlags } from '@humanlayer/riptide-api-contract/api/tasks/experiment-flags'
+import { RESOLVED_TASK_WORKFLOW_TYPES } from '@humanlayer/schemas/effect/taskconfiguration'
 import { useIsMobile } from '@humanlayer/ui/hooks/use-mobile'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { createFileRoute } from '@tanstack/react-router'
@@ -20,7 +21,7 @@ const newTaskSearchSchema = z.object({
 	// Launch settings (passed through to session launch)
 	model: z.string().optional(),
 	permissionsMode: z.enum(['default', 'accept_edits', 'auto', 'bypass']).optional(),
-	workflow: z.enum(['outline_only', 'prd_tdd', 'oneshot', 'freeform']).optional(),
+	workflow: z.enum(RESOLVED_TASK_WORKFLOW_TYPES).optional(),
 	showWorkflow: z.boolean().optional(),
 	// A suggestion for Launcher V3's initial project selection. It is resolved
 	// against the readable project list before the form mounts and is never used

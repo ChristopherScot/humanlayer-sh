@@ -89,16 +89,3 @@ export const SKILL_ID_TO_SLASH_COMMAND: Record<string, string> = Object.fromEntr
  * Used by ConversationEventRow to resolve skill color at render time
  */
 export const RPI_SKILL_BY_NAME = new Map<string, RpiSkill>(RPI_SKILLS.map((s) => [s.name, s]))
-
-/**
- * Maps RPI session label names to their corresponding auto-advance flag column names
- * on the tasks table. Used by notification suppression and button state logic.
- * Labels not in this map (e.g. 'rpi:design', 'rpi:structure') have no auto-advance toggle.
- */
-export const LABEL_TO_AUTO_ADVANCE_FIELD = {
-	'rpi:research-questions': 'auto_advance_questions_to_research',
-	'rpi:research': 'auto_advance_research_to_design',
-	'rpi:plan': 'auto_advance_plan_to_worktree',
-	'rpi:worktree-setup': 'auto_advance_worktree_to_implementation',
-	'rpi:implementation': 'auto_advance_implementation_to_pr',
-} as const

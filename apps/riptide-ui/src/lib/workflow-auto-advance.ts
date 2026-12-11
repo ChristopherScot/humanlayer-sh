@@ -1,3 +1,4 @@
+import { workflowPhases } from '@humanlayer/schemas/effect/session/workflow-progression'
 import type { TaskWorkflowType, WorktreeTiming } from '@humanlayer/schemas/effect/taskconfiguration'
 
 export type AutoAdvanceToggleId =
@@ -20,7 +21,7 @@ export function getVisibleAutoAdvanceToggles(
 		return visible
 	}
 
-	if (workflowType === 'rpi') {
+	if (workflowPhases(workflowType).some((phase) => phase.autoAdvance === 'plan')) {
 		// This legacy flag is shown as "auto-advance after plan" in product terms.
 		// For worktree_timing=later it means Plan -> Worktree; for now/never the
 		// backend resolves the same flag to Plan -> Implementation.

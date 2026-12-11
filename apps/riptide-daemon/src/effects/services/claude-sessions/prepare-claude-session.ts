@@ -1,6 +1,7 @@
 import type { Session } from '@humanlayer/db/tables/sessions'
 import type { Task } from '@humanlayer/db/tables/tasks'
 import type { WorkspaceView } from '@humanlayer/db/utils/workspace-view'
+import { isWorkflowType } from '@humanlayer/schemas/effect/session/workflow-progression'
 import type { TaskWorkflowType, WorktreeTiming } from '@humanlayer/schemas/effect/taskconfiguration'
 import dedent from 'dedent'
 import { Clock, Effect, Option } from 'effect'
@@ -62,10 +63,6 @@ export interface ClaudeSessionConfiguration {
 	readonly configuredClaudePath: Option.Option<string>
 	readonly executableSearchPath: string
 	readonly inheritedEnvironment: NodeJS.ProcessEnv
-}
-
-function isWorkflowType(value: string | null | undefined): value is TaskWorkflowType {
-	return value === 'rpi' || value === 'outline_only' || value === 'prd_tdd' || value === 'oneshot'
 }
 
 function isWorktreeTiming(value: string | null | undefined): value is WorktreeTiming {

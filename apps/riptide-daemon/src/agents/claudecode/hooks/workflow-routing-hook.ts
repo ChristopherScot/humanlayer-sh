@@ -1,4 +1,6 @@
 import type { HookCallback, HookInput, HookJSONOutput } from '@anthropic-ai/claude-agent-sdk'
+import { rpiAction } from '@humanlayer/schemas/effect/session/rpi-action'
+import { workflowRedirect } from '@humanlayer/schemas/effect/session/workflow-progression'
 import type { TaskWorkflowType, WorktreeTiming } from '@humanlayer/schemas/effect/taskconfiguration'
 
 export function getWorkflowRoutingSkillName(toolName: string, toolInput: unknown): string | null {
@@ -55,9 +57,10 @@ for example:
 	},
 ]
 
-const workflowRoutingContextRules: Record<
-	TaskWorkflowType,
-	Array<{ skills: string[]; contextByTiming: Record<WorktreeTiming, string | null> }>
+// Timing rules a skill's own template cannot know. Hand-offs that differ by workflow come from the
+// workflow table instead (see workflowRedirectContext).
+const workflowRoutingContextRules: Partial<
+	Record<TaskWorkflowType, Array<{ skills: string[]; contextByTiming: Record<WorktreeTiming, string | null> }>>
 > = {
 	rpi: [
 		{
@@ -81,37 +84,6 @@ for example:
 			},
 		},
 	],
-	outline_only: [],
-	prd_tdd: [
-		{
-			skills: ['rpi:create-research', 'rpi:iterate-research'],
-			contextByTiming: {
-				later: `This task uses the PRD-oriented workflow. When you finish the research document, suggest /rpi:create-prd as the next step to create a Product Requirements Document.
-
-for example:
-
-\`\`\`text
-/rpi:create-prd
-\`\`\``,
-				now: `This task uses the PRD-oriented workflow. When you finish the research document, suggest /rpi:create-prd as the next step to create a Product Requirements Document.
-
-for example:
-
-\`\`\`text
-/rpi:create-prd
-\`\`\``,
-				never: `This task uses the PRD-oriented workflow. When you finish the research document, suggest /rpi:create-prd as the next step to create a Product Requirements Document.
-
-for example:
-
-\`\`\`text
-/rpi:create-prd
-\`\`\``,
-			},
-		},
-	],
-	oneshot: [],
-	freeform: [],
 }
 
 export function getWorkflowRoutingContext(
@@ -131,8 +103,28 @@ export function getWorkflowRoutingContext(
 
 	if (!workflowType) return null
 
-	const rule = workflowRoutingContextRules[workflowType].find((candidate) => candidate.skills.includes(skillName))
-	return rule?.contextByTiming[timing] ?? null
+	const rule = workflowRoutingContextRules[workflowType]?.find((candidate) => candidate.skills.includes(skillName))
+	if (rule) return rule.contextByTiming[timing] ?? null
+
+	return workflowRedirectContext(workflowType, timing, skillName)
+}
+
+/**
+ * Tell the agent where this task's workflow goes next when that differs from the step the skill's
+ * template suggests, e.g. research hands off to a PRD in the PRD / TDD workflow.
+ */
+function workflowRedirectContext(workflowType: TaskWorkflowType, timing: WorktreeTiming, skillName: string) {
+	const action = rpiAction(skillName.includes(':') ? skillName.toLowerCase() : `rpi:${skillName.toLowerCase()}`)
+	const phase = action?.label.name.slice('rpi:'.length)
+	const next = phase ? workflowRedirect(workflowType, phase, timing) : null
+	if (!next) return null
+	return `This task's workflow continues with /rpi:${next}, not the next step named in the skill's final answer template. When you finish, suggest /rpi:${next} as the next step instead.
+
+for example:
+
+\`\`\`text
+/rpi:${next}
+\`\`\``
 }
 
 export function createWorkflowRoutingHook(

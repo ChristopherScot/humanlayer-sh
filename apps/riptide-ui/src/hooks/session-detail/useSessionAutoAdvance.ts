@@ -9,11 +9,7 @@ import { toast } from 'sonner'
 import { useSync } from '@/components/providers/SyncProvider'
 import { useTaskSettings } from '@/hooks/useTaskSettings'
 import { captureException } from '@/integrations/sentry/sentry'
-import {
-	AUTO_ADVANCE_FIELD_TO_SETTINGS_KEY,
-	AUTO_ADVANCE_TRANSITIONS,
-	findAutoAdvanceSourceLabel,
-} from '@/lib/auto-advance-policy'
+import { AUTO_ADVANCE_FIELD_TO_SETTINGS_KEY, autoAdvanceTransition } from '@/lib/auto-advance-policy'
 import { ITERATE_DIALOG_SILENCED_KEY } from '@/lib/preferences'
 import { useRiptideApi } from '@/orpc/client'
 import { getLatestInvokedRpiPhase } from '@/utils/phase-tips'
@@ -96,36 +92,20 @@ export function useSessionAutoAdvance({
 
 	// Auto-advance: show toggle when session has a recognized RPI label
 	const autoAdvanceConfig = useMemo(() => {
-		if (!session?.task_id)
-			return {
-				show: false,
-				field: null,
-				nextStepName: null,
-				targetLabel: null,
-			}
-		const sourceLabel = findAutoAdvanceSourceLabel(session.labels)
-		if (!sourceLabel)
-			return {
-				show: false,
-				field: null,
-				nextStepName: null,
-				targetLabel: null,
-			}
-		const transition = AUTO_ADVANCE_TRANSITIONS[sourceLabel]
-		if (sourceLabel === 'rpi:research' && currentTask?.workflow_type === 'prd_tdd') {
-			return {
-				show: transition.field !== null,
-				...transition,
-				nextStepName: 'Product Requirements Document',
-				targetLabel: 'rpi:design-prd',
-			}
-		}
+		const transition = session?.task_id
+			? autoAdvanceTransition({
+					labels: session.labels,
+					workflow: currentTask?.workflow_type,
+					worktreeTiming: currentTask?.worktree_timing,
+				})
+			: null
+		if (!transition) return { show: false, field: null, nextStepName: null, targetLabel: null }
 		return {
 			show: transition.field !== null,
 			...transition,
-			nextStepName: `${transition.nextStepName} session`,
+			nextStepName: transition.nextStepName ? `${transition.nextStepName} session` : null,
 		}
-	}, [session?.task_id, session?.labels, currentTask?.workflow_type])
+	}, [session?.task_id, session?.labels, currentTask?.workflow_type, currentTask?.worktree_timing])
 
 	// Resolve whether auto-advance is currently enabled for this session's transition
 	const isAutoAdvanceEnabled = useMemo(() => {
