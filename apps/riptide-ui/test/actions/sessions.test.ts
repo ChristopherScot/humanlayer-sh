@@ -8,6 +8,7 @@ import { describe, expect, test, vi } from 'vitest'
 import type z from 'zod/v4'
 
 import { buildOptimisticSessionRow, createSessionActions, createSessionV2Actions } from '@/actions/sessions'
+import { useSettingsStore } from '@/hooks/stores/settingsStore'
 
 type SyncWrite<T> = { type: 'insert' | 'update' | 'delete'; value: T }
 
@@ -385,6 +386,31 @@ describe('launchSession routing', () => {
 			expect.objectContaining({ id: sessionId, taskId, workingDirectory: '/ignored/for/v2' }),
 		)
 		expect(confirmTx).toHaveBeenCalledWith('legacy-tx')
+	})
+
+	test('launches the verified CodeLayer backend when the default Codex backend is Fold', async () => {
+		const original = useSettingsStore.getState().useFoldCodingAgent
+		useSettingsStore.setState({ useFoldCodingAgent: true })
+		try {
+			const { actions, sessionsCollection, launch } = makeLaunchActions({ tasks: [] })
+			const id = uuidv7()
+			const tx = actions.launchSession({
+				...baseLaunch,
+				id,
+				eventId: uuidv7(),
+				codingAgent: 'codelayer',
+				provider: 'codex',
+				model: 'gpt-5',
+				useFoldCodingAgent: false,
+			})
+			expect(sessionsCollection.get(id)?.coding_agent).toBe('codelayer')
+			await tx.isPersisted.promise
+			expect(launch).toHaveBeenCalledWith(
+				expect.objectContaining({ codingAgent: 'codelayer', provider: 'codex' }),
+			)
+		} finally {
+			useSettingsStore.setState({ useFoldCodingAgent: original })
+		}
 	})
 
 	test('keeps the legacy launch for a session without a task', async () => {

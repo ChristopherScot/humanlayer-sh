@@ -521,7 +521,8 @@ export function DraftLauncher({
 	const settingsDefaultCodelayerProvider = useSettingsStore((s) => s.defaultCodelayerProvider)
 	const settingsDefaultCodelayerCodexModel = useSettingsStore((s) => s.defaultCodelayerCodexModel)
 	const settingsDefaultCodelayerXaiModel = useSettingsStore((s) => s.defaultCodelayerXaiModel)
-	const useFoldCodingAgent = useSettingsStore((s) => s.useFoldCodingAgent)
+	// Local Codex setup verifies CodeLayer's credentials. Use that backend throughout this draft.
+	const useFoldCodingAgent = useSettingsStore((s) => localAgent !== 'codex' && s.useFoldCodingAgent)
 	const settingsDefaultClaudeCodeEffort = useSettingsStore((s) => s.defaultClaudeCodeEffort)
 	const settingsDefaultCodelayerAnthropicEffort = useSettingsStore((s) => s.defaultCodelayerAnthropicEffort)
 	const settingsDefaultCodelayerCodexEffort = useSettingsStore((s) => s.defaultCodelayerCodexEffort)
@@ -1294,6 +1295,7 @@ export function DraftLauncher({
 				: undefined,
 			permissionsMode: getPermissionsMode(),
 			updateTaskDefaultWorkingDirectory: updateTaskDir,
+			useFoldCodingAgent,
 		} as const
 		const resolveDeliveredDiffComments = async () => {
 			if (diffCommentDeliveryMode !== 'send-and-resolve' || !selectedTaskId || !diffCommentRootIds?.length) return

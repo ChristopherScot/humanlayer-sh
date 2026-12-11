@@ -1,38 +1,12 @@
 import { Button } from '@humanlayer/ui/components/button'
 import { useState } from 'react'
 
-import type { ProviderSignInProvider } from '@/components/provider-sign-in/ProviderSignInCard'
-import { WiredProviderSignInCard } from '@/components/provider-sign-in/WiredProviderSignInCard'
-import { useInAppSignInProvider } from '@/hooks/useInAppSignIn'
 import type { CodingAgent } from '@/integrations/desktop/diagnostics'
-import { selfHostedMacBuild } from '@/lib/config'
 
 import { Command } from '../Command'
 import { getProbeFailureSummary } from '../probe-repair'
 import { type AgentFailure, getRepairCommand } from './agent-status'
-
-function AgentAuthSignIn({
-	localHostId,
-	agent,
-	repairCommand,
-	onSignedIn,
-}: {
-	localHostId: string | null
-	agent: ProviderSignInProvider
-	repairCommand: string
-	onSignedIn: () => void
-}) {
-	return (
-		<WiredProviderSignInCard hostId={localHostId} provider={agent} variant="inline" onSignedIn={onSignedIn}>
-			<details className="text-xs">
-				<summary className="cursor-pointer hover:text-foreground">Use the terminal instead</summary>
-				<div className="mt-2">
-					<Command>{repairCommand}</Command>
-				</div>
-			</details>
-		</WiredProviderSignInCard>
-	)
-}
+import { LocalAgentSignIn } from './LocalAgentSignIn'
 
 export function AgentFailureDetails({
 	agent,
@@ -48,16 +22,7 @@ export function AgentFailureDetails({
 	onCheck: (path: string | null) => void
 }) {
 	const [preferredPath, setPreferredPath] = useState('')
-	const repairCommand = getRepairCommand(agent, failure.reason, installationSource)
-	const inAppSignInProvider = useInAppSignInProvider(agent)
-	const showInAppSignIn = failure.reason === 'authentication_required' && inAppSignInProvider !== null
-	const hasActionableRepair =
-		agent === 'codex' ||
-		failure.reason === 'not_found' ||
-		failure.reason === 'authentication_required' ||
-		failure.reason === 'unsupported_version'
-	if (selfHostedMacBuild && agent === 'codex' && failure.reason === 'not_found')
-		return <p>{getProbeFailureSummary(agent, failure.reason)}</p>
+	const repair = getRepairCommand(agent, failure.reason, installationSource)
 	return (
 		<>
 			<p>{getProbeFailureSummary(agent, failure.reason)}</p>
@@ -71,17 +36,16 @@ export function AgentFailureDetails({
 					</pre>
 				</details>
 			) : null}
-			{showInAppSignIn ? (
-				<AgentAuthSignIn
+			{failure.reason === 'authentication_required' ? (
+				<LocalAgentSignIn
+					agent={agent}
 					localHostId={localHostId}
-					agent={inAppSignInProvider}
-					repairCommand={repairCommand}
 					onSignedIn={() => onCheck(null)}
+					offerTerminalAlternative
 				/>
-			) : null}
-			{hasActionableRepair && !showInAppSignIn ? (
+			) : repair ? (
 				<>
-					<Command>{repairCommand}</Command>
+					<Command canCopy={repair.canCopy}>{repair.command}</Command>
 					{failure.reason === 'not_found' ? (
 						<form
 							className="flex gap-2"

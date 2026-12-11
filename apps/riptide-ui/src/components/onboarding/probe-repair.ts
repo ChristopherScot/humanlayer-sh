@@ -38,6 +38,8 @@ export function getProbeFailureSummary(agent: CodingAgent, failureReason: ProbeF
 			: 'HumanLayer CLI was not found in your shell.'
 	}
 	if (failureReason === 'unsupported_version') {
+		if (agent === 'codex' && selfHostedMacBuild)
+			return 'Update the desktop app to get the matching HumanLayer CLI, then check again.'
 		return `${agent === 'claude' ? 'Claude' : 'HumanLayer CLI'} needs to be updated.`
 	}
 	if (failureReason === 'timed_out') {

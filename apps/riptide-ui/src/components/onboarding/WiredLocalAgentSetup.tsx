@@ -3,7 +3,6 @@ import { useMutation } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useAuth } from '@workos-inc/authkit-react'
 
-import { WiredProviderSignInCard } from '@/components/provider-sign-in/WiredProviderSignInCard'
 import { useIsHostOnline } from '@/hooks/live-queries/use-is-host-online'
 import { useAgentConnectionsStore } from '@/hooks/stores/agentConnectionsStore'
 import { isLocalDaemonStarting, useLocalDaemonLaunchStore } from '@/hooks/stores/localDaemonLaunchStore'
@@ -16,6 +15,7 @@ import { type CodingAgent, probeCodingAgent } from '@/integrations/desktop/diagn
 import { pickExistingDirectory } from '@/integrations/desktop/directory-picker'
 
 import { AGENT_LABELS } from './agent-setup/agent-status'
+import { LocalAgentSignIn } from './agent-setup/LocalAgentSignIn'
 import { Command } from './Command'
 import { getClaudeRepairCommand, getProbeFailureSummary } from './probe-repair'
 
@@ -117,11 +117,10 @@ function LocalAgentChoice({ hostId }: { hostId: string }) {
 				<>
 					<p role="status">{getProbeFailureSummary(result.agent, result.failure.reason)}</p>
 					{result.failure.reason === 'authentication_required' ? (
-						<WiredProviderSignInCard
+						<LocalAgentSignIn
 							key={result.agent}
-							hostId={hostId}
-							provider={result.agent}
-							variant="inline"
+							localHostId={hostId}
+							agent={result.agent}
 							onSignedIn={() => check.mutate(result.agent)}
 						/>
 					) : result.agent === 'claude' &&
