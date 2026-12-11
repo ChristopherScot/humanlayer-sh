@@ -48,7 +48,8 @@ export function withDescribePrNextStep(text: string): string {
 }
 
 /**
- * Returns the first session parameters for an auto-advance task.
+ * Returns the first session parameters for an auto-advance task, or null when its workflow starts
+ * from the task's prompt and launches no skill (freeform).
  */
 export function getFirstSessionParams(task: {
 	slug: string | null
@@ -60,9 +61,10 @@ export function getFirstSessionParams(task: {
 	title: string
 	prompt: string
 	permissionsMode: 'bypass' | 'default'
-} {
+} | null {
 	const identifier = task.slug || task.name
 	const action = workflowFirstAction(task.workflow ?? 'rpi')
+	if (!action) return null
 	// Starting at implementation means there is no plan yet: build from the ticket.
 	if (action === 'implement-plan') {
 		return {
@@ -75,7 +77,7 @@ export function getFirstSessionParams(task: {
 	}
 
 	const permissionsMode = task.autoAdvanceQuestionsToResearch ? 'bypass' : 'default'
-	if (action && action !== 'create-research-questions') {
+	if (action !== 'create-research-questions') {
 		return {
 			title: `${rpiAction(`rpi:${action}`)?.label.title ?? action}: ${identifier}`,
 			prompt: `use the rpi:${action} skill for .humanlayer/tasks/${identifier}`,

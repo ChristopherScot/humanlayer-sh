@@ -73,15 +73,15 @@ const IMPLEMENT_OUTLINE: WorkflowPhaseDefinition = {
 }
 const IMPLEMENT_PLAN: WorkflowPhaseDefinition = { ...IMPLEMENT_OUTLINE, create: 'implement-plan' }
 const PR: WorkflowPhaseDefinition = { create: 'describe-pr', iterate: null }
+/**
+ * Not listed in any workflow: it comes before implementation when the task sets its worktree up
+ * later, and leads to the skill that builds from the workflow's last implementable phase.
+ */
+const WORKTREE_SETUP: WorkflowPhaseDefinition = { create: 'setup-worktree', iterate: null, autoAdvance: 'worktree' }
 
 /**
- * Every workflow a task can use. A new workflow is one entry here plus its skills.
- *
- * Order matters in one way: when a session runs a phase its task's workflow does not list, the
- * phase resolves through the first workflow that does. `rpi` comes first because the plugin's
- * skill templates suggest rpi's hand-offs; the daemon tells the agent when a task's workflow
- * differs (`workflowRedirect`). Worktree setup is never listed: it comes before implementation
- * when the task sets its worktree up later.
+ * Every workflow a task can use. A new workflow is one entry here, one in
+ * `PHASE_HOME_PRECEDENCE`, plus its skills.
  */
 export const WORKFLOWS: Readonly<Record<TaskWorkflowType, WorkflowDefinition>> = {
 	rpi: {
@@ -108,7 +108,24 @@ export const WORKFLOWS: Readonly<Record<TaskWorkflowType, WorkflowDefinition>> =
 	freeform: { displayName: 'Freeform', structured: false, phases: [] },
 }
 
-const WORKFLOW_ORDER = Object.keys(WORKFLOWS) as TaskWorkflowType[]
+/**
+ * When a session runs a phase its task's workflow does not list, the phase resolves through the
+ * workflow that lists it with the lowest rank here: the phase's home. A skill's final-answer
+ * template suggests its home's hand-off, and the daemon tells the agent when the task's workflow
+ * differs (`workflowRedirect`). `rpi` ranks first because most templates were written for it. A
+ * workflow whose phases are all shared or all new can go last.
+ */
+const PHASE_HOME_PRECEDENCE: Readonly<Record<TaskWorkflowType, number>> = {
+	rpi: 0,
+	outline_only: 1,
+	prd_tdd: 2,
+	oneshot: 3,
+	freeform: 4,
+}
+
+const WORKFLOW_ORDER = (Object.keys(WORKFLOWS) as TaskWorkflowType[]).sort(
+	(a, b) => PHASE_HOME_PRECEDENCE[a] - PHASE_HOME_PRECEDENCE[b],
+)
 
 /** The workflow's name for people. A value that is not a known workflow is shown as stored. */
 export function workflowDisplayName(type: string): string {
@@ -153,7 +170,7 @@ export const WORKFLOW_ACTIONS: readonly string[] = [
 		[...labelledPhases.values()]
 			.flat()
 			.flatMap((phase) => [phase.create, phase.iterate, phase.implement])
-			.concat('setup-worktree')
+			.concat(WORKTREE_SETUP.create)
 			.filter((action): action is string => typeof action === 'string'),
 	),
 ]
@@ -162,20 +179,27 @@ type Located = { phases: readonly WorkflowPhase[]; index: number; own: boolean }
 
 /**
  * Find a phase in the task's workflow or, when someone ran a skill the workflow does not list,
- * in the first workflow that does. Unknown and unstructured workflows resolve the same way.
+ * in its home workflow (see `PHASE_HOME_PRECEDENCE`). Unknown and unstructured workflows resolve
+ * the same way.
  */
-function locate(workflow: string, label: string): Located | null {
+function locate(workflow: string | null, label: string): Located | null {
 	const own = workflowPhases(workflow).findIndex((phase) => phase.label === label)
 	if (own !== -1) return { phases: workflowPhases(workflow), index: own, own: true }
-	for (const type of WORKFLOW_ORDER) {
-		const phases = workflowPhases(type)
-		const index = phases.findIndex((phase) => phase.label === label)
-		if (index !== -1) return { phases, index, own: false }
-	}
-	return null
+	const home = homeWorkflow(label)
+	if (!home) return null
+	const phases = workflowPhases(home)
+	return { phases, index: phases.findIndex((phase) => phase.label === label), own: false }
 }
 
-function phaseAt(workflow: string, label: string) {
+/** The workflow a phase resolves through when the task's own workflow does not list it. */
+function homeWorkflow(label: string) {
+	return WORKFLOW_ORDER.find((type) => workflowPhases(type).some((phase) => phase.label === label)) ?? null
+}
+
+const worktreeSetupPhase: WorkflowPhase = { ...WORKTREE_SETUP, label: phaseLabel(WORKTREE_SETUP) }
+
+function phaseAt(workflow: string | null, label: string): WorkflowPhase | undefined {
+	if (label === worktreeSetupPhase.label) return worktreeSetupPhase
 	const located = locate(workflow, label)
 	return located ? located.phases[located.index] : undefined
 }
@@ -195,7 +219,8 @@ function setsUpWorktreeFirst(worktreeTiming: string | null) {
 
 /** Forward actions for guided workflows. Iteration is a separate, same-phase action. */
 export function expectedRpiNextAction(workflow: string, phase: string, worktreeTiming: string | null) {
-	if (phase === 'worktree-setup') return implementAfterWorktree(workflow)
+	// Worktree setup has no place in a workflow's list, so its successor is found, not looked up.
+	if (`rpi:${phase}` === worktreeSetupPhase.label) return implementAfterWorktree(workflow)
 	const located = locate(workflow, `rpi:${phase}`)
 	if (!located) return null
 	const current = located.phases[located.index]
@@ -212,7 +237,7 @@ export function expectedRpiNextAction(workflow: string, phase: string, worktreeT
 export function rpiNextActions(workflow: string, phase: string, worktreeTiming: string | null) {
 	const expected = expectedRpiNextAction(workflow, phase, worktreeTiming)
 	if (!expected) return []
-	const located = phase === 'worktree-setup' ? null : locate(workflow, `rpi:${phase}`)
+	const located = locate(workflow, `rpi:${phase}`)
 	const current = located?.phases[located.index]
 	if (!located || !current?.implement) return [expected]
 	const valid = new Set([expected, current.implement])
@@ -227,8 +252,7 @@ export function rpiNextActions(workflow: string, phase: string, worktreeTiming: 
  * phase, so only a different hand-off needs telling.
  */
 export function workflowRedirect(workflow: string, phase: string, worktreeTiming: string | null) {
-	const label = `rpi:${phase}`
-	const home = WORKFLOW_ORDER.find((type) => workflowPhases(type).some((candidate) => candidate.label === label))
+	const home = homeWorkflow(`rpi:${phase}`)
 	if (!home || home === workflow) return null
 	const expected = expectedRpiNextAction(workflow, phase, worktreeTiming)
 	return expected && expected !== expectedRpiNextAction(home, phase, worktreeTiming) ? expected : null
@@ -236,8 +260,15 @@ export function workflowRedirect(workflow: string, phase: string, worktreeTiming
 
 /** How a session with this label auto-advances in the workflow: its switch and completion evidence. */
 export function autoAdvancePolicy(workflow: string, label: string) {
-	if (label === 'rpi:worktree-setup') return { switch: 'worktree' as const, artifactType: null }
-	const phase = phaseAt(workflow, label)
+	return phasePolicy(phaseAt(workflow, label))
+}
+
+/** How a session with this label auto-advances in its phase's home workflow, whatever the task's workflow. */
+export function homeAutoAdvancePolicy(label: string) {
+	return phasePolicy(phaseAt(homeWorkflow(label), label))
+}
+
+function phasePolicy(phase: WorkflowPhase | undefined) {
 	return phase?.autoAdvance ? { switch: phase.autoAdvance, artifactType: phase.artifactType ?? null } : null
 }
 

@@ -118,15 +118,12 @@ function buildFirstSessionContent(command: LauncherV3Command) {
 	const prompt = command.directImplementation ? withDescribePrNextStep(command.promptText) : command.promptText
 	const promptWithFileRefs = [prompt, ...fileReferences].filter(Boolean).join('\n\n')
 	const promptWithFileAndTicketRefs = [promptWithFileRefs, ticketReference].filter(Boolean).join('\n\n')
-	const workflowSession =
-		command.workflowType === 'freeform'
-			? null
-			: getFirstSessionParams({
-					slug: command.slug,
-					name: command.title,
-					autoAdvanceQuestionsToResearch: command.autoAdvanceFlags.autoAdvanceQuestionsToResearch,
-					workflow: command.workflowType,
-				})
+	const workflowSession = getFirstSessionParams({
+		slug: command.slug,
+		name: command.title,
+		autoAdvanceQuestionsToResearch: command.autoAdvanceFlags.autoAdvanceQuestionsToResearch,
+		workflow: command.workflowType,
+	})
 	return {
 		taskContent: promptWithFileRefs,
 		title: workflowSession?.title ?? command.title,
