@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
 import { WORKFLOW_ACTIONS } from '@humanlayer/schemas/effect/session/workflow-progression'
+import { describe, expect, it } from 'vitest'
 
 import { parseNextStep } from './next-step'
 
