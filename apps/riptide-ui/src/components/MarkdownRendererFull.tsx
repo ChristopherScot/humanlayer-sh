@@ -19,8 +19,8 @@ import {
 
 import { PierreCodeFence } from '@/components/PierreCodeFence'
 import { TaskArtifactMarkdownElement } from '@/components/TaskArtifactInline'
-import { TaskDocumentLink } from '@/components/TaskDocumentLink'
 import { TaskArtifactViewer } from '@/components/TaskArtifactViewer'
+import { TaskDocumentLink } from '@/components/TaskDocumentLink'
 import { openExternalUrl } from '@/integrations/desktop/external-url'
 import {
 	remarkTaskArtifactImages,

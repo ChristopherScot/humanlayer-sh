@@ -111,3 +111,19 @@ it('orders logout after an in-flight credential rotation', async () => {
 		await rm(dir, { force: true, recursive: true })
 	}
 })
+
+it("rejects with the locked action's own error", async () => {
+	const dir = await mkdtemp(join(tmpdir(), 'hl-cli-lock-error-'))
+	vi.stubEnv('HUMANLAYER_RIPTIDE_HOME', dir)
+	try {
+		const failure = new Error('Run `humanlayer login` to sign in')
+		await expect(
+			withSessionLock('local', async () => {
+				throw failure
+			}),
+		).rejects.toBe(failure)
+	} finally {
+		vi.unstubAllEnvs()
+		await rm(dir, { force: true, recursive: true })
+	}
+})

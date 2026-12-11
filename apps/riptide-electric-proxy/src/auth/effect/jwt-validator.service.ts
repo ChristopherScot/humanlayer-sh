@@ -2,7 +2,7 @@ import {
 	parseWorkOsAccessTokenClaims,
 	type WorkOsAccessTokenClaims,
 } from '@humanlayer/schemas/effect/workos-access-token'
-import { Context, Effect, Layer } from 'effect'
+import { Config, Context, Effect, Layer, Option } from 'effect'
 import { decodeJwt, decodeProtectedHeader, jwtVerify } from 'jose'
 
 import {
@@ -108,8 +108,11 @@ export const JWTValidatorLive = Layer.effect(
 						catch: (error) => new JWTVerificationError({ cause: String(error) }),
 					})
 
+					const requiredEmailDomain = yield* Config.option(
+						Config.String('WORKOS_REQUIRED_EMAIL_DOMAIN'),
+					).pipe(Effect.orDie)
 					const claims = yield* Effect.try({
-						try: () => parseWorkOsAccessTokenClaims(payload, process.env.WORKOS_REQUIRED_EMAIL_DOMAIN),
+						try: () => parseWorkOsAccessTokenClaims(payload, Option.getOrUndefined(requiredEmailDomain)),
 						catch: (error) =>
 							new JWTVerificationError({
 								cause: error instanceof Error ? error.message : 'JWT claims schema validation failed',
