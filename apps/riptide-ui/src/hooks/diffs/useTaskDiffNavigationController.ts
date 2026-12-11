@@ -95,7 +95,7 @@ export interface TaskDiffNavigationController {
 
 export interface TaskDiffNavigationModel {
 	taskId: string
-	files: { rows: readonly CodeViewStackFile[] }
+	files: { rows: readonly CodeViewStackFile[]; pullRequestUrl?: string }
 	comparisons: readonly CodeViewStackComparison[]
 	omittedFileIds: ReadonlySet<string>
 	collapsedIds: ReadonlySet<string>
@@ -153,7 +153,7 @@ export function useTaskDiffNavigationController(
 	const { visibleFiles, reviewedIds, hideReviewed, revealFile } = useTaskDiffFileVisibility(requestedFileId)
 	const navigationIndex = useMemo(() => {
 		const items = buildCodeViewItems(
-			withOmittedReasons(visibleFiles, model.omittedFileIds),
+			withOmittedReasons(visibleFiles, model.omittedFileIds, model.files.pullRequestUrl ? 'github' : 'too_large'),
 			model.comparisons,
 			model.collapsedIds,
 		)
@@ -162,7 +162,14 @@ export function useTaskDiffNavigationController(
 			if (file.binary) binaryFileIds.add(file.id)
 		}
 		return buildDiffNavigationIndex(items, diffStyle, binaryFileIds)
-	}, [diffStyle, model.collapsedIds, model.comparisons, model.omittedFileIds, visibleFiles])
+	}, [
+		diffStyle,
+		model.collapsedIds,
+		model.comparisons,
+		model.omittedFileIds,
+		model.files.pullRequestUrl,
+		visibleFiles,
+	])
 
 	const focusTarget = useCallback(
 		(target: DiffNavigationTarget, direction?: 1 | -1) => {

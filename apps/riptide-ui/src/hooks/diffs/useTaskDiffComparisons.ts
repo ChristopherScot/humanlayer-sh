@@ -82,9 +82,18 @@ function reviewedLeftVersion(
  */
 export function getTaskDiffComparisons(
 	files: readonly ComparisonFile[],
-	{ baselines, versions }: Pick<TaskDiffVersionsResult, 'baselines' | 'versions'>,
+	{
+		baselines,
+		versions,
+		pullRequestDiff,
+	}: Pick<TaskDiffVersionsResult, 'baselines' | 'versions' | 'pullRequestDiff'>,
 	selection: TaskDiffComparisonSelection = SINCE_TASK_START,
 ): TaskDiffComparisons {
+	if (pullRequestDiff)
+		return {
+			comparisons: Array.from(pullRequestDiff.comparisons.values()),
+			omittedFileIds: pullRequestDiff.omittedFileIds,
+		}
 	const comparisons: DiffReviewComparison[] = []
 	const omittedFileIds = new Set<string>()
 	for (const file of files) {
@@ -112,12 +121,17 @@ export function getTaskDiffComparisons(
 
 export function useTaskDiffComparisons(
 	files: readonly ComparisonFile[],
-	{ baselines, versions }: Pick<TaskDiffVersionsResult, 'baselines' | 'versions'>,
+	{
+		baselines,
+		versions,
+		pullRequestDiff,
+	}: Pick<TaskDiffVersionsResult, 'baselines' | 'versions' | 'pullRequestDiff'>,
 	{ comparison, reviewed, unmarked }: TaskDiffComparisonSelection,
 ): TaskDiffComparisons {
 	return useMemo(
-		() => getTaskDiffComparisons(files, { baselines, versions }, { comparison, reviewed, unmarked }),
-		[files, baselines, versions, comparison, reviewed, unmarked],
+		() =>
+			getTaskDiffComparisons(files, { baselines, versions, pullRequestDiff }, { comparison, reviewed, unmarked }),
+		[files, baselines, versions, pullRequestDiff, comparison, reviewed, unmarked],
 	)
 }
 
@@ -143,9 +157,10 @@ export function getMissingReviewVersionIds(
 export function withOmittedReasons<T extends { id: string }>(
 	files: readonly T[],
 	omittedFileIds: ReadonlySet<string>,
-): readonly (T & { omittedReason?: 'too_large' })[] {
+	reason: 'too_large' | 'github' = 'too_large',
+): readonly (T & { omittedReason?: 'too_large' | 'github' })[] {
 	if (omittedFileIds.size === 0) return files
-	return files.map((file) => (omittedFileIds.has(file.id) ? { ...file, omittedReason: 'too_large' as const } : file))
+	return files.map((file) => (omittedFileIds.has(file.id) ? { ...file, omittedReason: reason } : file))
 }
 
 /**
@@ -155,8 +170,13 @@ export function withOmittedReasons<T extends { id: string }>(
  */
 export function getTaskDiffAnchorComparison(
 	anchor: { readonly patchHash: string; readonly sourceVersionId?: string; readonly path: string },
-	{ baselines, versions }: Pick<TaskDiffVersionsResult, 'baselines' | 'versions'>,
+	{
+		baselines,
+		versions,
+		pullRequestDiff,
+	}: Pick<TaskDiffVersionsResult, 'baselines' | 'versions' | 'pullRequestDiff'>,
 ): DiffReviewComparison | undefined {
+	if (pullRequestDiff) return pullRequestDiff.comparisons.get(anchor.patchHash)
 	const version = versions.get(anchor.patchHash)
 	if (!version || version.omittedReason) return undefined
 	const newFile = versionContents(version, anchor.path)

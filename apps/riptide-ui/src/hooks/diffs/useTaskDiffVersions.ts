@@ -10,6 +10,7 @@ import { useMemo } from 'react'
 import { type TaskDiffProtocolState, useTaskDiffDatabases } from '@/components/diffs/task-diff-context'
 
 export interface TaskDiffVersionsResult {
+	pullRequestDiff?: import('./usePullRequestDiff').PullRequestDiff['data']
 	/** Task-start bodies keyed by `fileKey`. */
 	baselines: ReadonlyMap<string, TaskDiffFileBaselineRowType>
 	/** Every retained body keyed by `versionId`. */
@@ -27,8 +28,8 @@ export function useTaskDiffVersions(
 	taskId: string | null | undefined,
 	organizationId: string | null | undefined,
 ): TaskDiffVersionsResult {
-	const { databases, protocol, versionsStatus, versionsError } = useTaskDiffDatabases()
-	const versionsDatabase = versionsStatus === 'ready' ? databases.versions : null
+	const { databases, protocol, versionsStatus, versionsError, pullRequestDiff } = useTaskDiffDatabases()
+	const versionsDatabase = !pullRequestDiff && versionsStatus === 'ready' ? databases.versions : null
 	const { data: baselineRows } = useLiveQuery(
 		(q) => (versionsDatabase ? q.from({ baselines: versionsDatabase.collections.baselines }) : undefined),
 		[versionsDatabase],
@@ -52,6 +53,15 @@ export function useTaskDiffVersions(
 		[versionRows],
 	)
 
+	if (pullRequestDiff)
+		return {
+			baselines: EMPTY_BASELINES,
+			versions: EMPTY_VERSIONS,
+			status: pullRequestDiff.status,
+			protocol: 'versions',
+			error: pullRequestDiff.error,
+			pullRequestDiff: pullRequestDiff.data,
+		}
 	if (!taskId || !organizationId) {
 		return { baselines: EMPTY_BASELINES, versions: EMPTY_VERSIONS, status: 'unavailable', error: null, protocol }
 	}

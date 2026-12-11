@@ -155,9 +155,10 @@ export function ReviewPanel({
 	)
 	const inSession = files.rows.some((file) => file.sessionId === sessionId)
 	const multiSession = new Set(files.rows.map((file) => file.sessionId)).size > 1
+	const canFilterBySession = multiSession && inSession
 	const shown = files.rows.filter(
 		(file) =>
-			(scope === 'task' || file.sessionId === sessionId) &&
+			(!canFilterBySession || scope === 'task' || file.sessionId === sessionId) &&
 			(!filter || file.path.toLowerCase().includes(filter.toLowerCase())),
 	)
 	const activeFile = shown.find((file) => file.id === selectedFile)?.id ?? shown[0]?.id
@@ -209,9 +210,15 @@ export function ReviewPanel({
 			<>
 				{header}
 				<div className="empty pad">
-					{task.workspace_id || task.workspace_state
-						? 'Could not load the changes. The host may be offline. They show up when it reconnects.'
-						: 'Review works for tasks in a project or git worktree. This task runs in a plain directory.'}
+					{files.pullRequestUrl ? (
+						<a href={files.pullRequestUrl + '/files'} target="_blank" rel="noreferrer">
+							Could not load the changes. View the pull request on GitHub.
+						</a>
+					) : task.workspace_id || task.workspace_state ? (
+						'Could not load the changes. The host may be offline. They show up when it reconnects.'
+					) : (
+						'Review works for tasks in a project or git worktree. This task runs in a plain directory.'
+					)}
 				</div>
 			</>
 		)
@@ -240,10 +247,10 @@ export function ReviewPanel({
 							{viewedCount > 0 ? <span className="muted"> · {viewedCount} viewed</span> : null}
 						</span>
 						<span className="sp" />
-						{multiSession && inSession ? (
+						{canFilterBySession ? (
 							<Segmented label="Which changes" value={scope} options={SCOPES} onChange={setScope} />
 						) : null}
-						{reviewedBefore ? (
+						{reviewedBefore && !files.pullRequestUrl ? (
 							<Segmented
 								label="Compare files"
 								value={review.comparison}
@@ -663,7 +670,10 @@ function patchNote(
 	hunkCount: number,
 ): string | null {
 	if (file.binary) return 'Binary file'
-	if (omitted) return 'This diff is too large to show here.'
+	if (omitted)
+		return file.versionId?.startsWith('github/')
+			? 'GitHub did not provide a text diff for this file.'
+			: 'This diff is too large to show here.'
 	if (!comparison) return loading ? 'Loading…' : 'The diff for this file is not available yet.'
 	if (hunkCount > 0) return null
 	if (file.changeType === 'added') return 'Empty file'

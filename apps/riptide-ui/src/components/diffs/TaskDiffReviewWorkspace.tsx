@@ -171,8 +171,9 @@ export function TaskDiffReviewWorkspace({
 		[commentsPanelOpen, model.comments.threads, model.versions],
 	)
 	const stackFiles = useMemo(
-		() => withOmittedReasons(visibleFiles, model.omittedFileIds),
-		[model.omittedFileIds, visibleFiles],
+		() =>
+			withOmittedReasons(visibleFiles, model.omittedFileIds, model.files.pullRequestUrl ? 'github' : 'too_large'),
+		[model.omittedFileIds, model.files.pullRequestUrl, visibleFiles],
 	)
 	const unresolvedThreadCount = useMemo(
 		() => model.comments.threads.filter((thread) => !thread.root.is_resolved).length,
@@ -241,7 +242,7 @@ export function TaskDiffReviewWorkspace({
 					fileSort={fileSort}
 					onFileSortChange={setFileSort}
 					comparison={model.comparison}
-					onComparisonChange={model.setComparison}
+					onComparisonChange={files.pullRequestUrl ? undefined : model.setComparison}
 					reviewActions={model.reviewActions}
 					openCommentCount={model.comments.openRootCount}
 					deliveryCapability={delivery.capability}

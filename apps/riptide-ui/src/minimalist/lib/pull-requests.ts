@@ -1,38 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
-
 import type { CheckGroups } from '@/components/github/check-groups'
-import { useRiptideApi } from '@/orpc/client'
-
-type RiptideQueryClient = ReturnType<typeof useRiptideApi>['queryClient']
-
-/** The task's branches and their PRs. The panel and the PR inbox share one cache entry per task. */
-export function pullRequestBranchesQuery(orpc: RiptideQueryClient, taskId: string) {
-	return {
-		...orpc.integrations.github.pullRequests.listPullRequestBranches.queryOptions({
-			input: { taskId },
-			context: { silent: true },
-		}),
-		retry: false,
-		staleTime: 30_000,
-	}
-}
-
-/**
- * The branch the task's PR lives on: the current branch with a PR first, then any branch with one.
- * `failed` means GitHub couldn't be asked, which is not the same as no PR; `retry` asks again.
- */
-export function useTaskPullRequest(taskId: string) {
-	const { queryClient } = useRiptideApi()
-	const { data, isLoading, isError, isFetching, refetch } = useQuery({
-		...pullRequestBranchesQuery(queryClient, taskId),
-		refetchOnWindowFocus: true,
-	})
-	const branches = (data?.branches ?? []).filter((branch) => branch.installed)
-	const withPr = branches.filter((branch) => branch.pullRequest)
-	const branch =
-		withPr.find((entry) => entry.isCurrent) ?? withPr[0] ?? branches.find((entry) => entry.isCurrent) ?? null
-	return { branch, isLoading, failed: isError && !data, retrying: isFetching, retry: () => void refetch() }
-}
+export { pullRequestBranchesQuery, useTaskPullRequest } from '@/hooks/useTaskPullRequest'
 
 export type PullRequestBadge = { label: string; tone: 'add' | 'del' | 'muted' }
 

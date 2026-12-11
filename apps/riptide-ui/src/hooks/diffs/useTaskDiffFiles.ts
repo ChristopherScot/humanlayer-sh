@@ -32,6 +32,7 @@ export function uniqueTaskDiffFiles(rows: readonly TaskDiffFileRowType[]): TaskD
 }
 
 export interface TaskDiffFilesResult {
+	pullRequestUrl?: string
 	rows: TaskDiffFileRowType[]
 	status: TaskDiffFilesStatus
 	error: Error | null
@@ -69,10 +70,10 @@ export function useTaskDiffFiles(
 	workspaceState: WorkspaceState | null,
 ): TaskDiffFilesResult {
 	const eligibilityStatus = getTaskDiffEligibilityStatus({ taskId, workspaceId, workspaceState })
-	const { databases, filesStatus, filesError } = useTaskDiffDatabases()
+	const { databases, filesStatus, filesError, pullRequestDiff } = useTaskDiffDatabases()
 	const fileSort = useTaskDiffVisibilityStore((state) => state.fileSort)
 	const fileOrderIds = useTaskDiffVisibilityStore((state) => state.fileOrderIds)
-	const filesDatabase = filesStatus === 'ready' ? databases.files : null
+	const filesDatabase = !pullRequestDiff && filesStatus === 'ready' ? databases.files : null
 	const { data: streamRows } = useLiveQuery(
 		(q) => (filesDatabase ? q.from({ files: filesDatabase.collections.files }) : undefined),
 		[filesDatabase],
@@ -80,18 +81,28 @@ export function useTaskDiffFiles(
 	// Guarded inside the memo, not before it: `parseTaskDiffFileRow` throws on a row the
 	// schema no longer matches, and the states below render no files at all. Decoding them
 	// anyway would take the whole diff surface down instead of showing its placeholder.
-	const ready = eligibilityStatus === 'ready' && Boolean(organizationId) && filesStatus === 'ready'
+	const ready =
+		!pullRequestDiff && eligibilityStatus === 'ready' && Boolean(organizationId) && filesStatus === 'ready'
 	const rows = useMemo(
 		() =>
-			ready
-				? orderTaskDiffFiles(
-						uniqueTaskDiffFiles((streamRows ?? []).map((row) => parseTaskDiffFileRow(row))),
-						fileSort,
-						fileOrderIds,
-					)
-				: EMPTY_ROWS,
-		[fileOrderIds, fileSort, ready, streamRows],
+			pullRequestDiff?.data
+				? orderTaskDiffFiles(pullRequestDiff.data.rows, fileSort, fileOrderIds)
+				: ready
+					? orderTaskDiffFiles(
+							uniqueTaskDiffFiles((streamRows ?? []).map((row) => parseTaskDiffFileRow(row))),
+							fileSort,
+							fileOrderIds,
+						)
+					: EMPTY_ROWS,
+		[fileOrderIds, fileSort, ready, streamRows, pullRequestDiff?.data],
 	)
+	if (pullRequestDiff)
+		return {
+			rows,
+			status: pullRequestDiff.status,
+			error: pullRequestDiff.error,
+			pullRequestUrl: pullRequestDiff.url,
+		}
 	if (eligibilityStatus !== 'ready') return { rows: EMPTY_ROWS, status: eligibilityStatus, error: null }
 	if (!organizationId) return { rows: EMPTY_ROWS, status: 'loading', error: null }
 	if (filesStatus === 'unavailable') return { rows: EMPTY_ROWS, status: 'unavailable', error: filesError }

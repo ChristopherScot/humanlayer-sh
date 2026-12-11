@@ -284,6 +284,7 @@ const makeGitHubServiceLayer = (input: {
 		},
 		syncArtifactBacklink: () => Effect.die('syncArtifactBacklink not used'),
 		refreshConnection: () => Effect.die('refreshConnection not used'),
+		pullRequestFiles: () => Effect.die('pullRequestFiles not used'),
 		fetchPullRequest: () => Effect.die('fetchPullRequest not used'),
 		disconnect: () => Effect.die('disconnect not used'),
 		verifyWebhook: () => Effect.die('verifyWebhook not used'),

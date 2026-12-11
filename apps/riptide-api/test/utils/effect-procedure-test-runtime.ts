@@ -200,6 +200,7 @@ const fakeGitHubLayer = Layer.succeed(GitHubService, {
 	syncArtifactBacklink: () => Effect.die('syncArtifactBacklink not implemented in test runtime'),
 	refreshConnection: () => Effect.die('refreshConnection not implemented in test runtime'),
 	disconnect: () => Effect.die('disconnect not implemented in test runtime'),
+	pullRequestFiles: () => Effect.die('pullRequestFiles not used'),
 	fetchPullRequest: () => Effect.die('fetchPullRequest not implemented in test runtime'),
 	verifyWebhook: () => Effect.die('verifyWebhook not implemented in test runtime'),
 	handleWebhook: () => Effect.void,

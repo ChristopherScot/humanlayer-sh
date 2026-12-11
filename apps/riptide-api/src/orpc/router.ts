@@ -87,6 +87,7 @@ import { getGitHubStatusProcedure } from './api/integrations/github/get-status.e
 import { listGitHubConnectionsProcedure } from './api/integrations/github/list-connections.effect'
 import { listGitHubRepositoriesProcedure } from './api/integrations/github/list-repositories.effect'
 import { ensurePullRequestStreamProcedure } from './api/integrations/github/pull-requests/ensure-stream.effect'
+import { pullRequestFilesProcedure } from './api/integrations/github/pull-requests/files.effect'
 import { listPullRequestBranchesProcedure } from './api/integrations/github/pull-requests/list-branches.effect'
 import { mutatePullRequestProcedure } from './api/integrations/github/pull-requests/mutate.effect'
 import { refreshGitHubConnectionProcedure } from './api/integrations/github/refresh-connection.effect'
@@ -603,6 +604,7 @@ export const apiRouter = os.router({
 			pullRequests: {
 				ensureStream: ensurePullRequestStreamProcedure,
 				listPullRequestBranches: listPullRequestBranchesProcedure,
+				files: pullRequestFilesProcedure,
 				mutate: mutatePullRequestProcedure,
 			},
 		},

@@ -13,6 +13,7 @@ import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
 import { parseGitHubRemoteUrl } from '../../src/effects/services/github/repo-name'
+import { pullRequestFilesProcedure } from '../../src/orpc/api/integrations/github/pull-requests/files.effect'
 import { listPullRequestBranchesProcedure as liveProcedure } from '../../src/orpc/api/integrations/github/pull-requests/list-branches.effect'
 import { createMockApiAuth, createMockApiContext } from '../mocks'
 import { bindProcedureToRuntime, createRuntimeWithTestPostgresLayer } from '../utils/effect-procedure-test-runtime'
@@ -201,6 +202,27 @@ describe('integrations.github.pullRequests.listPullRequestBranches', async () =>
 				roles: ['member'],
 			}),
 		})
+
+	test('requires a visible task and its linked PR before reading GitHub file contents', async () => {
+		const taskId = await createTask()
+		const number = await recordPullRequest({
+			repoFullName: 'humanlayer/syncopate',
+			branch: 'private-review',
+			taskId,
+		})
+		if (!runtime) throw new Error('Test runtime missing')
+		const procedure = bindProcedureToRuntime(pullRequestFilesProcedure, runtime)
+		const unrelatedTaskId = await createTask()
+		const read = (id: string, targetNumber: number, org = organizationId) =>
+			call(
+				procedure,
+				{ taskId: id, repoFullName: 'humanlayer/syncopate', number: targetNumber },
+				{ context: context(org) },
+			)
+		await expect(read(taskId, number + 1)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+		await expect(read(unrelatedTaskId, number)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+		await expect(read(taskId, number, otherOrganizationId)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+	})
 
 	test('lists the current checkouts first, the one holding the working directory ahead of them', async () => {
 		const taskId = await createTask()

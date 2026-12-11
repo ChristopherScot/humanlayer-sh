@@ -127,6 +127,7 @@ describe('integrations.github.pullRequests.ensureStream', async () => {
 				refreshConnection: () => Effect.die('not used'),
 				disconnect: () => Effect.die('not used'),
 				mutatePullRequest: () => Effect.die('not used'),
+				pullRequestFiles: () => Effect.die('pullRequestFiles not used'),
 				fetchPullRequest: (input) =>
 					Effect.sync(() => {
 						fetchCalls.push(input)

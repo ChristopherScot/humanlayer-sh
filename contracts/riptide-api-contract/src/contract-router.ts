@@ -86,6 +86,7 @@ import { getGitHubStatusContract } from './api/integrations/github/get-status'
 import { listGitHubConnectionsContract } from './api/integrations/github/list-connections'
 import { listGitHubRepositoriesContract } from './api/integrations/github/list-repositories'
 import { ensurePullRequestStreamContract } from './api/integrations/github/pull-requests/ensure-stream'
+import { pullRequestFilesContract } from './api/integrations/github/pull-requests/files'
 import { listPullRequestBranchesContract } from './api/integrations/github/pull-requests/list-branches'
 import { mutatePullRequestContract } from './api/integrations/github/pull-requests/mutate'
 import { refreshGitHubConnectionContract } from './api/integrations/github/refresh-connection'
@@ -603,6 +604,7 @@ export const RiptideApiContract = {
 			pullRequests: {
 				ensureStream: ensurePullRequestStreamContract,
 				listPullRequestBranches: listPullRequestBranchesContract,
+				files: pullRequestFilesContract,
 				mutate: mutatePullRequestContract,
 			},
 		},
