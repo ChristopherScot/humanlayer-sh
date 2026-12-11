@@ -835,6 +835,30 @@
 		"expected": null,
 		"allowed": []
 	},
+	"technical_design describe-pr now": {
+		"expected": null,
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"technical_design describe-pr later": {
+		"expected": null,
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"technical_design describe-pr never": {
+		"expected": null,
+		"allowed": [
+			"implement-outline"
+		]
+	},
+	"technical_design describe-pr null": {
+		"expected": null,
+		"allowed": [
+			"implement-outline"
+		]
+	},
 	"oneshot research-questions now": {
 		"expected": "create-research",
 		"allowed": [

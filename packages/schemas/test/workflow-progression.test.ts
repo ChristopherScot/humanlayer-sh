@@ -5,7 +5,7 @@ import matrix from './fixtures/workflow-progression-matrix.json'
 
 // The fixture was generated from the resolver before it was rebuilt on workflow definitions. Its
 // describe-pr rows were changed by hand when a pull request began handing back to the next phase.
-// It covers every workflow, phase and worktree timing, plus unknown stored values.
+// The PR rows cover every workflow and worktree timing, including unknown stored values.
 describe('workflow resolver matrix', () => {
 	const cases = Object.entries(matrix).map(([key, value]) => {
 		const [workflow = '', phase = '', timing = ''] = key.split(' ')
