@@ -7,17 +7,19 @@ import { getRepairCommand } from './agent-status'
 
 export function LocalAgentSignIn({
 	agent,
+	executablePath,
 	localHostId,
 	onSignedIn,
 	offerTerminalAlternative = false,
 }: {
 	agent: CodingAgent
+	executablePath: string | null
 	localHostId: string | null
 	onSignedIn: () => void
 	offerTerminalAlternative?: boolean
 }) {
 	const provider = useInAppSignInProvider(agent)
-	const repair = getRepairCommand(agent, 'authentication_required', null)
+	const repair = getRepairCommand(agent, 'authentication_required', null, executablePath)
 	const terminal = repair && <Command canCopy={repair.canCopy}>{repair.command}</Command>
 	if (!provider) return terminal
 	return (

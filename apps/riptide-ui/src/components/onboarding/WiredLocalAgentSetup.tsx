@@ -119,6 +119,7 @@ function LocalAgentChoice({ hostId }: { hostId: string }) {
 					{result.failure.reason === 'authentication_required' ? (
 						<LocalAgentSignIn
 							key={result.agent}
+							executablePath={result.path}
 							localHostId={hostId}
 							agent={result.agent}
 							onSignedIn={() => check.mutate(result.agent)}
@@ -132,7 +133,7 @@ function LocalAgentChoice({ hostId }: { hostId: string }) {
 									: 'Update Claude Code, then select it above to check again.'
 							}
 						>
-							{getClaudeRepairCommand(result.failure.reason, result.installationSource)}
+							{getClaudeRepairCommand(result.failure.reason, result.installationSource, result.path)}
 						</Command>
 					) : (
 						<p>{result.failure.details}</p>
