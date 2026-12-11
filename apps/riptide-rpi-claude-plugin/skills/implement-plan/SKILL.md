@@ -69,6 +69,38 @@ Wait for the human to:
 ### 7. Repeat for Next Phase
 When prompted, repeat this workflow for the next phase.
 
+## One Branch and Pull Request per Phase
+
+Each phase lands on its own branch in a stack, so each phase gets its own pull request and a reviewer sees only that phase's diff. Use the `rpi:gh-stack` skill for every stack command. Never run a bare `gh stack` command that opens a prompt.
+
+Before you launch the implementer agent for a phase:
+
+1. Make sure the working tree is clean. The previous phase must be committed first.
+2. Check the stack with `gh stack view --json`.
+   - Exit code 2 means the current branch is not in a stack yet. Run `gh stack init {current-branch}` to adopt it as the bottom layer. Add `--base {branch}` when the work does not target the repository's default branch.
+   - If the current branch is the default branch itself, never adopt it. Run `gh stack init {task-slug}` instead, which creates the task branch as the bottom layer and checks it out.
+   - If the command is missing, or it exits with code 9 (stacked pull requests are not enabled for the repository), tell the human once, then keep every phase on the current branch. Do not work around it another way.
+3. Pick the branch for the phase:
+   - The first phase to be implemented uses the bottom layer, the task branch you are already on.
+   - Every later phase gets a new layer on top: `gh stack add {task-branch}-phase-{N}`. Run `gh stack top` first if you are not on the top layer.
+   - When you resume a phase that is only partly done, stay on that phase's branch.
+
+Commit a phase on its own branch before you add the layer for the next one. Fix a problem in an earlier phase on that phase's branch, then run `gh stack rebase --upstack` and return with `gh stack top`.
+
+## Ending a Phase
+
+Whenever you stop after a phase for review, end the phase report with this section. This includes the last phase, because it still needs its own pull request. Keep exactly one code block in it, with the command alone:
+
+````
+### Next Steps
+
+To open the pull request for this phase, use the button below, or create a new session with the following command:
+
+```text
+/rpi:describe-pr
+```
+````
+
 ## Special Instructions
 
 ### Resuming Work
@@ -86,6 +118,7 @@ If the implementer agent reports a mismatch or gets stuck:
 ### Multiple Phases
 If instructed to implement multiple phases consecutively:
 - Still launch separate implementer agents for each phase
+- Commit each phase on its own stack layer before starting the next phase
 - Perform verification between phases
 - Report summary after all requested phases complete
 - Only pause for human verification after the final phase

@@ -115,6 +115,15 @@ import describePrInjectWalkthroughDiffsScript from '../../../riptide-rpi-claude-
 // @ts-expect-error - Bun import attribute
 import describePrSkill from '../../../riptide-rpi-claude-plugin/skills/describe-pr/SKILL.md' with { type: 'file' }
 // @ts-expect-error - Bun import attribute
+import ghStackCommandsReference from '../../../riptide-rpi-claude-plugin/skills/gh-stack/references/commands.md' with { type: 'file' }
+// @ts-expect-error - Bun import attribute
+import ghStackDesignReference from '../../../riptide-rpi-claude-plugin/skills/gh-stack/references/stack-design.md' with { type: 'file' }
+// @ts-expect-error - Bun import attribute
+import ghStackTroubleshootingReference from '../../../riptide-rpi-claude-plugin/skills/gh-stack/references/troubleshooting.md' with { type: 'file' }
+// gh-stack skill
+// @ts-expect-error - Bun import attribute
+import ghStackSkill from '../../../riptide-rpi-claude-plugin/skills/gh-stack/SKILL.md' with { type: 'file' }
+// @ts-expect-error - Bun import attribute
 import implementOutlineFinalAnswer from '../../../riptide-rpi-claude-plugin/skills/implement-outline/references/implement_outline_final_answer.md' with { type: 'file' }
 // implement-outline skill
 // @ts-expect-error - Bun import attribute
@@ -310,6 +319,12 @@ export const embeddedFiles = {
 	'skills/describe-pr/references/pr_walkthrough_example.html': parseBundledFilePath(describePrWalkthroughExample),
 	'skills/describe-pr/references/describe_pr_final_answer.md': describePrFinalAnswer,
 	'skills/describe-pr/scripts/inject-walkthrough-diffs.sh': describePrInjectWalkthroughDiffsScript,
+
+	// gh-stack
+	'skills/gh-stack/SKILL.md': ghStackSkill,
+	'skills/gh-stack/references/commands.md': ghStackCommandsReference,
+	'skills/gh-stack/references/stack-design.md': ghStackDesignReference,
+	'skills/gh-stack/references/troubleshooting.md': ghStackTroubleshootingReference,
 
 	// review-artifact-comments
 	'skills/review-artifact-comments/SKILL.md': reviewArtifactCommentsSkill,

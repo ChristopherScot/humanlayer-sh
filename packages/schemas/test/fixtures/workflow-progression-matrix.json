@@ -225,19 +225,31 @@
 	},
 	"rpi describe-pr now": {
 		"expected": null,
-		"allowed": []
+		"allowed": [
+			"implement-plan",
+			"implement-outline"
+		]
 	},
 	"rpi describe-pr later": {
 		"expected": null,
-		"allowed": []
+		"allowed": [
+			"implement-plan",
+			"implement-outline"
+		]
 	},
 	"rpi describe-pr never": {
 		"expected": null,
-		"allowed": []
+		"allowed": [
+			"implement-plan",
+			"implement-outline"
+		]
 	},
 	"rpi describe-pr null": {
 		"expected": null,
-		"allowed": []
+		"allowed": [
+			"implement-plan",
+			"implement-outline"
+		]
 	},
 	"rpi review now": {
 		"expected": null,
@@ -493,19 +505,27 @@
 	},
 	"outline_only describe-pr now": {
 		"expected": null,
-		"allowed": []
+		"allowed": [
+			"implement-outline"
+		]
 	},
 	"outline_only describe-pr later": {
 		"expected": null,
-		"allowed": []
+		"allowed": [
+			"implement-outline"
+		]
 	},
 	"outline_only describe-pr never": {
 		"expected": null,
-		"allowed": []
+		"allowed": [
+			"implement-outline"
+		]
 	},
 	"outline_only describe-pr null": {
 		"expected": null,
-		"allowed": []
+		"allowed": [
+			"implement-outline"
+		]
 	},
 	"outline_only review now": {
 		"expected": null,
@@ -761,19 +781,27 @@
 	},
 	"prd_tdd describe-pr now": {
 		"expected": null,
-		"allowed": []
+		"allowed": [
+			"implement-outline"
+		]
 	},
 	"prd_tdd describe-pr later": {
 		"expected": null,
-		"allowed": []
+		"allowed": [
+			"implement-outline"
+		]
 	},
 	"prd_tdd describe-pr never": {
 		"expected": null,
-		"allowed": []
+		"allowed": [
+			"implement-outline"
+		]
 	},
 	"prd_tdd describe-pr null": {
 		"expected": null,
-		"allowed": []
+		"allowed": [
+			"implement-outline"
+		]
 	},
 	"prd_tdd review now": {
 		"expected": null,
@@ -1029,19 +1057,27 @@
 	},
 	"oneshot describe-pr now": {
 		"expected": null,
-		"allowed": []
+		"allowed": [
+			"implement-plan"
+		]
 	},
 	"oneshot describe-pr later": {
 		"expected": null,
-		"allowed": []
+		"allowed": [
+			"implement-plan"
+		]
 	},
 	"oneshot describe-pr never": {
 		"expected": null,
-		"allowed": []
+		"allowed": [
+			"implement-plan"
+		]
 	},
 	"oneshot describe-pr null": {
 		"expected": null,
-		"allowed": []
+		"allowed": [
+			"implement-plan"
+		]
 	},
 	"oneshot review now": {
 		"expected": null,

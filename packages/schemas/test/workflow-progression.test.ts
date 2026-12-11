@@ -3,7 +3,8 @@ import { describe, expect, test } from 'vitest'
 import { expectedRpiNextAction, rpiNextActions } from '../src/effect/session/workflow-progression'
 import matrix from './fixtures/workflow-progression-matrix.json'
 
-// The fixture was generated from the resolver before it was rebuilt on workflow definitions.
+// The fixture was generated from the resolver before it was rebuilt on workflow definitions. Its
+// describe-pr rows were changed by hand when a pull request began handing back to the next phase.
 // It covers every workflow, phase and worktree timing, plus unknown stored values.
 describe('workflow resolver matrix', () => {
 	const cases = Object.entries(matrix).map(([key, value]) => {

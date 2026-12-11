@@ -17,12 +17,16 @@ Create or update the pull request for the current task with a concise descriptio
    - If `gh` is missing or signed out, stop and tell the user. Do not work around it.
    - Check the current branch for a PR with `gh pr view --json url,number,title,state,baseRefName,headRefName 2>/dev/null`.
    - If no PR exists, inspect `git status --short --branch` and the commits on the current branch.
-   - Commit task-related changes when needed, push the branch with an upstream, and create a PR for it. Follow the repository's git safety protocol.
+   - Check whether the branch is a layer of a stack with `gh stack view --json`. Exit code 0 means it is. Use the `rpi:gh-stack` skill for every stack command.
+   - In a stack: commit task-related changes on the layer that owns them, then publish with `gh stack submit --auto`. It pushes every layer and opens a draft pull request for each one, based on the layer below. Describe the pull request of the current branch. Do not run `gh pr create` or `gh pr merge` in a stack.
+   - Outside a stack: commit task-related changes when needed, push the branch with an upstream, and create a PR for it.
+   - Follow the repository's git safety protocol.
    - Ask the user to select a PR only when the current branch has no relevant work and there is no safe current-branch PR to create.
 
 3. Gather only the context needed to explain the change:
    - Read the ticket and any relevant task artifacts.
    - Read the complete PR diff and enough surrounding code to understand behavior and ownership.
+   - In a stack, the PR covers one phase of the outline or plan. Describe that phase only, and say in **Special things to note** which pull request it builds on.
    - Use `gh pr view` to collect PR metadata and changed files.
    - Read `{SKILLBASE}/references/show-me.md` for the visual-outline conventions used in the PR body.
 
@@ -65,6 +69,7 @@ Create or update the pull request for the current task with a concise descriptio
      - Fetch the base branch from the base repo's remote (`git fetch {remote} {baseRefName}`) and list the conflicting files with `git merge-tree --write-tree --name-only HEAD {remote}/{baseRefName}`.
      - For each conflicting file, compare both sides (`git log --oneline HEAD...{remote}/{baseRefName} -- {file}` and the diffs) to learn what each side changed.
      - Offer the user a merge plan: which base commits conflict, how to resolve each file (keep ours, keep theirs, or combine, and why), and the checks to run after merging.
+     - In a stack, plan the fix with `gh stack rebase` and `gh stack sync` so the layers above stay in step.
      - Stop and wait for the user to approve the plan. Do not watch CI while the PR has conflicts, since many checks will not run until they are fixed.
    - Check status with `gh pr checks {number}`. If it reports no checks yet, wait another 2 minutes and check again, at most 3 times. If there are still no checks, tell the user and stop.
    - While checks are pending, watch them with `gh pr checks {number} --watch --fail-fast` (Bash timeout 600000 ms). If the command times out, run it again.
@@ -74,6 +79,17 @@ Create or update the pull request for the current task with a concise descriptio
      - If the failure is flaky or unrelated to this PR, rerun it once with `gh run rerun {run-id} --failed`. If it fails again, stop and tell the user what failed and why.
      - Stop and ask the user after 3 fix attempts on the same check.
    - When all checks pass, send a short final message that says so, with the PR URL.
+   - When the task's structure outline or plan still has incomplete phases, end your last message with the section below, whether the checks passed or the repository has no checks, so the next phase can start in a new session. Use `/rpi:implement-plan` when the task has a plan file, otherwise `/rpi:implement-outline`. Keep exactly one code block in it, with the command alone:
+
+     ````
+     ### Next Steps
+
+     To implement the next phase, use the button below, or create a new session with the following command:
+
+     ```text
+     /rpi:implement-outline
+     ```
+     ````
 
 Always read and follow `{SKILLBASE}/references/pr_description_template.md`. Do not expand the PR body beyond that template.
 

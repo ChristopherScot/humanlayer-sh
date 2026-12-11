@@ -128,7 +128,7 @@ export function currentNextStep(raw: unknown) {
 
 /** A manual advance is available even when the agent ended without a suggested action. */
 export function manualDraftAdvance(phase: string | null, workflow: TaskWorkflowType, worktreeTiming: string | null) {
-	if (!phase || phase === 'implementation' || !isStructuredTaskWorkflow(workflow)) return null
+	if (!phase || !isStructuredTaskWorkflow(workflow)) return null
 	const nextAction = expectedRpiNextAction(workflow, phase, worktreeTiming)
 	return nextAction ? rpiLaunchAction(`/rpi:${nextAction}`) : null
 }

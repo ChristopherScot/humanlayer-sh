@@ -404,7 +404,7 @@ When to use it: When a detailed plan exists or when an Oneshot task starts witho
 
 What it reads: The plan you name, or the task directory that holds one. On the Oneshot path, the launch prompt points it at the ticket instead.
 
-How it runs: Implements and checks one phase at a time. It reports manual steps, waits for approval, and commits the phase. When you request several phases, it waits after the full group. Auto-advance runs all phases without a pause but still commits each phase.
+How it runs: Implements and checks one phase at a time. It reports manual steps, waits for approval, and commits the phase. Each phase goes on its own branch in a `gh stack` stack, so each phase gets its own pull request. When stacked pull requests are not available, all phases stay on the task branch. When you request several phases, it waits after the full group. Auto-advance runs all phases without a pause but still commits each phase.
 
 ```text
 /rpi:implement-plan implement phases 1 through 3, committing each phase, then stop for review
@@ -412,7 +412,7 @@ How it runs: Implements and checks one phase at a time. It reports manual steps,
 
 What you get: Code, tests, commits, and checked-off plan items.
 
-Next step: `/rpi:describe-pr`.
+Next step: `/rpi:describe-pr` after each phase.
 
 ### `/rpi:implement-outline`
 
@@ -426,11 +426,11 @@ When to use it: When an approved outline exists and no detailed plan is needed.
 
 What it reads: The structure outline plus the relevant research and design context.
 
-How it runs: Implements and checks one incomplete phase at a time. It reports manual steps, waits for review, and commits the phase. It records progress in the outline. It never creates or calls a detailed plan. Auto-advance runs all phases without a pause but still commits each phase.
+How it runs: Implements and checks one incomplete phase at a time. It reports manual steps, waits for review, and commits the phase. Each phase goes on its own branch in a `gh stack` stack, so each phase gets its own pull request. When stacked pull requests are not available, all phases stay on the task branch. It records progress in the outline. It never creates or calls a detailed plan. Auto-advance runs all phases without a pause but still commits each phase.
 
 What you get: Code, tests, commits, checked validation items, and completed phase headings in the outline.
 
-Next step: `/rpi:describe-pr`.
+Next step: `/rpi:describe-pr` after each phase.
 
 ### `/rpi:iterate-implementation`
 
@@ -469,11 +469,11 @@ When to use it: When implementation is done and the branch is ready for review.
 
 What it reads: The current branch and pull request state, full base diff, repository metadata, task artifacts, plan, and available task links.
 
-How it runs: Finds the task's pull request or creates one when branch ownership is clear. It commits and pushes work when needed. It reads the full diff and compares it with the plan. It writes the body and updates GitHub. It asks only when it cannot safely identify or create the pull request.
+How it runs: Finds the task's pull request or creates one when branch ownership is clear. On a stacked branch it publishes the stack with `gh stack submit` and describes the current phase's pull request. It commits and pushes work when needed. It reads the full diff and compares it with the plan. It writes the body and updates GitHub. It asks only when it cannot safely identify or create the pull request.
 
 What you get: A GitHub pull request, `pr-description.md`, and for a large change an optional `pr-walkthrough.html`.
 
-Next step: None. This is the last RPI command. Continue with normal pull request review.
+Next step: `/rpi:implement-outline` or `/rpi:implement-plan` for the next phase while phases remain. After the last phase, continue with normal pull request review.
 
 ### `/rpi:ci-commit`
 

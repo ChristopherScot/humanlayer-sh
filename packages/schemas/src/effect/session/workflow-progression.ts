@@ -218,6 +218,14 @@ function implementAfterWorktree(workflow: string) {
 	return null
 }
 
+/** Every skill that implements a phase of the workflow, starting with the one its pull request follows. */
+function implementActions(workflow: string) {
+	const phases = workflowPhases(workflow)
+	const beforePullRequest = phases[phases.findIndex((phase) => phase.create === PR.create) - 1]
+	const actions = [beforePullRequest?.create, ...phases.map((phase) => phase.implement)]
+	return [...new Set(actions.filter((action) => action != null))]
+}
+
 function setsUpWorktreeFirst(worktreeTiming: string | null) {
 	return (worktreeTiming ?? 'later') === 'later'
 }
@@ -240,6 +248,9 @@ export function expectedRpiNextAction(workflow: string, phase: string, worktreeT
  * outline.
  */
 export function rpiNextActions(workflow: string, phase: string, worktreeTiming: string | null) {
+	// A pull request covers one phase, so it can hand back to the next one. The edge stays out of
+	// expectedRpiNextAction because only the agent knows whether phases remain.
+	if (phase === PR.create) return implementActions(workflow)
 	const expected = expectedRpiNextAction(workflow, phase, worktreeTiming)
 	if (!expected) return []
 	const located = locate(workflow, `rpi:${phase}`)
