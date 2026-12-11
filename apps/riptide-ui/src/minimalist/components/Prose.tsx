@@ -5,10 +5,10 @@ import { isValidElement, type MouseEvent, memo, type ReactNode, useRef } from 'r
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
-import { TaskDocumentLink } from '@/components/TaskDocumentLink'
-import { remarkTaskDocumentLinks, TASK_DOCUMENT_LINK_TAG } from '@/lib/task-artifact-remark'
 import { useSync } from '@/components/providers/SyncProvider'
+import { TaskDocumentLink } from '@/components/TaskDocumentLink'
 import { openExternalUrl } from '@/integrations/desktop/external-url'
+import { remarkTaskDocumentLinks, TASK_DOCUMENT_LINK_TAG } from '@/lib/task-artifact-remark'
 import { isDesktop } from '@/lib/utils'
 import { CopyButton } from '@/minimalist/components/CopyButton'
 import { TaskArtifactEmbed } from '@/minimalist/components/TaskArtifactEmbed'

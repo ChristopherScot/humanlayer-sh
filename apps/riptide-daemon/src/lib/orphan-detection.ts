@@ -12,8 +12,7 @@ export function startOrphanDetection(onOrphaned: () => void): () => void {
 		return () => {}
 	}
 
-	// Bun's file import returns an embedded path. TypeScript sees the imported module.
-	const watchdog = new Worker(watchdogPath as unknown as string, { ref: false, smol: true })
+	const watchdog = new Worker(watchdogPath, { ref: false, smol: true })
 	watchdog.addEventListener('message', () => {
 		logger.warn({ originalPpid, currentPpid: process.ppid }, 'Parent process died, daemon is orphaned')
 		onOrphaned()
