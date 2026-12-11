@@ -112,7 +112,7 @@ it('orders logout after an in-flight credential rotation', async () => {
 	}
 })
 
-it("rejects with the locked action's own error", async () => {
+it('preserves action errors and converts other rejection reasons to errors', async () => {
 	const dir = await mkdtemp(join(tmpdir(), 'hl-cli-lock-error-'))
 	vi.stubEnv('HUMANLAYER_RIPTIDE_HOME', dir)
 	try {
@@ -122,6 +122,9 @@ it("rejects with the locked action's own error", async () => {
 				throw failure
 			}),
 		).rejects.toBe(failure)
+		await expect(withSessionLock('local', () => Promise.reject('refresh failed'))).rejects.toEqual(
+			new Error('refresh failed'),
+		)
 	} finally {
 		vi.unstubAllEnvs()
 		await rm(dir, { force: true, recursive: true })
