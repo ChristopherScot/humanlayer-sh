@@ -11,6 +11,8 @@ describe('isDesignReviewArtifact', () => {
 		expect(isDesignReviewArtifact({ frontmatterType: 'design-discussion' })).toBe(true)
 		expect(isDesignReviewArtifact({ frontmatterType: 'design-prd' })).toBe(true)
 		expect(isDesignReviewArtifact({ frontmatterType: 'design-tdd' })).toBe(true)
+		expect(isDesignReviewArtifact({ frontmatterType: 'design-system' })).toBe(true)
+		expect(isDesignReviewArtifact({ frontmatterType: 'design-program' })).toBe(true)
 	})
 
 	it('falls back to the filename when frontmatter is absent', () => {

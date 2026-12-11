@@ -69,7 +69,8 @@ export const RPI_SKILLS: readonly RpiSkill[] = [
 	//
 	// NOTE: the order of phases below is load-bearing. RPI_LABELS derives its
 	// progression rank from the order labels first appear here, so phases must be
-	// listed in progression order: design < design-prd < design-tdd < structure.
+	// listed in progression order: design < design-prd < design-tdd <
+	// design-system < design-program < structure.
 	{
 		name: 'rpi:create-design-discussion',
 		skillId: 'create-design-discussion',
