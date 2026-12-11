@@ -61,6 +61,23 @@ describe('RPI handover drafts', () => {
 		expect(notes).toContain('04-outline.md is ready.')
 		expect(notes).not.toContain('Old outline is 03.')
 	})
+
+	it('quotes what the user wrote, not the skill prompt the agent loaded', () => {
+		const notes = handoffNotes({
+			messages: [
+				{ id: '3', created_at: 3, role: 'assistant', content: 'First question: A or B?' },
+				{
+					id: '2',
+					created_at: 2,
+					role: 'user',
+					content: 'Base directory for this skill: /plugins/rpi/skills/create-system-design\n\n# System Design Phase',
+				},
+				{ id: '1', created_at: 1, role: 'user', content: 'use the rpi:create-system-design skill' },
+			],
+		})
+		expect(notes).toContain('> use the rpi:create-system-design skill')
+		expect(notes).not.toContain('System Design Phase')
+	})
 })
 
 describe('hand-off titles', () => {

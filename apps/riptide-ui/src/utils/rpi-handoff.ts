@@ -9,6 +9,8 @@ import { expectedRpiNextAction } from '@humanlayer/schemas/effect/session/workfl
 import { isStructuredTaskWorkflow, type TaskWorkflowType } from '@humanlayer/schemas/effect/taskconfiguration'
 import { PHASE_LABEL_TO_ITERATE_SLASH_COMMAND, RPI_SKILLS } from '@humanlayer/ui/constants/rpi-skills'
 
+import { isForkExcludedMessage } from './sidebar-transforms'
+
 const TITLES = new Map([
 	['create-research-questions', 'Write research questions'],
 	['iterate-research-questions', 'Revise research questions'],
@@ -147,7 +149,10 @@ export function handoffNotes(input: {
 		(a, b) => Number(b.created_at) - Number(a.created_at) || b.id.localeCompare(a.id),
 	)
 	const recent = (role: 'user' | 'assistant', limit: number) => {
-		const content = ordered.find((event) => event.role === role && event.content?.trim())?.content?.trim()
+		// Skip messages the agent injected as the user: expanded skill prompts, local command output, interruptions.
+		const content = ordered
+			.find((event) => event.role === role && event.content?.trim() && !isForkExcludedMessage(event.content))
+			?.content?.trim()
 		if (!content) return null
 		return content.length > limit ? `${content.slice(0, limit).trimEnd()}…` : content
 	}
