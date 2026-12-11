@@ -33,20 +33,22 @@ export function isDesignDiscussionArtifact(input: PlanningArtifactIdentity): boo
 
 /**
  * Frontmatter types for the artifacts a teammate reviews and comments on: a
- * design discussion, a PRD, or a TDD. The inbound-comment milestones (received /
+ * design discussion, a PRD, a TDD, or a system or program design. The inbound-comment milestones (received /
  * resolved) fire for any of these, not just design discussions.
  */
 const DESIGN_REVIEW_FRONTMATTER_TYPES: ReadonlySet<string> = new Set([
 	DESIGN_DISCUSSION_FRONTMATTER_TYPE,
 	'design-prd',
 	'design-tdd',
+	'design-system',
+	'design-program',
 ])
 
 /**
  * Whether the artifact identified by `frontmatterType` / `fileName` is a
- * design-review artifact (design discussion, PRD, or TDD). Frontmatter type is
+ * design-review artifact (design discussion, PRD, TDD, system or program design). Frontmatter type is
  * the primary signal (the RPI skills write `type: design-discussion` /
- * `design-prd` / `design-tdd`); the filename is a cheap fallback for artifacts
+ * `design-prd` / `design-tdd` / `design-system` / `design-program`); the filename is a cheap fallback for artifacts
  * written without frontmatter. Strict superset of `isDesignDiscussionArtifact`,
  * so every artifact that qualified before still qualifies.
  */

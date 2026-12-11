@@ -92,6 +92,20 @@ describe('bundled-rpi-plugin', () => {
 			}
 		})
 
+		it('bundles every file of every plugin skill', async () => {
+			const skillsDir = join(import.meta.dirname, '../../../riptide-rpi-claude-plugin/skills')
+			const files = await readdir(skillsDir, { recursive: true, withFileTypes: true })
+			const onDisk = files
+				.filter((entry) => entry.isFile())
+				.map((entry) => `skills/${join(entry.parentPath, entry.name).slice(skillsDir.length + 1)}`)
+			// No skill refers to these; they are kept in the repo but never installed.
+			const unreferenced = new Set([
+				'skills/describe-pr/references/ref_code_slides/guide.md',
+				'skills/describe-pr/references/ref_code_slides/template.html',
+			])
+			expect(onDisk.filter((path) => !(path in embeddedFiles) && !unreferenced.has(path))).toEqual([])
+		})
+
 		it('should have valid embedded paths that can be read', async () => {
 			// Test reading the plugin.json as a sample
 			const pluginJsonPath = embeddedFiles['.claude-plugin/plugin.json']

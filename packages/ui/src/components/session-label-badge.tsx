@@ -20,12 +20,12 @@ export function getLabelColor(name: string | undefined | null): string {
 	if (name.startsWith('rpi:research')) {
 		return 'var(--terminal-label-green, var(--terminal-success))'
 	}
-	// Design PRD phase - lightened purple (product requirements)
-	if (name.startsWith('rpi:design-prd')) {
+	// Design PRD and system design phases - lightened purple (the first design document)
+	if (name.startsWith('rpi:design-prd') || name.startsWith('rpi:design-system')) {
 		return 'color-mix(in srgb, var(--terminal-label-purple, var(--terminal-accent-alt)) 85%, var(--terminal-fg))'
 	}
-	// Design TDD phase - lighter purple (technical design)
-	if (name.startsWith('rpi:design-tdd')) {
+	// Design TDD and program design phases - lighter purple (technical detail)
+	if (name.startsWith('rpi:design-tdd') || name.startsWith('rpi:design-program')) {
 		return 'color-mix(in srgb, var(--terminal-label-purple, var(--terminal-accent-alt)) 70%, var(--terminal-fg))'
 	}
 	// Design phase - purple (creative decisions)

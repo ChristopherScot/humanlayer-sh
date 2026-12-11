@@ -49,6 +49,15 @@ import createPrdTemplate from '../../../riptide-rpi-claude-plugin/skills/create-
 // create-prd skill
 // @ts-expect-error - Bun import attribute
 import createPrdSkill from '../../../riptide-rpi-claude-plugin/skills/create-prd/SKILL.md' with { type: 'file' }
+// Note: .html resolves to Bun's HTMLBundle type, but `type: 'file'` yields a path string at runtime.
+import createProgramDesignArtifactTemplate from '../../../riptide-rpi-claude-plugin/skills/create-program-design/references/artifact_template.html' with { type: 'file' }
+// @ts-expect-error - Bun import attribute
+import createProgramDesignProgramDesignFinalAnswerResolved from '../../../riptide-rpi-claude-plugin/skills/create-program-design/references/program_design_final_answer_resolved.md' with { type: 'file' }
+// @ts-expect-error - Bun import attribute
+import createProgramDesignProgramDesignTemplate from '../../../riptide-rpi-claude-plugin/skills/create-program-design/references/program_design_template.md' with { type: 'file' }
+// create-program-design skill
+// @ts-expect-error - Bun import attribute
+import createProgramDesignSkill from '../../../riptide-rpi-claude-plugin/skills/create-program-design/SKILL.md' with { type: 'file' }
 // @ts-expect-error - Bun import attribute
 import createResearchQuestionsFinalAnswer from '../../../riptide-rpi-claude-plugin/skills/create-research-questions/references/research_questions_final_answer.md' with { type: 'file' }
 // @ts-expect-error - Bun import attribute
@@ -74,6 +83,15 @@ import createStructureOutlineTemplate from '../../../riptide-rpi-claude-plugin/s
 // create-structure-outline skill
 // @ts-expect-error - Bun import attribute
 import createStructureOutlineSkill from '../../../riptide-rpi-claude-plugin/skills/create-structure-outline/SKILL.md' with { type: 'file' }
+// Note: .html resolves to Bun's HTMLBundle type, but `type: 'file'` yields a path string at runtime.
+import createSystemDesignArtifactTemplate from '../../../riptide-rpi-claude-plugin/skills/create-system-design/references/artifact_template.html' with { type: 'file' }
+// @ts-expect-error - Bun import attribute
+import createSystemDesignSystemDesignFinalAnswerResolved from '../../../riptide-rpi-claude-plugin/skills/create-system-design/references/system_design_final_answer_resolved.md' with { type: 'file' }
+// @ts-expect-error - Bun import attribute
+import createSystemDesignSystemDesignTemplate from '../../../riptide-rpi-claude-plugin/skills/create-system-design/references/system_design_template.md' with { type: 'file' }
+// create-system-design skill
+// @ts-expect-error - Bun import attribute
+import createSystemDesignSkill from '../../../riptide-rpi-claude-plugin/skills/create-system-design/SKILL.md' with { type: 'file' }
 // Note: .html resolves to Bun's HTMLBundle type, but `type: 'file'` yields a path string at runtime.
 import createTddArtifactTemplate from '../../../riptide-rpi-claude-plugin/skills/create-tdd/references/artifact_template.html' with { type: 'file' }
 // @ts-expect-error - Bun import attribute
@@ -132,6 +150,13 @@ import iteratePrdFinalAnswerResolved from '../../../riptide-rpi-claude-plugin/sk
 // iterate-prd skill
 // @ts-expect-error - Bun import attribute
 import iteratePrdSkill from '../../../riptide-rpi-claude-plugin/skills/iterate-prd/SKILL.md' with { type: 'file' }
+// Note: .html resolves to Bun's HTMLBundle type, but `type: 'file'` yields a path string at runtime.
+import iterateProgramDesignArtifactTemplate from '../../../riptide-rpi-claude-plugin/skills/iterate-program-design/references/artifact_template.html' with { type: 'file' }
+// @ts-expect-error - Bun import attribute
+import iterateProgramDesignProgramDesignFinalAnswerResolved from '../../../riptide-rpi-claude-plugin/skills/iterate-program-design/references/program_design_final_answer_resolved.md' with { type: 'file' }
+// iterate-program-design skill
+// @ts-expect-error - Bun import attribute
+import iterateProgramDesignSkill from '../../../riptide-rpi-claude-plugin/skills/iterate-program-design/SKILL.md' with { type: 'file' }
 // @ts-expect-error - Bun import attribute
 import iterateResearchQuestionsFinalAnswer from '../../../riptide-rpi-claude-plugin/skills/iterate-research-questions/references/research_questions_final_answer.md' with { type: 'file' }
 // iterate-research-questions skill
@@ -149,6 +174,13 @@ import iterateStructureOutlineFinalAnswerInWorktree from '../../../riptide-rpi-c
 // iterate-structure-outline skill
 // @ts-expect-error - Bun import attribute
 import iterateStructureOutlineSkill from '../../../riptide-rpi-claude-plugin/skills/iterate-structure-outline/SKILL.md' with { type: 'file' }
+// Note: .html resolves to Bun's HTMLBundle type, but `type: 'file'` yields a path string at runtime.
+import iterateSystemDesignArtifactTemplate from '../../../riptide-rpi-claude-plugin/skills/iterate-system-design/references/artifact_template.html' with { type: 'file' }
+// @ts-expect-error - Bun import attribute
+import iterateSystemDesignSystemDesignFinalAnswerResolved from '../../../riptide-rpi-claude-plugin/skills/iterate-system-design/references/system_design_final_answer_resolved.md' with { type: 'file' }
+// iterate-system-design skill
+// @ts-expect-error - Bun import attribute
+import iterateSystemDesignSkill from '../../../riptide-rpi-claude-plugin/skills/iterate-system-design/SKILL.md' with { type: 'file' }
 // Note: .html resolves to Bun's HTMLBundle type, but `type: 'file'` yields a path string at runtime.
 import iterateTddArtifactTemplate from '../../../riptide-rpi-claude-plugin/skills/iterate-tdd/references/artifact_template.html' with { type: 'file' }
 // @ts-expect-error - Bun import attribute
@@ -302,4 +334,38 @@ export const embeddedFiles = {
 	'skills/iterate-tdd/SKILL.md': iterateTddSkill,
 	'skills/iterate-tdd/references/artifact_template.html': parseBundledFilePath(iterateTddArtifactTemplate),
 	'skills/iterate-tdd/references/tdd_final_answer_resolved.md': iterateTddFinalAnswerResolved,
+
+	// create-system-design
+	'skills/create-system-design/SKILL.md': createSystemDesignSkill,
+	'skills/create-system-design/references/artifact_template.html': parseBundledFilePath(
+		createSystemDesignArtifactTemplate,
+	),
+	'skills/create-system-design/references/system_design_template.md': createSystemDesignSystemDesignTemplate,
+	'skills/create-system-design/references/system_design_final_answer_resolved.md':
+		createSystemDesignSystemDesignFinalAnswerResolved,
+
+	// iterate-system-design
+	'skills/iterate-system-design/SKILL.md': iterateSystemDesignSkill,
+	'skills/iterate-system-design/references/artifact_template.html': parseBundledFilePath(
+		iterateSystemDesignArtifactTemplate,
+	),
+	'skills/iterate-system-design/references/system_design_final_answer_resolved.md':
+		iterateSystemDesignSystemDesignFinalAnswerResolved,
+
+	// create-program-design
+	'skills/create-program-design/SKILL.md': createProgramDesignSkill,
+	'skills/create-program-design/references/artifact_template.html': parseBundledFilePath(
+		createProgramDesignArtifactTemplate,
+	),
+	'skills/create-program-design/references/program_design_template.md': createProgramDesignProgramDesignTemplate,
+	'skills/create-program-design/references/program_design_final_answer_resolved.md':
+		createProgramDesignProgramDesignFinalAnswerResolved,
+
+	// iterate-program-design
+	'skills/iterate-program-design/SKILL.md': iterateProgramDesignSkill,
+	'skills/iterate-program-design/references/artifact_template.html': parseBundledFilePath(
+		iterateProgramDesignArtifactTemplate,
+	),
+	'skills/iterate-program-design/references/program_design_final_answer_resolved.md':
+		iterateProgramDesignProgramDesignFinalAnswerResolved,
 }

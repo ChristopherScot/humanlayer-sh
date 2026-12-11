@@ -1,4 +1,5 @@
 import { deriveWorkspaceView, type WorkspaceView } from '@humanlayer/db/utils/workspace-view'
+import { workflowDisplayName } from '@humanlayer/schemas/effect/session/workflow-progression'
 import type { WorkspaceSpec, WorkspaceState } from '@humanlayer/schemas/effect/workspace'
 import { Avatar, AvatarFallback, AvatarImage } from '@humanlayer/ui/components/avatar'
 import { Badge } from '@humanlayer/ui/components/badge'
@@ -166,18 +167,7 @@ export interface TaskSummaryPureProps {
 }
 
 function workflowTypeLabel(workflowType: string): string {
-	switch (workflowType) {
-		case 'rpi':
-			return 'RPI'
-		case 'outline_only':
-			return 'OUTLINE ONLY'
-		case 'prd_tdd':
-			return 'PRD/TDD'
-		case 'oneshot':
-			return 'ONESHOT'
-		default:
-			return workflowType.toUpperCase()
-	}
+	return workflowDisplayName(workflowType).toUpperCase()
 }
 
 export const TaskSummaryPure = forwardRef<TaskSummaryHandle, TaskSummaryPureProps>(

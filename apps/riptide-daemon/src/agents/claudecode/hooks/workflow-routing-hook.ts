@@ -12,6 +12,12 @@ export function getWorkflowRoutingSkillName(toolName: string, toolInput: unknown
 	return null
 }
 
+/**
+ * The outline skills (create- and iterate-structure-outline SKILL.md) pick their implement template
+ * when hook context contains this sentence, so rewording it means rewording them. A test checks both.
+ */
+export const OUTLINE_IMPLEMENT_HINT = 'The next workflow step is /rpi:implement-outline'
+
 const outlineResponseInstructions = `- After creating a new outline, include this next step.
 - When revising an existing outline, describe the changes without repeating the next step.
 - If the user explicitly asks what to do next, provide this next step.
@@ -35,7 +41,7 @@ for example:
 \`\`\`text
 /rpi:setup-worktree
 \`\`\``,
-			now: `The next workflow step is /rpi:implement-outline to implement directly from the outline.
+			now: `${OUTLINE_IMPLEMENT_HINT} to implement directly from the outline.
 
 ${outlineResponseInstructions}
 
@@ -44,7 +50,7 @@ for example:
 \`\`\`text
 /rpi:implement-outline
 \`\`\``,
-			never: `The next workflow step is /rpi:implement-outline to implement directly from the outline.
+			never: `${OUTLINE_IMPLEMENT_HINT} to implement directly from the outline.
 
 ${outlineResponseInstructions}
 

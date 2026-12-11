@@ -96,7 +96,7 @@ These are intended to be **illustrative**. Not all work lends itself to this typ
    - Check whether you are already in a worktree: `Bash(git rev-parse --git-dir)`
    - Read the appropriate final output template:
 
-<condition if="git-dir output contains '.git/worktrees/'">
+<condition if="git-dir output contains '.git/worktrees/', or hook context says the next workflow step is /rpi:implement-outline">
 
    `Read({SKILLBASE}/references/structure_outline_final_answer_in_worktree.md)`
 
@@ -107,6 +107,7 @@ These are intended to be **illustrative**. Not all work lends itself to this typ
 </condition>
 
    - Never suggest setting up a worktree when you are already in one.
+   - Never suggest setting up a worktree when hook context names /rpi:implement-outline as the next step. That task implements without a worktree setup session.
    - Respond following the template exactly. Do not include a summary or other information. Include cloud permalinks if available.
 
 ## Document Precedence

@@ -18,7 +18,13 @@ import { normalizeSubpath } from '../../../lib/normalize-subpath'
 import logger from '../../../logger'
 import { effectOrpcBaseOrganizationRequired, requiresBillingEffectMiddleware } from '../../effect-base'
 
-const DESIGN_DOCUMENT_TYPES: readonly string[] = ['design-discussion', 'design-prd', 'design-tdd']
+const DESIGN_DOCUMENT_TYPES: readonly string[] = [
+	'design-discussion',
+	'design-prd',
+	'design-tdd',
+	'design-system',
+	'design-program',
+]
 
 export const upsertApiArtifactProcedure = effectOrpcBaseOrganizationRequired.artifacts.upsert
 	.use(requiresBillingEffectMiddleware)
@@ -206,6 +212,8 @@ export const upsertApiArtifactProcedure = effectOrpcBaseOrganizationRequired.art
 								${sessions.labels} @> '[{"name":"rpi:design"}]'::jsonb
 								OR ${sessions.labels} @> '[{"name":"rpi:design-prd"}]'::jsonb
 								OR ${sessions.labels} @> '[{"name":"rpi:design-tdd"}]'::jsonb
+								OR ${sessions.labels} @> '[{"name":"rpi:design-system"}]'::jsonb
+								OR ${sessions.labels} @> '[{"name":"rpi:design-program"}]'::jsonb
 							)`,
 						),
 					)

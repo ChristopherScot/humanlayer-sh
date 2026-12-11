@@ -11,7 +11,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@humanlayer/ui/componen
 // --- Axis types ---
 
 export type IssueSource = 'inline' | 'linear' | 'jira' | 'github'
-export type Workflow = 'rpi' | 'outline_only' | 'prd_tdd' | 'oneshot' | 'freeform'
+/** The workflows this form offers. Newer workflows start from the V3 launcher or the minimalist composer. */
+const FORM_WORKFLOWS = ['rpi', 'outline_only', 'prd_tdd', 'oneshot', 'freeform'] as const
+export type Workflow = (typeof FORM_WORKFLOWS)[number]
+
+export function isFormWorkflow(value: string | undefined): value is Workflow {
+	return (FORM_WORKFLOWS as readonly string[]).includes(value ?? '')
+}
 export type WorkspaceTiming = 'now' | 'later' | 'never'
 
 export function normalizeSelectableWorkflow(workflow: Workflow): Workflow {

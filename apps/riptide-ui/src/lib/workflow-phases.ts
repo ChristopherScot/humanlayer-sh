@@ -13,6 +13,8 @@ const PHASE_TITLES = new Map([
 	['rpi:design', 'design'],
 	['rpi:design-prd', 'PRD'],
 	['rpi:design-tdd', 'TDD'],
+	['rpi:design-system', 'system design'],
+	['rpi:design-program', 'program design'],
 	['rpi:structure', 'outline'],
 	['rpi:plan', 'plan'],
 	['rpi:implementation', 'implement'],

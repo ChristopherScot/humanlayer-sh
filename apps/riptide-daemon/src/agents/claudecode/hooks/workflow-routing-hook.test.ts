@@ -1,7 +1,29 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import type { TaskWorkflowType } from '@humanlayer/schemas/effect/taskconfiguration'
 import { describe, expect, test } from 'vitest'
 
-import { getWorkflowRoutingContext } from './workflow-routing-hook'
+import { OUTLINE_IMPLEMENT_HINT, getWorkflowRoutingContext } from './workflow-routing-hook'
+
+const SKILLS_DIRECTORY = join(import.meta.dirname, '../../../../../riptide-rpi-claude-plugin/skills')
+
+describe('the outline skills recognise the hint to implement directly', () => {
+	for (const skill of ['create-structure-outline', 'iterate-structure-outline']) {
+		test(skill, () => {
+			const instructions = readFileSync(join(SKILLS_DIRECTORY, skill, 'SKILL.md'), 'utf8').toLowerCase()
+			expect(instructions).toContain(`hook context says ${OUTLINE_IMPLEMENT_HINT.toLowerCase()}`)
+		})
+	}
+
+	test('the hook gives the hint when the task implements without worktree setup', () => {
+		for (const timing of ['now', 'never'] as const) {
+			expect(getWorkflowRoutingContext('outline_only', timing, 'rpi:create-structure-outline')).toContain(
+				OUTLINE_IMPLEMENT_HINT,
+			)
+		}
+	})
+})
 
 describe('getWorkflowRoutingContext', () => {
 	const workflowTypes: Array<TaskWorkflowType | null> = [

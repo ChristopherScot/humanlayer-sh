@@ -110,7 +110,7 @@ Bash(git rev-parse --git-dir)
 
 4. **Read the appropriate final output template**:
 
-<condition if="git-dir output contains '.git/worktrees/'">
+<condition if="git-dir output contains '.git/worktrees/', or hook context says the next workflow step is /rpi:implement-outline">
 
 `Read({SKILLBASE}/references/structure_outline_final_answer_in_worktree.md)`
 
@@ -120,7 +120,7 @@ Bash(git rev-parse --git-dir)
 
 </condition>
 
-Never suggest setting up a worktree when you are already in one.
+Never suggest setting up a worktree when you are already in one. Never suggest it when hook context names /rpi:implement-outline as the next step either: that task implements without a worktree setup session.
 
 5. Respond following the template exactly. Do not include a summary or other information. Include cloud permalinks if available.
 

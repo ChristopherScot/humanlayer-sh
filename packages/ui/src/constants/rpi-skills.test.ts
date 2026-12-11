@@ -46,6 +46,8 @@ describe('RPI_LABELS rank contract', () => {
 			'rpi:design',
 			'rpi:design-prd',
 			'rpi:design-tdd',
+			'rpi:design-system',
+			'rpi:design-program',
 			'rpi:structure',
 			'rpi:plan',
 			'rpi:worktree-setup',

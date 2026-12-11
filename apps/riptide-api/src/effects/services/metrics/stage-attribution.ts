@@ -1,25 +1,13 @@
+import { RPI_SKILLS } from '@humanlayer/schemas/effect/session/rpi-action'
 import { sql } from 'drizzle-orm'
 
 /**
- * RPI stage labels in progression order (least → most progressed). Mirrors
- * `RPI_LABELS` in `packages/ui/src/constants/rpi-skills.ts` — duplicated here
- * the same way `daemon/sessions/events/create.ts` duplicates `skillToLabel`,
- * because riptide-api does not depend on @humanlayer/ui. `rpi:todo` is omitted:
- * it is never appended by a Skill call, so it cannot appear on a session.
+ * RPI stage labels in progression order (least → most progressed): each label
+ * in the order it first appears in RPI_SKILLS, the same rank the sidebar and
+ * task table use through `RPI_LABELS`. `rpi:todo` never appears here: no skill
+ * carries it, so it cannot appear on a session as a stage.
  */
-export const RPI_STAGE_PROGRESSION = [
-	'rpi:research-questions',
-	'rpi:research',
-	'rpi:design',
-	'rpi:design-prd',
-	'rpi:design-tdd',
-	'rpi:structure',
-	'rpi:plan',
-	'rpi:worktree-setup',
-	'rpi:implementation',
-	'rpi:describe-pr',
-	'rpi:review',
-] as const
+export const RPI_STAGE_PROGRESSION: readonly string[] = [...new Set(RPI_SKILLS.map((skill) => skill.label.name))]
 
 /**
  * SQL scalar subquery resolving a session's stage: its most-progressed RPI

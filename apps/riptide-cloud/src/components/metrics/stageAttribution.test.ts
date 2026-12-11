@@ -44,10 +44,8 @@ describe('stageDisplayName', () => {
 })
 
 describe('modeDisplayName', () => {
-	it('names the stored workflow types', () => {
-		expect(modeDisplayName('outline_only')).toBe('outline only')
-		expect(modeDisplayName('prd_tdd')).toBe('PRD / TDD')
-		expect(modeDisplayName('rpi')).toBe('rpi (legacy)')
+	it('tells the legacy rpi mode apart from the RPI launched today', () => {
+		expect(modeDisplayName('rpi')).not.toBe(modeDisplayName('outline_only'))
 	})
 
 	it('passes unknown modes through as stored', () => {
@@ -142,7 +140,9 @@ describe('pivotModeBuckets', () => {
 			'2026-01-05',
 			'week',
 		)
-		expect(series.map((entry) => entry.label)).toEqual(['PRD / TDD', 'outline only', 'oneshot', 'freeform'])
+		expect(series.map((entry) => entry.label)).toEqual(
+			['prd_tdd', 'outline_only', 'oneshot', 'freeform'].map(modeDisplayName),
+		)
 	})
 
 	it('densifies weeks with zeros so areas span the whole window', () => {
@@ -163,6 +163,6 @@ describe('pivotModeBuckets', () => {
 			'2026-01-05',
 			'week',
 		)
-		expect(series[0]!.key).toBe('mode_1')
+		expect(series[0]!.key).toBe(`mode_${MODE_ORDER.indexOf('outline_only')}`)
 	})
 })

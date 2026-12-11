@@ -48,6 +48,7 @@ const launchTitles = new Map([
 	['research', 'Research'],
 	['design', 'Design Discussion'],
 	['design-prd', 'Product Requirements Doc'],
+	['design-system', 'System Design'],
 	['worktree-setup', 'Worktree Setup'],
 	['implementation', 'Implementation'],
 	['describe-pr', 'Describe PR'],

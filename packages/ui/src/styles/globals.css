@@ -725,16 +725,17 @@
 		--chart-3: var(--terminal-color-3); /* yello */
 		--chart-4: var(--terminal-color-4); /* blue */
 		--chart-5: var(--terminal-color-5); /* magenta OR orange */
-		/* Lighter variants of chart-1..5, then two blends, for up to 12 series */
+		/* Lighter variants of chart-1..5, then three blends, for up to 13 series */
 		--chart-6: color-mix(in srgb, var(--chart-1) 50%, white);
 		--chart-7: color-mix(in srgb, var(--chart-2) 50%, white);
 		--chart-8: color-mix(in srgb, var(--chart-3) 50%, white);
 		--chart-9: color-mix(in srgb, var(--chart-4) 50%, white);
 		--chart-10: color-mix(in srgb, var(--chart-5) 50%, white);
-		/* Blends rather than more lightness, so 11 and 12 stay separable from
-		   1..10 at a glance. Needed by the RPI stage vocabulary, which is 11 long. */
+		/* Blends rather than more lightness, so 11 to 13 stay separable from
+		   1..10 at a glance. Needed by the RPI stage vocabulary, which is 13 long. */
 		--chart-11: color-mix(in srgb, var(--chart-1) 50%, var(--chart-4));
 		--chart-12: color-mix(in srgb, var(--chart-2) 50%, var(--chart-5));
+		--chart-13: color-mix(in srgb, var(--chart-3) 50%, var(--chart-4));
 	}
 
 	.dark {
@@ -744,7 +745,7 @@
 		--chart-3: var(--terminal-success);
 		--chart-4: var(--terminal-warning);
 		--chart-5: var(--terminal-error);
-		/* Lighter variants of chart-1..5, then two blends, for up to 12 series */
+		/* Lighter variants of chart-1..5, then three blends, for up to 13 series */
 		--chart-6: color-mix(in srgb, var(--chart-1) 55%, white);
 		--chart-7: color-mix(in srgb, var(--chart-2) 55%, white);
 		--chart-8: color-mix(in srgb, var(--chart-3) 55%, white);
@@ -753,6 +754,7 @@
 		/* See the light block: blends, not lightness steps. */
 		--chart-11: color-mix(in srgb, var(--chart-1) 50%, var(--chart-4));
 		--chart-12: color-mix(in srgb, var(--chart-2) 50%, var(--chart-5));
+		--chart-13: color-mix(in srgb, var(--chart-3) 50%, var(--chart-4));
 	}
 
 	/* Global text selection styling */

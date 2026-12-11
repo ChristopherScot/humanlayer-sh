@@ -83,6 +83,8 @@ describe('Slack artifact formatting', () => {
 		['structure-outline', '🟦 New Structure Outline'],
 		['design-prd', '🟪 New PRD'],
 		['design-tdd', '🟩 New TDD'],
+		['design-system', '🟨 New System Design'],
+		['design-program', '🟫 New Program Design'],
 		['design-discussion', '🟧 New Design Discussion'],
 	] as const)('shows the %s colored square in the descriptor', (artifactType, expectedPrefix) => {
 		const { rootBlocks: blocks } = formatArtifactSlackMessage(artifactInput(artifactType), artifactType)

@@ -1,9 +1,11 @@
 import type { Task } from '@humanlayer/db/tables/tasks'
+import { WORKFLOWS } from '@humanlayer/schemas/effect/session/workflow-progression'
 import type { ResolvedTaskWorkflowType } from '@humanlayer/schemas/effect/taskconfiguration'
 
 import { useBrowserAuth } from '@/hooks/use-browser-auth'
 import { useTaskAutoAdvance } from '@/minimalist/lib/auto-advance'
 import { useTask } from '@/minimalist/lib/data'
+import { TECHNICAL_DESIGN_DESCRIPTION } from '@/minimalist/lib/task-size'
 import { useUi } from '@/minimalist/lib/ui-state'
 import { projectTaskAutoAdvanceFlags } from '@/modules/launcher-v3/launcher-v3-workflow'
 import { useRiptideApi } from '@/orpc/client'
@@ -12,14 +14,27 @@ type WorkflowOption = { value: ResolvedTaskWorkflowType; label: string; descript
 
 /** The workflows a task can switch to. Oneshot is only listed for tasks that already use it. */
 export const TASK_WORKFLOWS: readonly WorkflowOption[] = [
-	{ value: 'freeform', label: 'Freeform', description: 'Work straight from the prompt' },
-	{ value: 'outline_only', label: 'RPI', description: 'Research and outline the work before implementation' },
-	{ value: 'prd_tdd', label: 'PRD-TDD', description: 'Define product and technical design before implementation' },
+	{ value: 'freeform', label: WORKFLOWS.freeform.displayName, description: 'Work straight from the prompt' },
+	{
+		value: 'outline_only',
+		label: WORKFLOWS.outline_only.displayName,
+		description: 'Research and outline the work before implementation',
+	},
+	{
+		value: 'prd_tdd',
+		label: WORKFLOWS.prd_tdd.displayName,
+		description: 'Define product and technical design before implementation',
+	},
+	{
+		value: 'technical_design',
+		label: WORKFLOWS.technical_design.displayName,
+		description: TECHNICAL_DESIGN_DESCRIPTION,
+	},
 ]
 
 const ONESHOT: WorkflowOption = {
 	value: 'oneshot',
-	label: 'Oneshot',
+	label: WORKFLOWS.oneshot.displayName,
 	description: 'Implement from the ticket, then prepare a pull request',
 }
 

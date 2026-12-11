@@ -78,7 +78,7 @@ describe('minimalist composer autocomplete', () => {
 		render(<Harness onSubmit={submit} />)
 		const input = type('/rpi:')
 		const rows = screen.getAllByRole('option')
-		expect(rows).toHaveLength(27)
+		expect(rows).toHaveLength(RPI_SLASH_COMMANDS.length)
 		expect(rows.map((row) => row.querySelector('.mono')?.textContent)).toEqual(
 			expect.arrayContaining(RPI_SLASH_COMMANDS.map((command) => command.name)),
 		)

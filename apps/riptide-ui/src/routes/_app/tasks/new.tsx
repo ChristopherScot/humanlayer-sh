@@ -6,6 +6,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import z from 'zod/v4'
 
+import { isFormWorkflow } from '@/components/new-task-form-v2/sections/shared'
 import type { ExistingTaskDraft } from '@/components/NewTaskFormV2'
 import { useSync } from '@/components/providers/SyncProvider'
 import { TaskCreationDesktopExperience } from '@/components/TaskCreationDesktopExperience'
@@ -94,7 +95,7 @@ function NewTaskPage() {
 				key={`${draftId ?? 'new'}-${workflow ?? 'default'}-${projectId ?? 'no-project'}`}
 				initialName={name}
 				initialSlug={slug}
-				initialWorkflow={workflow}
+				initialWorkflow={isFormWorkflow(workflow) ? workflow : undefined}
 				draftId={draftId}
 				existingDraft={existingDraft}
 				createdWithExperimentFlags={createdWithExperimentFlags}

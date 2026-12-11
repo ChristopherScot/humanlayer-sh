@@ -31,6 +31,8 @@ export interface WorkflowPhaseDefinition {
 }
 
 export interface WorkflowDefinition {
+	/** What every screen calls the workflow, in sentence case. Screens may restyle it, not reword it. */
+	readonly displayName: string
 	/** Guided: the task moves through its phases. Unstructured workflows list only the phases they launch. */
 	readonly structured: boolean
 	readonly phases: readonly WorkflowPhaseDefinition[]
@@ -51,6 +53,8 @@ const RESEARCH: WorkflowPhaseDefinition = {
 const DESIGN: WorkflowPhaseDefinition = { create: 'create-design-discussion', iterate: 'iterate-design-discussion' }
 const PRD: WorkflowPhaseDefinition = { create: 'create-prd', iterate: 'iterate-prd' }
 const TDD: WorkflowPhaseDefinition = { create: 'create-tdd', iterate: 'iterate-tdd' }
+const SYSTEM_DESIGN: WorkflowPhaseDefinition = { create: 'create-system-design', iterate: 'iterate-system-design' }
+const PROGRAM_DESIGN: WorkflowPhaseDefinition = { create: 'create-program-design', iterate: 'iterate-program-design' }
 const OUTLINE: WorkflowPhaseDefinition = {
 	create: 'create-structure-outline',
 	iterate: 'iterate-structure-outline',
@@ -80,11 +84,28 @@ const WORKTREE_SETUP: WorkflowPhaseDefinition = { create: 'setup-worktree', iter
  * `PHASE_HOME_PRECEDENCE`, plus its skills.
  */
 export const WORKFLOWS: Readonly<Record<TaskWorkflowType, WorkflowDefinition>> = {
-	rpi: { structured: true, phases: [QUESTIONS, RESEARCH, DESIGN, OUTLINE, PLAN, IMPLEMENT_PLAN, PR] },
-	outline_only: { structured: true, phases: [QUESTIONS, RESEARCH, DESIGN, OUTLINE, IMPLEMENT_OUTLINE, PR] },
-	prd_tdd: { structured: true, phases: [QUESTIONS, RESEARCH, PRD, TDD, OUTLINE, IMPLEMENT_OUTLINE, PR] },
-	oneshot: { structured: false, phases: [IMPLEMENT_PLAN, PR] },
-	freeform: { structured: false, phases: [] },
+	rpi: {
+		displayName: 'RPI (legacy)',
+		structured: true,
+		phases: [QUESTIONS, RESEARCH, DESIGN, OUTLINE, PLAN, IMPLEMENT_PLAN, PR],
+	},
+	outline_only: {
+		displayName: 'RPI',
+		structured: true,
+		phases: [QUESTIONS, RESEARCH, DESIGN, OUTLINE, IMPLEMENT_OUTLINE, PR],
+	},
+	prd_tdd: {
+		displayName: 'PRD / TDD',
+		structured: true,
+		phases: [QUESTIONS, RESEARCH, PRD, TDD, OUTLINE, IMPLEMENT_OUTLINE, PR],
+	},
+	technical_design: {
+		displayName: 'Technical design',
+		structured: true,
+		phases: [QUESTIONS, RESEARCH, SYSTEM_DESIGN, PROGRAM_DESIGN, OUTLINE, IMPLEMENT_OUTLINE, PR],
+	},
+	oneshot: { displayName: 'Oneshot', structured: false, phases: [IMPLEMENT_PLAN, PR] },
+	freeform: { displayName: 'Freeform', structured: false, phases: [] },
 }
 
 /**
@@ -98,6 +119,7 @@ const PHASE_HOME_PRECEDENCE = [
 	'rpi',
 	'outline_only',
 	'prd_tdd',
+	'technical_design',
 	'oneshot',
 	'freeform',
 ] as const satisfies readonly TaskWorkflowType[]
@@ -109,6 +131,11 @@ const everyWorkflowRanked: [Exclude<TaskWorkflowType, (typeof PHASE_HOME_PRECEDE
 void everyWorkflowRanked
 
 const WORKFLOW_ORDER: readonly TaskWorkflowType[] = PHASE_HOME_PRECEDENCE
+
+/** The workflow's name for people. A value that is not a known workflow is shown as stored. */
+export function workflowDisplayName(type: string): string {
+	return isWorkflowType(type) ? WORKFLOWS[type].displayName : type
+}
 
 export interface WorkflowPhase extends WorkflowPhaseDefinition {
 	/** Stored session label, e.g. `rpi:design-prd`. */
