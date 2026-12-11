@@ -16,20 +16,20 @@ export interface ExistingSessionForNextStepResult {
  */
 export function useExistingSessionForNextStep(
 	taskId: string | null | undefined,
-	targetLabel: string | null,
+	requestedLabel: string | null,
 	createdAfter?: bigint | number | string | Date | null,
 	excludeSessionId?: string | null,
 ): ExistingSessionForNextStepResult {
+	// Each phase has its own implementation and PR session. Their shared labels
+	// cannot identify which phase a historical card came from.
+	const targetLabel =
+		requestedLabel === 'rpi:implementation' || requestedLabel === 'rpi:describe-pr' ? null : requestedLabel
 	const { sessionsCollection } = useSync()
 	const cutoffMs = bigintToNumber(createdAfter)
 
 	const { data: sessions, isReady } = useLiveQuery(
 		(q) => {
-			// Each phase has its own implementation and PR session. Their shared labels
-			// cannot identify which phase a historical card came from.
-			if (!taskId || !targetLabel || targetLabel === 'rpi:implementation' || targetLabel === 'rpi:describe-pr') {
-				return undefined
-			}
+			if (!taskId || !targetLabel) return undefined
 
 			let query = q
 				.from({ sessions: sessionsCollection })
@@ -62,5 +62,5 @@ export function useExistingSessionForNextStep(
 		return match?.id ?? null
 	}, [sessions, targetLabel])
 
-	return { siblingSessionId, isReady }
+	return { siblingSessionId, isReady: !targetLabel || isReady }
 }
