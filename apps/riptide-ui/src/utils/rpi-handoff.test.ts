@@ -70,7 +70,8 @@ describe('RPI handover drafts', () => {
 					id: '2',
 					created_at: 2,
 					role: 'user',
-					content: 'Base directory for this skill: /plugins/rpi/skills/create-system-design\n\n# System Design Phase',
+					content:
+						'Base directory for this skill: /plugins/rpi/skills/create-system-design\n\n# System Design Phase',
 				},
 				{ id: '1', created_at: 1, role: 'user', content: 'use the rpi:create-system-design skill' },
 			],
