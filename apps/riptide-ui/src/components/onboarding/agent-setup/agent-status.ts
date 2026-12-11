@@ -2,7 +2,7 @@ import { getHumanLayerCliInstallCommand } from '@humanlayer/ui/lib/humanlayer-cl
 
 import type { AgentConnection } from '@/hooks/stores/agentConnectionsStore'
 import type { CodingAgent } from '@/integrations/desktop/diagnostics'
-import { buildConfig } from '@/lib/config'
+import { buildConfig, selfHostedMacBuild } from '@/lib/config'
 
 import { getClaudeRepairCommand } from '../probe-repair'
 
@@ -15,13 +15,25 @@ export type AgentFailure = NonNullable<Extract<AgentConnection, { status: 'faile
 
 export function getRepairCommand(
 	agent: CodingAgent,
-	failureReason: string | undefined,
+	failureReason: AgentFailure['reason'],
 	installationSource: string | null | undefined,
-): string {
+): { command: string; canCopy?: boolean } | null {
 	if (agent === 'codex') {
-		return `${getHumanLayerCliInstallCommand(buildConfig.type)} && humanlayer agents auth codex login`
+		if (selfHostedMacBuild) {
+			return failureReason === 'authentication_required'
+				? { command: '"$HUMANLAYER_BUNDLED_CLI" agents auth codex login', canCopy: false }
+				: null
+		}
+		return { command: `${getHumanLayerCliInstallCommand(buildConfig.type)} && humanlayer agents auth codex login` }
 	}
-	return getClaudeRepairCommand(failureReason as Parameters<typeof getClaudeRepairCommand>[0], installationSource)
+	if (
+		failureReason === 'not_found' ||
+		failureReason === 'authentication_required' ||
+		failureReason === 'unsupported_version'
+	) {
+		return { command: getClaudeRepairCommand(failureReason, installationSource) }
+	}
+	return null
 }
 
 function agentStatusLabel(isReady: boolean, isChecking: boolean, isFailed: boolean): string {

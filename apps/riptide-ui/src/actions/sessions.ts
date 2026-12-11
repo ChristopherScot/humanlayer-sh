@@ -76,6 +76,7 @@ export type OptimisticLaunchSessionParams = RiptideApiInputs['sessions']['launch
 	id: string
 	eventId: string
 	updateTaskDefaultWorkingDirectory?: boolean
+	useFoldCodingAgent?: boolean
 	/**
 	 * Routing discriminator. A project-backed task (`tasks.workspace_id`) launches
 	 * through `sessions.v2.create`, which places the workspace server-side and
@@ -233,13 +234,14 @@ function resolveNewSessionLaunchDefaults(params: {
 	codingAgent?: CodingAgent | null
 	provider?: string | null
 	model?: string | null
+	useFoldCodingAgent?: boolean
 }) {
 	const settings = useSettingsStore.getState()
 	return resolveSessionLaunchDefaults({
 		...params,
 		codingAgent: resolveNewCodexBackend({
 			codingAgent: params.codingAgent ?? 'claude',
-			useFoldCodingAgent: settings.useFoldCodingAgent,
+			useFoldCodingAgent: params.useFoldCodingAgent ?? settings.useFoldCodingAgent,
 		}),
 	})
 }

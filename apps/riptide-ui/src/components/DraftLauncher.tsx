@@ -309,6 +309,7 @@ export interface DraftLauncherPageContentProps {
 	initialSlashCommand?: string
 	workflowHandoff?: boolean
 	initialHostId?: string
+	localAgent?: 'claude' | 'codex'
 	sourceSession?: Pick<Session, 'coding_agent' | 'provider' | 'model' | 'effort' | 'fast_mode'>
 	initialTitle?: string
 	initialWorkingDirectory?: string
@@ -327,6 +328,7 @@ export function DraftLauncher({
 	initialSlashCommand,
 	workflowHandoff = false,
 	initialHostId,
+	localAgent,
 	sourceSession,
 	initialTitle,
 	initialWorkingDirectory,
@@ -519,7 +521,8 @@ export function DraftLauncher({
 	const settingsDefaultCodelayerProvider = useSettingsStore((s) => s.defaultCodelayerProvider)
 	const settingsDefaultCodelayerCodexModel = useSettingsStore((s) => s.defaultCodelayerCodexModel)
 	const settingsDefaultCodelayerXaiModel = useSettingsStore((s) => s.defaultCodelayerXaiModel)
-	const useFoldCodingAgent = useSettingsStore((s) => s.useFoldCodingAgent)
+	// Local Codex setup verifies CodeLayer's credentials. Use that backend throughout this draft.
+	const useFoldCodingAgent = useSettingsStore((s) => localAgent !== 'codex' && s.useFoldCodingAgent)
 	const settingsDefaultClaudeCodeEffort = useSettingsStore((s) => s.defaultClaudeCodeEffort)
 	const settingsDefaultCodelayerAnthropicEffort = useSettingsStore((s) => s.defaultCodelayerAnthropicEffort)
 	const settingsDefaultCodelayerCodexEffort = useSettingsStore((s) => s.defaultCodelayerCodexEffort)
@@ -661,12 +664,17 @@ export function DraftLauncher({
 				fastMode: existingDraft.fast_mode ?? getConfiguredDefaultFastMode(codingAgent, provider, model),
 			}
 		}
-		const codingAgent = resolveCodingAgent(sourceSession?.coding_agent, getDefaultCodingAgent())
+		const codingAgent = resolveCodingAgent(
+			sourceSession?.coding_agent,
+			localAgent === 'codex' ? 'codelayer' : (localAgent ?? getDefaultCodingAgent()),
+		)
 		const sourceProvider = SelectableModelProviderZodSchema.safeParse(sourceSession?.provider)
 		const provider =
 			codingAgent !== 'claude' && sourceProvider.success
 				? getCodelayerProviderForLaunch(sourceProvider.data, useFoldCodingAgent)
-				: getDefaultProvider(codingAgent)
+				: localAgent === 'codex'
+					? 'codex'
+					: getDefaultProvider(codingAgent)
 		const model = getAvailableModel(codingAgent, provider, initialModel ?? sourceSession?.model)
 		return {
 			title: initialTitle ?? (workflowHandoff ? '' : deriveDefaultTitle()),
@@ -1287,6 +1295,7 @@ export function DraftLauncher({
 				: undefined,
 			permissionsMode: getPermissionsMode(),
 			updateTaskDefaultWorkingDirectory: updateTaskDir,
+			useFoldCodingAgent,
 		} as const
 		const resolveDeliveredDiffComments = async () => {
 			if (diffCommentDeliveryMode !== 'send-and-resolve' || !selectedTaskId || !diffCommentRootIds?.length) return

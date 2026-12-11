@@ -884,6 +884,17 @@ impl DaemonManager {
 
         // Self-hosted bundles pin their service origins in the daemon binary.
         if option_env!("RIPTIDE_NATIVE_SELF_HOSTED") == Some("1") {
+            let bin = daemon_path
+                .parent()
+                .ok_or_else(|| fail_start("Missing bundled daemon directory".into()))?;
+            let inherited = daemon_env
+                .iter()
+                .find(|(key, _)| key == "PATH")
+                .map(|(_, value)| value.as_str())
+                .unwrap_or_default();
+            let path = shell_env::path_with_bundled_cli(bin, inherited).map_err(&fail_start)?;
+            daemon_env.retain(|(key, _)| key != "PATH");
+            daemon_env.push(("PATH".into(), path));
             daemon_env.retain(|(key, _)| {
                 !matches!(
                     key.as_str(),

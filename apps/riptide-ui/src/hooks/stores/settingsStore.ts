@@ -25,6 +25,7 @@ import {
 	type CodingAgentSetupAcknowledgements,
 	type CodingAgentSetupVariantKey,
 } from '@/lib/coding-agent-setup'
+import { selfHostedMacBuild } from '@/lib/config'
 import { CONTEXT_WARNING_HIDE_MS } from '@/lib/context-warning'
 
 type SyncForceMode = 'auto' | 'electric' | 'query'
@@ -731,8 +732,8 @@ export const useSettingsStore = create<SettingsState>()(
 			useFoldCodingAgent: false,
 			thinkingVerbsDisabled: false,
 			agentCommandDiscoveryEnabled: true,
-			claudeInAppSignInEnabled: false,
-			codexInAppSignInEnabled: false,
+			claudeInAppSignInEnabled: selfHostedMacBuild,
+			codexInAppSignInEnabled: selfHostedMacBuild,
 			hostStatsEnabled: false,
 			bypassNudgeSilenced: false,
 			lastNoticedAppVersion: null,

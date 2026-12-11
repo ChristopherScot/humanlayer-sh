@@ -7,27 +7,29 @@ const TerminalPanel = lazy(() =>
 	import('@/components/Terminal/TerminalPanel').then((module) => ({ default: module.TerminalPanel })),
 )
 
-export function Command({ children }: { children: string }) {
+export function Command({ children, label, canCopy = true }: { children: string; label?: string; canCopy?: boolean }) {
 	const [terminalOpen, setTerminalOpen] = useState(false)
 	const storageKey = `onboarding-repair-${children.replaceAll(/[^a-z0-9]+/gi, '-').toLowerCase()}`
 
 	return (
 		<div className="space-y-2">
 			<p className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-				<Terminal className="size-3.5" /> Run this command to fix it
+				<Terminal className="size-3.5" /> {label ?? 'Run this command to fix it'}
 			</p>
 			<div className="flex items-center gap-2 bg-muted/60 px-3 py-2 font-mono text-xs">
 				<code className="min-w-0 flex-1 overflow-x-auto">{children}</code>
-				<Button
-					type="button"
-					variant="ghost"
-					size="sm"
-					onClick={() =>
-						void navigator.clipboard.writeText(children).then(() => toast.success('Command copied'))
-					}
-				>
-					<Copy className="size-3.5" /> Copy
-				</Button>
+				{canCopy && (
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={() =>
+							void navigator.clipboard.writeText(children).then(() => toast.success('Command copied'))
+						}
+					>
+						<Copy className="size-3.5" /> Copy
+					</Button>
+				)}
 				<Button type="button" variant="ghost" size="sm" onClick={() => setTerminalOpen(true)}>
 					<Play className="size-3.5" /> Run
 				</Button>

@@ -120,6 +120,7 @@ vi.mock('@/minimalist/components/IssueDialog', () => ({ IssueDialog: () => null 
 
 beforeEach(() => {
 	vi.clearAllMocks()
+	useSettingsStore.setState(useSettingsStore.getInitialState())
 	localStorage.clear()
 	launchInTask.mockResolvedValue(undefined)
 	startTask.mockResolvedValue(undefined)
@@ -164,6 +165,27 @@ describe('minimalist launch landing', () => {
 			agent: 'claude',
 		})
 		expect(screen.queryByRole('button', { name: 'HumanLayer' })).not.toBeInTheDocument()
+	})
+
+	it('uses the verified local host and agent even with another host online', async () => {
+		useHosts.mockReturnValue({ hosts: [hostView('remote'), { ...hostView('mac'), local: true }], isReady: true })
+		render(<NewTask hostId="mac" localAgent="codex" directory="/code/demo" />)
+		fireEvent.change(screen.getByRole('textbox', { name: 'Task instructions' }), {
+			target: { value: 'Check the build' },
+		})
+		fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
+		await waitFor(() => expect(startTask).toHaveBeenCalledOnce())
+		expect(startTask.mock.calls[0]?.[1]).toMatchObject({
+			hostId: 'mac',
+			settings: { agent: 'codelayer' },
+			target: { kind: 'directory', path: '/code/demo' },
+		})
+	})
+
+	it('waits for the selected local host instead of sending its directory to another host', () => {
+		render(<NewTask hostId="absent-mac" localAgent="claude" directory="/code/demo" />)
+		fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Run locally' } })
+		expect(screen.getByRole('button', { name: 'Start task' })).toBeDisabled()
 	})
 
 	it('uses the directory name for a directory task', () => {

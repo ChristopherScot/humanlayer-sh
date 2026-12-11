@@ -1,4 +1,5 @@
 import type { CodingAgent } from '@/integrations/desktop/diagnostics'
+import { selfHostedMacBuild } from '@/lib/config'
 
 type ProbeFailureReason =
 	| 'not_found'
@@ -30,11 +31,15 @@ export function getProbeFailureSummary(agent: CodingAgent, failureReason: ProbeF
 		return `${agent === 'claude' ? 'Claude' : 'Codex'} needs you to sign in.`
 	}
 	if (failureReason === 'not_found') {
+		if (agent === 'codex' && selfHostedMacBuild)
+			return 'Could not find the bundled HumanLayer CLI. Reinstall the desktop app, then check again.'
 		return agent === 'claude'
 			? 'Claude was not found on this device.'
 			: 'HumanLayer CLI was not found in your shell.'
 	}
 	if (failureReason === 'unsupported_version') {
+		if (agent === 'codex' && selfHostedMacBuild)
+			return 'Update the desktop app to get the matching HumanLayer CLI, then check again.'
 		return `${agent === 'claude' ? 'Claude' : 'HumanLayer CLI'} needs to be updated.`
 	}
 	if (failureReason === 'timed_out') {

@@ -1,11 +1,14 @@
 import { Button } from '@humanlayer/ui/components/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@humanlayer/ui/components/collapsible'
 import { cn } from '@humanlayer/ui/lib/utils'
+import { Link } from '@tanstack/react-router'
 import { Check, ChevronRight, Circle } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
 
 import { useAgentConnectionsStore } from '@/hooks/stores/agentConnectionsStore'
 import { useSettingsStore } from '@/hooks/stores/settingsStore'
+import { selfHostedMacBuild } from '@/lib/config'
+import { isTauri } from '@/lib/utils'
 
 import { AgentSetupStep } from './AgentSetupStep'
 import { ConnectGitHubStep } from './ConnectGitHubStep'
@@ -242,6 +245,11 @@ function OnboardingChecklistContent({
 
 	return (
 		<div className="border-y">
+			{selfHostedMacBuild && isTauri() && (
+				<Link className="underline" to="/settings/agent-sign-in" search={{ localSetup: true }}>
+					Use agents on this Mac
+				</Link>
+			)}
 			<AgentSetupStep
 				open={openSteps.has('agent')}
 				onToggle={() => toggleStep('agent')}
