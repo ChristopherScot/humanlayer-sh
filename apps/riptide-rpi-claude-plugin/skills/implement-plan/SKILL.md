@@ -9,11 +9,13 @@ You are responsible for orchestrating the phased implementation of technical pla
 
 ## Workflow
 
-For each phase in the implementation plan:
+Implement the first incomplete phase of the plan in this session.
 
 ### 0. Locate Plan File
 If you were provided with a path to a plan file, proceed with the plan. 
 If you were provided with a task artifact directory like `.humanlayer/tasks/<task slug>` you should list the contents with `ls -La` to locate the plan file inside of it, e.g. `ls -La .humanlayer/tasks/<task slug>`. Do NOT use Glob or Grep or `ls` without `-L` or with `-l`, as the directory may be a symlink.
+
+Before launching the implementer, follow `{SKILLBASE}/../gh-stack/references/implementation-phases.md` to select this phase's stack layer.
 
 ### 1. Launch Implementer Agent
 Use the Task tool with `subagent_type=implementer-agent` to implement the current phase. Provide clear instructions about which phase to implement.
@@ -39,62 +41,14 @@ Run any automated verification that the implementer agent may have missed or tha
 - Linting/formatting checks
 - Any other automated verification mentioned in the plan
 
-### 4. Report to Human
-Provide a clear summary of the phase completion:
-```
-## Phase [N] Implementation Summary
+### Verify and hand off the phase
 
-**Completed by implementer agent:**
-- [List of completed tasks]
+Report outstanding manual checks and wait for confirmation if the phase requires them. Once verification is complete, commit this phase's changes on its own layer, leaving task artifacts out of Git. Mark the phase complete in the task artifact and record its branch and commit.
 
-**Automated verification results:**
-- [Results of automated checks you performed]
-
-**Manual verification required:**
-- [List manual checks the human needs to perform]
-
-Ready to proceed to Phase [N+1] after manual verification, or let me know if any issues need addressing.
-```
-
-### 5. Wait for Human Confirmation
-Wait for the human to:
-- Confirm manual checks passed
-- Report any issues found
-- Give permission to continue to the next phase
-
-### 6. Commit the changes
-- Create a new commit for the changes
-- remember - the .humanlayer/tasks/ directory should not be committed, its a symlink to another repo
-
-### 7. Repeat for Next Phase
-When prompted, repeat this workflow for the next phase.
-
-## One Branch and Pull Request per Phase
-
-Each phase lands on its own branch in a stack, so each phase gets its own pull request and a reviewer sees only that phase's diff. Use the `rpi:gh-stack` skill for every stack command. Never run a bare `gh stack` command that opens a prompt.
-
-Before you launch the implementer agent for a phase:
-
-1. Make sure the working tree is clean. The previous phase must be committed first.
-2. Check the stack with `gh stack view --json`.
-   - Exit code 2 means the current branch is not in a stack yet. Run `gh stack init {current-branch}` to adopt it as the bottom layer. Add `--base {branch}` when the work does not target the repository's default branch.
-   - If the current branch is the default branch itself, never adopt it. Run `gh stack init {task-slug}` instead, which creates the task branch as the bottom layer and checks it out.
-   - If the command is missing, or it exits with code 9 (stacked pull requests are not enabled for the repository), tell the human once, then keep every phase on the current branch. Do not work around it another way.
-3. Pick the branch for the phase:
-   - The first phase to be implemented uses the bottom layer, the task branch you are already on.
-   - Every later phase gets a new layer on top: `gh stack add {task-branch}-phase-{N}`. Run `gh stack top` first if you are not on the top layer.
-   - When you resume a phase that is only partly done, stay on that phase's branch.
-
-Commit a phase on its own branch before you add the layer for the next one. Fix a problem in an earlier phase on that phase's branch, then run `gh stack rebase --upstack` and return with `gh stack top`.
-
-## Ending a Phase
-
-Whenever you stop after a phase for review, end the phase report with this section. This includes the last phase, because it still needs its own pull request. Keep exactly one code block in it, with the command alone:
+End the session after this phase, including when the request covers several phases. The pull request session hands off to the next implementation session. Begin the report with the phase number, branch and source artifact so the next session can identify them from its hand-off excerpt. For an intermediate phase, summarize the changes and verification, then end with exactly:
 
 ````
 ### Next Steps
-
-To open the pull request for this phase, use the button below, or create a new session with the following command:
 
 ```text
 /rpi:describe-pr
@@ -115,32 +69,11 @@ If the implementer agent reports a mismatch or gets stuck:
 - Wait for guidance before proceeding
 - Consider if the plan needs updating based on codebase evolution
 
-### Multiple Phases
-If instructed to implement multiple phases consecutively:
-- Still launch separate implementer agents for each phase
-- Commit each phase on its own stack layer before starting the next phase
-- Perform verification between phases
-- Report summary after all requested phases complete
-- Only pause for human verification after the final phase
-
-### Waiting for Input
-- unless expressly asked, don't commit or proceed to a next phase until the human has reviewed and approved the previous phase
-
-Workflow checklist:
-
-- [ ] get plan path
-- [ ] launch implementer subagent
-- [ ] review its work
-- [ ] ask the human to perform manual verification
-- [ ] iterate with the human until the results are satisfactory
-- [ ] commit the changes
-- [ ] launch implementer subagent for next phase
-
 ## After Final Phase Completion
 
 When ALL phases are complete and verified (all checkboxes marked, all automated tests pass):
 
-1. Commit the final changes
+1. Include the final phase number and branch in the status
 2. Read the final output template:
 
 `Read({SKILLBASE}/references/implement_plan_final_answer.md)`

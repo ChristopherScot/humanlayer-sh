@@ -15,11 +15,10 @@ Create or update the pull request for the current task with a concise descriptio
 
 2. Identify or create the pull request:
    - If `gh` is missing or signed out, stop and tell the user. Do not work around it.
-   - Check the current branch for a PR with `gh pr view --json url,number,title,state,baseRefName,headRefName 2>/dev/null`.
-   - If no PR exists, inspect `git status --short --branch` and the commits on the current branch.
-   - Check whether the branch is a layer of a stack with `gh stack view --json`. Exit code 0 means it is. Use the `rpi:gh-stack` skill for every stack command.
-   - In a stack: commit task-related changes on the layer that owns them, then publish with `gh stack submit --auto`. It pushes every layer and opens a draft pull request for each one, based on the layer below. Describe the pull request of the current branch. Do not run `gh pr create` or `gh pr merge` in a stack.
-   - Outside a stack: commit task-related changes when needed, push the branch with an upstream, and create a PR for it.
+   - Resolve the publication remote as in `{SKILLBASE}/../gh-stack/references/implementation-phases.md`. Identify the repository from the remote's push URL. Use that repository explicitly with `-R {owner/repo}` for every subsequent `gh pr` and `gh run` command. For branch lookup, pass the current branch explicitly.
+   - Inspect `git status --short --branch` and `gh stack view --json`. For a phase hand-off, match the completed phase and branch from the previous report to the task artifact and current layer. If they disagree or the branch is unknown, stop before publishing.
+   - In a stack (view exits 0), use the gh-stack skill. Publish the verified layer with `gh stack submit --auto --remote {remote}`. Inspect the returned PRs and confirm this branch's head, base and repository before editing its description. If submit fails, inspect remote state and report the error. Never create a substitute ordinary PR for a phase.
+   - For a standalone PR outside a stack (view exits 2), inspect or create the current branch's PR as usual. An unavailable extension permits this path only for a standalone request. Resolve other lookup errors before publishing.
    - Follow the repository's git safety protocol.
    - Ask the user to select a PR only when the current branch has no relevant work and there is no safe current-branch PR to create.
 
@@ -27,7 +26,7 @@ Create or update the pull request for the current task with a concise descriptio
    - Read the ticket and any relevant task artifacts.
    - Read the complete PR diff and enough surrounding code to understand behavior and ownership.
    - In a stack, the PR covers one phase of the outline or plan. Describe that phase only, and say in **Special things to note** which pull request it builds on.
-   - Use `gh pr view` to collect PR metadata and changed files.
+   - Use `gh pr view {branch} -R {owner/repo}` to collect PR metadata and changed files.
    - Read `{SKILLBASE}/references/show-me.md` for the visual-outline conventions used in the PR body.
 
 4. Write the PR description using the template:
@@ -51,8 +50,8 @@ Create or update the pull request for the current task with a concise descriptio
    - Keep the footer out of the body's prose, headings, and link line. It is attribution, not part of the description.
 
 6. Save and publish the description:
-   - Use `.humanlayer/tasks/{task-slug}/pr-description.md` when the task directory exists; otherwise use `.humanlayer/tasks/pr-{number}/description.md`.
-   - Update the PR with `gh pr edit {number} --body-file {output-path}`.
+   - For a stacked phase use `.humanlayer/tasks/{task-slug}/pr-description-{number}.md` and reuse it on retries. For a standalone PR use `.humanlayer/tasks/{task-slug}/pr-description.md` when the task directory exists; otherwise use `.humanlayer/tasks/pr-{number}/description.md`.
+   - Update the PR with `gh pr edit {number} -R {owner/repo} --body-file {output-path}`.
    - Confirm the update succeeded.
 
 7. Report completion:
@@ -62,8 +61,7 @@ Create or update the pull request for the current task with a concise descriptio
    - Send this report as a message, then keep working in the same turn. Do not end the turn here; step 8 runs after the report.
 
 8. Watch CI until it passes:
-   - Wait 5 minutes so checks can start: `sleep 300` (set the Bash timeout above 300000 ms).
-   - Check for merge conflicts with `gh pr view {number} --json mergeable,mergeStateStatus`. If `mergeable` is `UNKNOWN`, wait 30 seconds and ask again.
+   - Check for merge conflicts with `gh pr view {number} -R {owner/repo} --json mergeable,mergeStateStatus`. If `mergeable` is `UNKNOWN`, wait 30 seconds and ask again.
    - When `mergeable` is `CONFLICTING`:
      - Do not merge, rebase, or edit any files to resolve the conflicts.
      - Fetch the base branch from the base repo's remote (`git fetch {remote} {baseRefName}`) and list the conflicting files with `git merge-tree --write-tree --name-only HEAD {remote}/{baseRefName}`.
@@ -71,15 +69,15 @@ Create or update the pull request for the current task with a concise descriptio
      - Offer the user a merge plan: which base commits conflict, how to resolve each file (keep ours, keep theirs, or combine, and why), and the checks to run after merging.
      - In a stack, plan the fix with `gh stack rebase` and `gh stack sync` so the layers above stay in step.
      - Stop and wait for the user to approve the plan. Do not watch CI while the PR has conflicts, since many checks will not run until they are fixed.
-   - Check status with `gh pr checks {number}`. If it reports no checks yet, wait another 2 minutes and check again, at most 3 times. If there are still no checks, tell the user and stop.
-   - While checks are pending, watch them with `gh pr checks {number} --watch --fail-fast` (Bash timeout 600000 ms). If the command times out, run it again.
+   - Check status with `gh pr checks {number} -R {owner/repo}`. If it reports no checks yet, wait another 2 minutes and check again, at most 3 times. If there are still no checks, report that outcome and finish with the applicable phase hand-off below.
+   - While checks are pending, watch them with `gh pr checks {number} -R {owner/repo} --watch --fail-fast` (Bash timeout 600000 ms). If the command times out, run it again.
    - When a check fails:
-     - Read the failed run's logs with `gh run view {run-id} --log-failed` and find the cause.
-     - If the failure comes from this PR's changes, fix it, run the matching local check, commit, push, and go back to watching.
-     - If the failure is flaky or unrelated to this PR, rerun it once with `gh run rerun {run-id} --failed`. If it fails again, stop and tell the user what failed and why.
+     - Read the failed run's logs with `gh run view {run-id} -R {owner/repo} --log-failed` and find the cause.
+     - If the failure comes from this PR's changes, fix it on the owning layer, run the matching local check, commit, publish to the same remote (resubmit a stack), and go back to watching.
+     - If the failure is flaky or unrelated to this PR, rerun it once with `gh run rerun {run-id} -R {owner/repo} --failed`. If it fails again, stop and tell the user what failed and why.
      - Stop and ask the user after 3 fix attempts on the same check.
    - When all checks pass, send a short final message that says so, with the PR URL.
-   - When the task's structure outline or plan still has incomplete phases, end your last message with the section below, whether the checks passed or the repository has no checks, so the next phase can start in a new session. Use `/rpi:implement-plan` when the task has a plan file, otherwise `/rpi:implement-outline`. Keep exactly one code block in it, with the command alone:
+   - When the task's structure outline or plan still has incomplete phases, end your last message with the section below, whether the checks passed or the repository has no checks, so the next phase can start in a new session. Return to the implementation skill and artifact that produced this phase. Use `/rpi:implement-plan` for a plan or `/rpi:implement-outline` for an outline. When its final phase is complete, end with the PR URL and CI outcome. Keep exactly one code block in it, with the command alone:
 
      ````
      ### Next Steps

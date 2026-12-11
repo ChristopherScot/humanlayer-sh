@@ -191,7 +191,7 @@ export function useSessionNextStep({
 	// Only consider siblings created AFTER the current session to handle rewind/redo scenarios
 	const { siblingSessionId } = useExistingSessionForNextStep(
 		session?.task_id,
-		autoAdvanceConfig.targetLabel === 'rpi:implementation' ? null : autoAdvanceConfig.targetLabel,
+		autoAdvanceConfig.targetLabel,
 		session?.created_at,
 		session?.id,
 	)

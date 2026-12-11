@@ -221,8 +221,8 @@ function implementAfterWorktree(workflow: string) {
 /** Every skill that implements a phase of the workflow, starting with the one its pull request follows. */
 function implementActions(workflow: string) {
 	const phases = workflowPhases(workflow)
-	const beforePullRequest = phases[phases.findIndex((phase) => phase.create === PR.create) - 1]
-	const actions = [beforePullRequest?.create, ...phases.map((phase) => phase.implement)]
+	const implementation = phases.find((phase) => phase.label === 'rpi:implementation')
+	const actions = [implementation?.create, ...phases.map((phase) => phase.implement)]
 	return [...new Set(actions.filter((action) => action != null))]
 }
 

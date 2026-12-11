@@ -117,6 +117,8 @@ import describePrSkill from '../../../riptide-rpi-claude-plugin/skills/describe-
 // @ts-expect-error - Bun import attribute
 import ghStackCommandsReference from '../../../riptide-rpi-claude-plugin/skills/gh-stack/references/commands.md' with { type: 'file' }
 // @ts-expect-error - Bun import attribute
+import ghStackImplementationPhases from '../../../riptide-rpi-claude-plugin/skills/gh-stack/references/implementation-phases.md' with { type: 'file' }
+// @ts-expect-error - Bun import attribute
 import ghStackDesignReference from '../../../riptide-rpi-claude-plugin/skills/gh-stack/references/stack-design.md' with { type: 'file' }
 // @ts-expect-error - Bun import attribute
 import ghStackTroubleshootingReference from '../../../riptide-rpi-claude-plugin/skills/gh-stack/references/troubleshooting.md' with { type: 'file' }
@@ -321,6 +323,7 @@ export const embeddedFiles = {
 	'skills/describe-pr/scripts/inject-walkthrough-diffs.sh': describePrInjectWalkthroughDiffsScript,
 
 	// gh-stack
+	'skills/gh-stack/references/implementation-phases.md': ghStackImplementationPhases,
 	'skills/gh-stack/SKILL.md': ghStackSkill,
 	'skills/gh-stack/references/commands.md': ghStackCommandsReference,
 	'skills/gh-stack/references/stack-design.md': ghStackDesignReference,

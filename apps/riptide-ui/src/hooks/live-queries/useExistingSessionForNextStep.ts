@@ -25,7 +25,11 @@ export function useExistingSessionForNextStep(
 
 	const { data: sessions, isReady } = useLiveQuery(
 		(q) => {
-			if (!taskId || !targetLabel) return undefined
+			// Each phase has its own implementation and PR session. Their shared labels
+			// cannot identify which phase a historical card came from.
+			if (!taskId || !targetLabel || targetLabel === 'rpi:implementation' || targetLabel === 'rpi:describe-pr') {
+				return undefined
+			}
 
 			let query = q
 				.from({ sessions: sessionsCollection })

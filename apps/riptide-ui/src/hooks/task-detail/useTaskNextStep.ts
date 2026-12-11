@@ -49,7 +49,7 @@ export function useTaskNextStep({
 	// Only consider siblings created AFTER the source session to handle rewind/redo scenarios
 	const { siblingSessionId } = useExistingSessionForNextStep(
 		taskId,
-		nextStepTargetLabel === 'rpi:implementation' ? null : nextStepTargetLabel,
+		nextStepTargetLabel,
 		nextStepSourceCreatedAt,
 		nextStepSourceSessionId,
 	)
