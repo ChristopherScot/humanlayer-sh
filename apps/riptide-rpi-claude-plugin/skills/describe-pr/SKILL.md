@@ -71,13 +71,14 @@ Create or update the pull request for the current task with a concise descriptio
      - Stop and wait for the user to approve the plan. Do not watch CI while the PR has conflicts, since many checks will not run until they are fixed.
    - Check status with `gh pr checks {number} -R {owner/repo}`. If it reports no checks yet, wait another 2 minutes and check again, at most 3 times. If there are still no checks, report that outcome and finish with the applicable phase hand-off below.
    - While checks are pending, watch them with `gh pr checks {number} -R {owner/repo} --watch --fail-fast` (Bash timeout 600000 ms). If the command times out, run it again.
+   - On the initial poll and after each watch or retry, inspect `gh pr checks {number} -R {owner/repo} --json name,bucket,state`. A watcher can exit successfully when a check was cancelled. Wait for pending checks. Treat a failed or cancelled check as incomplete, and use the failure procedure below. Report passing CI only when all checks passed or were intentionally skipped.
    - When a check fails:
      - Read the failed run's logs with `gh run view {run-id} -R {owner/repo} --log-failed` and find the cause.
      - If the failure comes from this PR's changes, fix it on the owning layer, run the matching local check, commit, publish to the same remote (resubmit a stack), and go back to watching.
-     - If the failure is flaky or unrelated to this PR, rerun it once with `gh run rerun {run-id} -R {owner/repo} --failed`. If it fails again, stop and tell the user what failed and why.
+     - If the failure is flaky or unrelated to this PR, rerun it once with `gh run rerun {run-id} -R {owner/repo} --failed`. For a cancelled run, check for a replacement first. If no jobs are eligible for a failed-job rerun, rerun the workflow once without `--failed`. If the retry fails or is cancelled, report the outcome and stop without a next-phase command.
      - Stop and ask the user after 3 fix attempts on the same check.
    - When all checks pass, send a short final message that says so, with the PR URL.
-   - When the task's structure outline or plan still has incomplete phases, end your last message with the section below, whether the checks passed or the repository has no checks, so the next phase can start in a new session. Return to the implementation skill and artifact that produced this phase. Use `/rpi:implement-plan` for a plan or `/rpi:implement-outline` for an outline. When its final phase is complete, end with the PR URL and CI outcome. Keep exactly one code block in it, with the command alone:
+   - Offer the next phase only after verifying successful checks (including intentional skips), or after explicitly reporting no checks at the end of the bounded retries. If the source outline or plan has incomplete phases, end the report with the section below. Return to the implementation skill and artifact that produced this phase. Use `/rpi:implement-plan` for a plan or `/rpi:implement-outline` for an outline. When its final phase is complete, end with the PR URL and CI outcome. Keep exactly one code block in it, with the command alone:
 
      ````
      ### Next Steps
