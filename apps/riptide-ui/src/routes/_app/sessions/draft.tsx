@@ -1,14 +1,18 @@
 import { permissionsModeSchema } from '@humanlayer/db/tables/sessions'
-import { and, eq, useLiveQuery } from '@tanstack/react-db'
+import { and, eq, isNull, useLiveQuery } from '@tanstack/react-db'
 import { createFileRoute } from '@tanstack/react-router'
 import { useAuth } from '@workos-inc/authkit-react'
+import type { ReactNode } from 'react'
 import z from 'zod/v4'
 
 import { DraftLauncher, type ExistingDraft } from '@/components/DraftLauncher'
 import { useSync } from '@/components/providers/SyncProvider'
 import { useSettingsStore } from '@/hooks/stores/settingsStore'
 import { useHomeDirectory } from '@/hooks/use-home-directory'
+import { useMinimalistLayout } from '@/hooks/use-minimalist-layout'
 import { resolveDraftWorkingDirectory } from '@/lib/draft-working-directory'
+import { useMinimalistDark } from '@/minimalist/lib/color-scheme'
+import { handoffNotes } from '@/utils/rpi-handoff'
 
 // Search params schema for draft editing
 const DraftSearchSchema = z.object({
@@ -59,8 +63,14 @@ function RouteComponent() {
 		diffCommentDeliveryMode,
 		diffCommentRootIds,
 	} = Route.useSearch()
-	const { sessionsCollection, tasksCollection, taskUserSettingsCollection, taskWorkspaceSetupForHostCollection } =
-		useSync()
+	const {
+		sessionsCollection,
+		eventsCollection,
+		tasksCollection,
+		taskUserSettingsCollection,
+		taskWorkspaceSetupForHostCollection,
+	} = useSync()
+	const minimalist = useMinimalistLayout()
 	const { user } = useAuth()
 	const defaultDirectory = useSettingsStore((s) => s.defaultDirectory)
 	const homeDirectory = useHomeDirectory()
@@ -83,6 +93,27 @@ function RouteComponent() {
 				.where(({ sessions }) => and(eq(sessions.id, sourceSessionId), eq(sessions.task_id, taskId)))
 		},
 		[sessionsCollection, sourceSessionId, taskId],
+	)
+
+	const fromSession = source.data?.[0]
+	const handoffSourceId = workflowHandoff && !draftId ? fromSession?.id : undefined
+	const handoffEvents = useLiveQuery(
+		(q) => {
+			if (!handoffSourceId) return undefined
+			return q
+				.from({ events: eventsCollection })
+				.where(({ events }) =>
+					and(
+						eq(events.session_id, handoffSourceId),
+						eq(events.event_type, 'message'),
+						isNull(events.parent_tool_use_id),
+					),
+				)
+				.orderBy(({ events }) => events.created_at, 'desc')
+				.orderBy(({ events }) => events.id, 'desc')
+				.limit(12)
+		},
+		[eventsCollection, handoffSourceId],
 	)
 
 	// Load task if taskId is provided (to get default_working_directory)
@@ -137,23 +168,30 @@ function RouteComponent() {
 		workspaceSetupState: workspaceSetupData?.[0]?.workspace_setup_state ?? null,
 	})
 
-	if (sourceSessionId && taskId && !source.isReady && !source.isError)
-		return <p role="status">Loading session settings…</p>
+	if (
+		(sourceSessionId && taskId && !source.isReady && !source.isError) ||
+		(handoffSourceId && !handoffEvents.isReady && !handoffEvents.isError)
+	)
+		return <p role="status">Loading handoff…</p>
+
+	const draftPrompt = handoffSourceId
+		? handoffNotes({ prompt, taskSlug: task?.slug, messages: handoffEvents.data ?? [] })
+		: prompt
 
 	// Use key to reset form state when draft or search params change
 	// This avoids useEffect for initial value setup - when key changes, React resets component state
-	// Include resolved working directory so remount happens when task data loads
+	// A handoff seeds the editor once. Keep its identity independent of live source updates.
 	const keyParts = [
 		existingDraft?.id ?? '',
 		taskId ?? '',
-		prompt ? prompt.slice(0, 50) : '', // Use first 50 chars of prompt for key
+		prompt ?? '',
 		slashCommand ?? '',
 		workflowHandoff ? 'workflowHandoff' : '',
 		hostId ?? '',
 		localAgent ?? '',
 		sourceSessionId ?? '',
 		title ?? '',
-		resolvedWorkingDirectory ?? '',
+		(workflowHandoff ? workingDirectory : resolvedWorkingDirectory) ?? '',
 		permissionsMode ?? '',
 		model ?? '',
 		updateTaskDir ? 'updateTaskDir' : '',
@@ -161,18 +199,18 @@ function RouteComponent() {
 		diffCommentRootIds?.join(',') ?? '',
 	].filter(Boolean)
 	const key = keyParts.length > 0 ? keyParts.join('-') : 'new'
-	return (
+	const launcher = (
 		<DraftLauncher
 			key={key}
 			existingDraft={existingDraft ?? null}
 			draftId={draftId}
 			taskId={taskId}
-			initialPrompt={prompt}
+			initialPrompt={draftPrompt}
 			initialSlashCommand={slashCommand}
 			workflowHandoff={workflowHandoff}
 			initialHostId={hostId}
 			localAgent={localAgent}
-			sourceSession={source.data?.[0]}
+			sourceSession={fromSession}
 			initialTitle={title}
 			initialWorkingDirectory={resolvedWorkingDirectory}
 			initialPermissionsMode={permissionsMode}
@@ -181,5 +219,18 @@ function RouteComponent() {
 			diffCommentDeliveryMode={diffCommentDeliveryMode}
 			diffCommentRootIds={diffCommentRootIds}
 		/>
+	)
+	return minimalist ? <MinimalistHandoff>{launcher}</MinimalistHandoff> : launcher
+}
+
+function MinimalistHandoff({ children }: { children: ReactNode }) {
+	const dark = useMinimalistDark()
+	return (
+		<div
+			data-theme={dark ? 'framer-dark' : 'framer-light'}
+			className="minimalist-shared shared-handoff flex min-w-0 flex-1 bg-background text-foreground"
+		>
+			{children}
+		</div>
 	)
 }

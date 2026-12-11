@@ -8,6 +8,7 @@ import { useSharedResponseOptions } from '@/hooks/session-detail/use-response-ed
 import { useSettingsStore } from '@/hooks/stores/settingsStore'
 import { useUnreadStore } from '@/hooks/stores/unreadStore'
 import { useBrowserAuth } from '@/hooks/use-browser-auth'
+import { getContextWarningThreshold } from '@/lib/context-warning'
 import { AskCard } from '@/minimalist/components/AskCard'
 import { WiredUserAvatar } from '@/minimalist/components/Avatar'
 import { ForkDialog, HandoffDialog } from '@/minimalist/components/BranchDialogs'
@@ -45,7 +46,13 @@ import { useAttachments } from '@/minimalist/lib/use-attachments'
 import { useStickToBottom } from '@/minimalist/lib/use-stick-to-bottom'
 import { useRiptideApi } from '@/orpc/client'
 import { getLatestInvokedRpiPhase } from '@/utils/phase-tips'
-import { handoffDraftSearch, hasIterationPhase, iterationHandoff } from '@/utils/rpi-handoff'
+import {
+	handoffDraftSearch,
+	hasIterationPhase,
+	iterationHandoff,
+	manualDraftAdvance,
+	workflowHandoffPhase,
+} from '@/utils/rpi-handoff'
 
 /** One session's thread, with its task's other sessions in the chapter menu. Everything derives from the id. */
 export function ThreadView({
@@ -268,7 +275,20 @@ export function ThreadView({
 						pendingApprovals.length === 0 &&
 						session.status !== 'failed' &&
 						session.status !== 'lost' ? (
-							<NextStepCard session={session} task={task} host={host} />
+							<NextStepCard
+								session={session}
+								task={task}
+								host={host}
+								manualAction={
+									session.status === 'ready_for_input'
+										? manualDraftAdvance(
+												workflowHandoffPhase(session.labels, invokedPhase),
+												task.workflow_type,
+												task.worktree_timing,
+											)
+										: null
+								}
+							/>
 						) : null}
 					</div>
 				</div>
@@ -289,7 +309,10 @@ export function ThreadView({
 					canSendPrompt &&
 					!running &&
 					!settingUp &&
+					pendingApprovals.length === 0 &&
 					!hostOffline &&
+					(session.context_window_tokens ?? 0) >=
+						getContextWarningThreshold(session.provider, session.model) &&
 					(iterateCommand || hasIterationPhase(session.labels)) ? (
 						<button
 							type="button"

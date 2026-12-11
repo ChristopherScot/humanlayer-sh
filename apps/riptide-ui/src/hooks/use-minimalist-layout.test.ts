@@ -27,6 +27,9 @@ describe('minimalist route boundary', () => {
 	])('preserves the existing route tree for %s', (path) => {
 		expect(supportsMinimalistLayout(path)).toBe(false)
 	})
+	it('keeps the minimalist shell for workflow handoff drafts', () => {
+		expect(supportsMinimalistLayout('/sessions/draft', { workflowHandoff: true })).toBe(true)
+	})
 	it.each(['comment', 'commentId', 'tab'])('preserves %s deep links and task lists', (key) => {
 		expect(supportsMinimalistLayout('/tasks/task-id', { [key]: 'value' })).toBe(false)
 	})

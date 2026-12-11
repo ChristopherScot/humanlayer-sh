@@ -310,7 +310,7 @@ export interface DraftLauncherPageContentProps {
 	workflowHandoff?: boolean
 	initialHostId?: string
 	localAgent?: 'claude' | 'codex'
-	sourceSession?: Pick<Session, 'coding_agent' | 'provider' | 'model' | 'effort' | 'fast_mode'>
+	sourceSession?: Pick<Session, 'id' | 'coding_agent' | 'provider' | 'model' | 'effort' | 'fast_mode'>
 	initialTitle?: string
 	initialWorkingDirectory?: string
 	initialPermissionsMode?: PermissionsMode
@@ -1408,7 +1408,11 @@ export function DraftLauncher({
 	}
 
 	const handleExit = () => {
-		navigate({ to: '/sessions' })
+		if (workflowHandoff && sourceSession) {
+			void navigate({ to: '/sessions/$sessionId', params: { sessionId: sourceSession.id }, replace: true })
+			return
+		}
+		void navigate({ to: '/sessions' })
 	}
 
 	const handleDiscardAndExit = () => {

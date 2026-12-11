@@ -15,7 +15,7 @@ import { parseNextStep } from '@/minimalist/lib/next-step'
 import { phaseOf } from '@/minimalist/lib/phases'
 import { useAction } from '@/minimalist/lib/use-action'
 import { useRiptideApi } from '@/orpc/client'
-import { handoffDraftSearch } from '@/utils/rpi-handoff'
+import { handoffActionTitle, handoffDraftSearch, type manualDraftAdvance } from '@/utils/rpi-handoff'
 
 /**
  * The end of a phase: what the agent suggests next, and one button to start it
@@ -27,15 +27,28 @@ export function NextStepCard({
 	session,
 	task,
 	host,
+	manualAction,
 }: {
 	session: Session
 	task: Pick<Task, 'id' | 'workspace_id'>
 	host: HostView | null
+	manualAction?: ReturnType<typeof manualDraftAdvance>
 }) {
 	const { client: api } = useRiptideApi()
 	const navigate = useNavigate()
 	const action = useAction()
-	const step = useMemo(() => parseNextStep(session.next_step_suggestions), [session.next_step_suggestions])
+	const suggestedStep = useMemo(() => parseNextStep(session.next_step_suggestions), [session.next_step_suggestions])
+	const step =
+		suggestedStep ??
+		(manualAction
+			? {
+					action: handoffActionTitle(manualAction),
+					command: `/${manualAction.name}`,
+					targetLabel: manualAction.label.name,
+					prompt: '',
+					suggestedDirectory: null,
+				}
+			: null)
 	const { siblingSessionId } = useExistingSessionForNextStep(
 		task.id,
 		step?.targetLabel === 'rpi:implementation' ? null : (step?.targetLabel ?? null),
@@ -123,7 +136,12 @@ export function NextStepCard({
 						`The ${phase?.toLowerCase() ?? 'next'} session already started.`
 					) : hostOnline ? (
 						<>
-							{step.command ? 'Opens a draft in this task' : 'Starts a new session in this task'}
+							{!suggestedStep && 'If this phase is complete, '}
+							{step.command
+								? suggestedStep
+									? 'Opens a draft in this task'
+									: 'open a draft'
+								: 'Starts a new session in this task'}
 							{step.command ? (
 								<>
 									{' '}
@@ -143,7 +161,7 @@ export function NextStepCard({
 				disabled={action.pending || (!existing && !hostOnline)}
 				onClick={() => void proceed()}
 			>
-				{existing ? `Open ${phase ?? 'session'}` : 'Continue'}
+				{existing ? `Open ${phase ?? 'session'}` : suggestedStep ? 'Continue' : 'Open draft'}
 				<span className="kbd inv">⇧⌘⏎</span>
 				<ArrowRight className="i sm" />
 			</button>
