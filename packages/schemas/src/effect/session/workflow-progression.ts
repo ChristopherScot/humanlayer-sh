@@ -76,7 +76,7 @@ const PR: WorkflowPhaseDefinition = { create: 'describe-pr', iterate: null }
 const WORKTREE_SETUP: WorkflowPhaseDefinition = { create: 'setup-worktree', iterate: null, autoAdvance: 'worktree' }
 
 /**
- * Every workflow a task can use. A new workflow is one entry here, one in
+ * Every workflow a task can use. A new workflow is one entry here, a place in
  * `PHASE_HOME_PRECEDENCE`, plus its skills.
  */
 export const WORKFLOWS: Readonly<Record<TaskWorkflowType, WorkflowDefinition>> = {
@@ -89,22 +89,26 @@ export const WORKFLOWS: Readonly<Record<TaskWorkflowType, WorkflowDefinition>> =
 
 /**
  * When a session runs a phase its task's workflow does not list, the phase resolves through the
- * workflow that lists it with the lowest rank here: the phase's home. A skill's final-answer
- * template suggests its home's hand-off, and the daemon tells the agent when the task's workflow
- * differs (`workflowRedirect`). `rpi` ranks first because most templates were written for it. A
- * workflow whose phases are all shared or all new can go last.
+ * first workflow here that lists it: the phase's home. A skill's final-answer template suggests
+ * its home's hand-off, and the daemon tells the agent when the task's workflow differs
+ * (`workflowRedirect`). `rpi` comes first because most templates were written for it. Position
+ * only matters for phases more than one workflow lists.
  */
-const PHASE_HOME_PRECEDENCE: Readonly<Record<TaskWorkflowType, number>> = {
-	rpi: 0,
-	outline_only: 1,
-	prd_tdd: 2,
-	oneshot: 3,
-	freeform: 4,
-}
+const PHASE_HOME_PRECEDENCE = [
+	'rpi',
+	'outline_only',
+	'prd_tdd',
+	'oneshot',
+	'freeform',
+] as const satisfies readonly TaskWorkflowType[]
 
-const WORKFLOW_ORDER = (Object.keys(WORKFLOWS) as TaskWorkflowType[]).sort(
-	(a, b) => PHASE_HOME_PRECEDENCE[a] - PHASE_HOME_PRECEDENCE[b],
-)
+/** Fails to compile until every workflow has a place in `PHASE_HOME_PRECEDENCE`. */
+const everyWorkflowRanked: [Exclude<TaskWorkflowType, (typeof PHASE_HOME_PRECEDENCE)[number]>] extends [never]
+	? true
+	: never = true
+void everyWorkflowRanked
+
+const WORKFLOW_ORDER: readonly TaskWorkflowType[] = PHASE_HOME_PRECEDENCE
 
 export interface WorkflowPhase extends WorkflowPhaseDefinition {
 	/** Stored session label, e.g. `rpi:design-prd`. */
@@ -222,8 +226,8 @@ export function rpiNextActions(workflow: string, phase: string, worktreeTiming: 
 
 /**
  * The next action, when the task's workflow leaves a phase differently from what the phase's skill
- * suggests on its own. A skill's template was written for the first workflow that lists its
- * phase, so only a different hand-off needs telling.
+ * suggests on its own. A skill's template was written for its phase's home workflow (see
+ * `PHASE_HOME_PRECEDENCE`), so only a different hand-off needs telling.
  */
 export function workflowRedirect(workflow: string, phase: string, worktreeTiming: string | null) {
 	const home = homeWorkflow(`rpi:${phase}`)
