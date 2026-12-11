@@ -13,16 +13,18 @@ export function AgentFailureDetails({
 	failure,
 	localHostId,
 	installationSource,
+	executablePath,
 	onCheck,
 }: {
 	agent: CodingAgent
 	failure: AgentFailure
 	localHostId: string | null
 	installationSource: string | null | undefined
+	executablePath: string | null
 	onCheck: (path: string | null) => void
 }) {
 	const [preferredPath, setPreferredPath] = useState('')
-	const repair = getRepairCommand(agent, failure.reason, installationSource)
+	const repair = getRepairCommand(agent, failure.reason, installationSource, executablePath)
 	return (
 		<>
 			<p>{getProbeFailureSummary(agent, failure.reason)}</p>
@@ -40,7 +42,8 @@ export function AgentFailureDetails({
 				<LocalAgentSignIn
 					agent={agent}
 					localHostId={localHostId}
-					onSignedIn={() => onCheck(null)}
+					executablePath={executablePath}
+					onSignedIn={() => onCheck(executablePath)}
 					offerTerminalAlternative
 				/>
 			) : repair ? (
