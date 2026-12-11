@@ -198,15 +198,12 @@ export async function startTask(api: RiptideApiClient, input: NewTask): Promise<
 	const directoryWorkspace = target.kind === 'directory' ? (target.worktree?.(slug) ?? null) : null
 	const worktreeTiming: WorktreeTiming = target.kind === 'project' || directoryWorkspace ? 'now' : 'never'
 	const flags = projectTaskAutoAdvanceFlags(input.workflow, worktreeTiming)
-	const phase =
-		input.workflow.workflowType === 'freeform'
-			? null
-			: getFirstSessionParams({
-					slug,
-					name,
-					autoAdvanceQuestionsToResearch: flags.autoAdvanceQuestionsToResearch,
-					workflow: input.workflow.workflowType,
-				})
+	const phase = getFirstSessionParams({
+		slug,
+		name,
+		autoAdvanceQuestionsToResearch: flags.autoAdvanceQuestionsToResearch,
+		workflow: input.workflow.workflowType,
+	})
 	const firstSession = {
 		id: ids.sessionId,
 		eventId: ids.eventId,

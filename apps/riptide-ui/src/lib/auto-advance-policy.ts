@@ -2,6 +2,7 @@ import {
 	AUTO_ADVANCE_SWITCHES,
 	type AutoAdvanceSwitch,
 	autoAdvancePolicy,
+	homeAutoAdvancePolicy,
 	nextPhaseLabel,
 } from '@humanlayer/schemas/effect/session/workflow-progression'
 
@@ -59,7 +60,7 @@ export function autoAdvanceTransition(input: {
 /** The task column that would auto-advance a session with these labels, in any workflow. */
 export function findAutoAdvanceField(labels: unknown): AutoAdvanceField | null {
 	for (const label of labelNames(labels)) {
-		const policy = autoAdvancePolicy('', label)
+		const policy = homeAutoAdvancePolicy(label)
 		if (policy) return AUTO_ADVANCE_SWITCHES[policy.switch].column
 	}
 	return null
