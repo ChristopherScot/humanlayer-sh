@@ -119,8 +119,9 @@ const PHASE_HOME_PRECEDENCE: Readonly<Record<TaskWorkflowType, number>> = {
 	rpi: 0,
 	outline_only: 1,
 	prd_tdd: 2,
-	oneshot: 3,
-	freeform: 4,
+	technical_design: 3,
+	oneshot: 4,
+	freeform: 5,
 }
 
 const WORKFLOW_ORDER = (Object.keys(WORKFLOWS) as TaskWorkflowType[]).sort(

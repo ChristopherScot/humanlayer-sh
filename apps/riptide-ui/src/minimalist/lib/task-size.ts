@@ -18,6 +18,9 @@ const UNKNOWN_SIZE: TaskSizeOption = {
 	workflow: { workflowType: 'freeform', autoAdvance: false },
 }
 
+/** How the composer and the task's workflow menu describe the technical design workflow. */
+export const TECHNICAL_DESIGN_DESCRIPTION = 'Review the system design, then the program design, before the outline'
+
 /**
  * How big the new task is, and the workflow each size launches. Small work and work you can't size
  * yet start freeform from the prompt; small work also aims at a pull request. Medium runs RPI and
@@ -46,7 +49,7 @@ export const TASK_SIZES: readonly TaskSizeOption[] = [
 	{
 		value: 'technical-design',
 		label: WORKFLOWS.technical_design.displayName,
-		description: 'Review the system design, then the program design, before the outline',
+		description: TECHNICAL_DESIGN_DESCRIPTION,
 		workflow: { workflowType: 'technical_design', autoAdvance: true },
 	},
 	UNKNOWN_SIZE,

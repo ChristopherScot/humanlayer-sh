@@ -5,6 +5,7 @@ import type { ResolvedTaskWorkflowType } from '@humanlayer/schemas/effect/taskco
 import { useBrowserAuth } from '@/hooks/use-browser-auth'
 import { useTaskAutoAdvance } from '@/minimalist/lib/auto-advance'
 import { useTask } from '@/minimalist/lib/data'
+import { TECHNICAL_DESIGN_DESCRIPTION } from '@/minimalist/lib/task-size'
 import { useUi } from '@/minimalist/lib/ui-state'
 import { projectTaskAutoAdvanceFlags } from '@/modules/launcher-v3/launcher-v3-workflow'
 import { useRiptideApi } from '@/orpc/client'
@@ -27,7 +28,7 @@ export const TASK_WORKFLOWS: readonly WorkflowOption[] = [
 	{
 		value: 'technical_design',
 		label: WORKFLOWS.technical_design.displayName,
-		description: 'Review the system design, then the program design, before the outline',
+		description: TECHNICAL_DESIGN_DESCRIPTION,
 	},
 ]
 

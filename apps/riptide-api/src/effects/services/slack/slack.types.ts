@@ -64,6 +64,8 @@ export type SlackAutomationEventType =
 	| 'design-discussion'
 	| 'design-prd'
 	| 'design-tdd'
+	| 'design-system'
+	| 'design-program'
 	| 'structure-outline'
 	| 'comment'
 

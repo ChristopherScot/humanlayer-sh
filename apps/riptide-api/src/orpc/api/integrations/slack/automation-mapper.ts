@@ -8,7 +8,13 @@ export function mapSlackAutomation(row: SlackNotificationAutomation) {
 		channelName: row.channel_name,
 		channelIsPrivate: row.channel_is_private,
 		eventTypes: row.event_types as Array<
-			'design-discussion' | 'design-prd' | 'design-tdd' | 'structure-outline' | 'comment'
+			| 'design-discussion'
+			| 'design-prd'
+			| 'design-tdd'
+			| 'design-system'
+			| 'design-program'
+			| 'structure-outline'
+			| 'comment'
 		>,
 		ownerUserIds: row.owner_user_ids,
 		enabled: row.enabled,

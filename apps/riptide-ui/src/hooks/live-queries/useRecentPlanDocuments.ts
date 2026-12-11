@@ -5,7 +5,14 @@ import * as Schema from 'effect/Schema'
 import { useSync } from '@/components/providers/SyncProvider'
 import { getArtifactDocumentType } from '@/utils/artifact-document-type'
 
-const PlanDocumentType = Schema.Literals(['design-discussion', 'design-prd', 'design-tdd', 'structure-outline'])
+const PlanDocumentType = Schema.Literals([
+	'design-discussion',
+	'design-prd',
+	'design-tdd',
+	'design-system',
+	'design-program',
+	'structure-outline',
+])
 export type PlanDocumentType = Schema.Schema.Type<typeof PlanDocumentType>
 
 export const RecentPlanDocument = Schema.Struct({

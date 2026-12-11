@@ -11,6 +11,8 @@ const ARTIFACT_DETAILS: Record<SlackArtifactAutomationEventType, { label: string
 	'design-discussion': { label: 'Design Discussion', square: '🟧' },
 	'design-prd': { label: 'PRD', square: '🟪' },
 	'design-tdd': { label: 'TDD', square: '🟩' },
+	'design-system': { label: 'System Design', square: '🟨' },
+	'design-program': { label: 'Program Design', square: '🟫' },
 	'structure-outline': { label: 'Structure Outline', square: '🟦' },
 }
 
@@ -25,6 +27,8 @@ export function artifactTypeToSlackEventType(
 		artifactType === 'design-discussion' ||
 		artifactType === 'design-prd' ||
 		artifactType === 'design-tdd' ||
+		artifactType === 'design-system' ||
+		artifactType === 'design-program' ||
 		artifactType === 'structure-outline'
 	) {
 		return artifactType

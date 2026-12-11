@@ -48,16 +48,18 @@ export interface SyncResult {
 }
 
 /** Document types that support design question resolution detection */
-export type DesignDocumentType = 'design-discussion' | 'design-prd' | 'design-tdd'
+export type DesignDocumentType = 'design-discussion' | 'design-prd' | 'design-tdd' | 'design-system' | 'design-program'
 
 /** Template paths for resolved design documents by type */
 const RESOLVED_TEMPLATE_PATHS: Record<DesignDocumentType, string> = {
 	'design-discussion': 'design_discussion_final_answer_resolved.md',
 	'design-prd': 'prd_final_answer_resolved.md',
 	'design-tdd': 'tdd_final_answer_resolved.md',
+	'design-system': 'system_design_final_answer_resolved.md',
+	'design-program': 'program_design_final_answer_resolved.md',
 }
 
-const INTERACTIVE_QUESTION_DOCUMENT_TYPES = new Set(['design-prd', 'design-tdd'])
+const INTERACTIVE_QUESTION_DOCUMENT_TYPES = new Set(['design-prd', 'design-tdd', 'design-system', 'design-program'])
 
 function getResolvedTemplateInstruction(documentType?: string): string {
 	const templatePath =

@@ -61,6 +61,8 @@ const slackEventTypes: { value: SlackEventType; label: string }[] = [
 	{ value: 'design-discussion', label: 'Design discussion created' },
 	{ value: 'design-prd', label: 'PRD created' },
 	{ value: 'design-tdd', label: 'TDD created' },
+	{ value: 'design-system', label: 'System design created' },
+	{ value: 'design-program', label: 'Program design created' },
 	{ value: 'structure-outline', label: 'Outline created' },
 	{ value: 'comment', label: 'Comment created' },
 ]
