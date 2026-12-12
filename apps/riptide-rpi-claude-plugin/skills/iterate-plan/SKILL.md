@@ -46,7 +46,7 @@ Bash(git rev-parse --git-dir)
 
 7. **Read the appropriate final output template**:
 
-<condition if="git-dir output contains '.git/worktrees/', or hook context says the next workflow step is /rpi:implement-plan">
+<condition if="git-dir output contains '.git/worktrees/'">
 
 `Read({SKILLBASE}/references/plan_final_answer_in_worktree.md)`
 
@@ -56,6 +56,10 @@ Check out the task branch for the user, defaulting to the task slug at .humanlay
 
 `Bash(git checkout -b [BRANCHNAME])`
 `Read({SKILLBASE}/references/plan_final_answer_disabled.md)`
+
+<else if="hook context says the next workflow step is /rpi:implement-plan">
+
+`Read({SKILLBASE}/references/plan_final_answer_in_worktree.md)`
 
 <else>
 
