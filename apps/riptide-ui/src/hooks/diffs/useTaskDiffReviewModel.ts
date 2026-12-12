@@ -134,7 +134,10 @@ export function useTaskDiffReviewModel(
 		diffCommentId: deepLinkSearch?.diffCommentId ?? null,
 		diffPresentation: deepLinkSearch?.diffPresentation ?? null,
 	})
-	const stableFiles = useMemo(() => files, [files.error, files.rows, files.status, files.pullRequestUrl])
+	const stableFiles = useMemo(
+		() => files,
+		[files.error, files.rows, files.status, files.pullRequestUrl, files.retryPullRequest],
+	)
 	const stableVersions = useMemo(
 		() => versions,
 		[

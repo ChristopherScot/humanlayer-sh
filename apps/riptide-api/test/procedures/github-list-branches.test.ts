@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto'
 
 import { githubIntegrationRepositories } from '@humanlayer/db/tables/github-integration-repositories'
 import { githubIntegrations } from '@humanlayer/db/tables/github-integrations'
+import { organizationSettings } from '@humanlayer/db/tables/organization-settings'
 import { organizations } from '@humanlayer/db/tables/organizations'
+import { pullRequestSessions } from '@humanlayer/db/tables/pull-request-sessions'
 import { pullRequests } from '@humanlayer/db/tables/pull-requests'
 import { sessionRepositories } from '@humanlayer/db/tables/session-repositories'
 import { sessions } from '@humanlayer/db/tables/sessions'
@@ -57,6 +59,9 @@ describe('integrations.github.pullRequests.listPullRequestBranches', async () =>
 		organizationId = org.id
 		otherOrganizationId = otherOrg.id
 
+		await db
+			.insert(organizationSettings)
+			.values({ organization_id: organizationId, github_integration_enabled: true })
 		const [integration] = await db
 			.insert(githubIntegrations)
 			.values({
@@ -222,6 +227,67 @@ describe('integrations.github.pullRequests.listPullRequestBranches', async () =>
 		await expect(read(taskId, number + 1)).rejects.toMatchObject({ code: 'NOT_FOUND' })
 		await expect(read(unrelatedTaskId, number)).rejects.toMatchObject({ code: 'NOT_FOUND' })
 		await expect(read(taskId, number, otherOrganizationId)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+	})
+
+	test('switching GitHub off suppresses a linked diff even with an active installation', async () => {
+		const taskId = await createTask()
+		const repoFullName = 'humanlayer/syncopate'
+		const number = await recordPullRequest({ repoFullName, branch: 'feat/disabled', taskId })
+		const list = () => call(listPullRequestBranches, { taskId }, { context: context() })
+		expect((await list()).taskDiff?.number).toBe(number)
+		const setEnabled = (enabled: boolean) =>
+			db
+				.update(organizationSettings)
+				.set({ github_integration_enabled: enabled })
+				.where(eq(organizationSettings.organization_id, organizationId))
+		await setEnabled(false)
+		try {
+			const result = await list()
+			expect(result.branches[0]?.installed).toBe(true)
+			expect(result.taskDiff).toBeNull()
+			if (!runtime) throw new Error('Test runtime missing')
+			const files = bindProcedureToRuntime(pullRequestFilesProcedure, runtime)
+			await expect(call(files, { taskId, repoFullName, number }, { context: context() })).rejects.toMatchObject({
+				code: 'NOT_FOUND',
+			})
+		} finally {
+			await setEnabled(true)
+		}
+	})
+
+	test('a previous checkout needs a recorded task link to supply the review diff', async () => {
+		const taskId = await createTask()
+		const sessionId = await createSession({ taskId })
+		const repoFullName = 'humanlayer/syncopate'
+		const checkout = { localPath: '/repos/syncopate', remoteUrl: SYNCOPATE }
+		await observe(sessionId, { ...checkout, branch: 'feat/previous', isHead: false })
+		await observe(sessionId, { ...checkout, branch: 'feat/new' })
+		const number = await recordPullRequest({
+			repoFullName,
+			branch: 'feat/previous',
+			taskId: await createTask(),
+			state: 'merged',
+		})
+		const list = () => call(listPullRequestBranches, { taskId }, { context: context() })
+		const before = await list()
+		expect(before.branches.some((branch) => branch.pullRequest?.number === number)).toBe(true)
+		expect(before.taskDiff).toBeNull()
+		if (!runtime) throw new Error('Test runtime missing')
+		const files = bindProcedureToRuntime(pullRequestFilesProcedure, runtime)
+		await expect(call(files, { taskId, repoFullName, number }, { context: context() })).rejects.toMatchObject({
+			code: 'NOT_FOUND',
+		})
+
+		await db.insert(pullRequestSessions).values({
+			organization_id: organizationId,
+			task_id: taskId,
+			session_id: sessionId,
+			repo_full_name: repoFullName,
+			number,
+			tier: 'committed',
+		})
+		await recordPullRequest({ repoFullName, branch: 'feat/previous', taskId: await createTask() })
+		expect((await list()).taskDiff).toMatchObject({ repoFullName, number, installed: true })
 	})
 
 	test('lists the current checkouts first, the one holding the working directory ahead of them', async () => {

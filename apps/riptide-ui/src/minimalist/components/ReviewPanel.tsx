@@ -12,6 +12,7 @@ import { FileDiff } from '@pierre/diffs/react'
 import { Check, ChevronRight, GitBranch, MessageSquare, X } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 
+import { PullRequestDiffNotice } from '@/components/diffs/PullRequestDiffNotice'
 import { useTaskDiffComparisons } from '@/hooks/diffs/useTaskDiffComparisons'
 import { useTaskDiffFiles } from '@/hooks/diffs/useTaskDiffFiles'
 import { useTaskDiffReviewedState } from '@/hooks/diffs/useTaskDiffReviewedState'
@@ -202,7 +203,15 @@ export function ReviewPanel({
 		</div>
 	)
 
-	if (settingUp && files.rows.length === 0)
+	if (files.retryPullRequest && files.status === 'unavailable')
+		return (
+			<>
+				{header}
+				<PullRequestDiffNotice files={files} />
+			</>
+		)
+
+	if (settingUp && files.rows.length === 0 && !files.pullRequestUrl)
 		return <div className="empty pad">No changes yet. The workspace is still being set up.</div>
 
 	if (files.status === 'unavailable') {
@@ -210,15 +219,9 @@ export function ReviewPanel({
 			<>
 				{header}
 				<div className="empty pad">
-					{files.pullRequestUrl ? (
-						<a href={files.pullRequestUrl + '/files'} target="_blank" rel="noreferrer">
-							Could not load the changes. View the pull request on GitHub.
-						</a>
-					) : task.workspace_id || task.workspace_state ? (
-						'Could not load the changes. The host may be offline. They show up when it reconnects.'
-					) : (
-						'Review works for tasks in a project or git worktree. This task runs in a plain directory.'
-					)}
+					{task.workspace_id || task.workspace_state
+						? 'Could not load the changes. The host may be offline. They show up when it reconnects.'
+						: 'Review works for tasks in a project or git worktree. This task runs in a plain directory.'}
 				</div>
 			</>
 		)
@@ -235,6 +238,7 @@ export function ReviewPanel({
 	return (
 		<>
 			{header}
+			<PullRequestDiffNotice files={files} />
 			{files.rows.length === 0 ? (
 				<div className="empty pad">No changes yet. Files the agent edits in this task show up here.</div>
 			) : (
@@ -258,7 +262,7 @@ export function ReviewPanel({
 								onChange={review.setComparison}
 							/>
 						) : null}
-						{files.rows.length > 5 ? (
+						{files.rows.length > 5 || filter ? (
 							<input
 								className="filter"
 								placeholder="Filter files"

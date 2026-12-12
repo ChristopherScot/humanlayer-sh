@@ -28,20 +28,14 @@ export function useTaskPullRequest(taskId: string) {
 	const { data, isPending, isError, isFetching, refetch } = useQuery({
 		...pullRequestBranchesQuery(api, taskId),
 		refetchOnWindowFocus: true,
-		refetchInterval: 60_000,
 	})
 	const branches = data?.branches ?? []
 	const installed = branches.filter((entry) => entry.installed)
 	const withPr = installed.filter((entry) => entry.pullRequest)
 	const branch =
 		withPr.find((entry) => entry.isCurrent) ?? withPr[0] ?? installed.find((entry) => entry.isCurrent) ?? null
-	const linkedBranch = branch?.pullRequest
-		? branch
-		: (branches.find((entry) => entry.pullRequest && entry.isCurrent) ??
-			branches.find((entry) => entry.pullRequest))
 	return {
 		branch,
-		linkedBranch,
 		isLoading: isPending,
 		failed: isError && !data,
 		retrying: isFetching,

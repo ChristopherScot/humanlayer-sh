@@ -1,4 +1,7 @@
+import { organizationSettings } from '@humanlayer/db/tables/organization-settings'
+import { pullRequestSessions } from '@humanlayer/db/tables/pull-request-sessions'
 import type { PullRequestBranch } from '@humanlayer/riptide-api-contract/api/integrations/github/pull-requests/list-branches'
+import { and, eq } from 'drizzle-orm'
 import { Effect } from 'effect'
 
 import { findActiveInstallationRepositories } from '../../../../../effects/services/github/github.persistence'
@@ -8,6 +11,7 @@ import {
 	selectPullRequestForBranch,
 	toPanelPullRequest,
 } from '../../../../../effects/services/github/pull-requests/persistence'
+import { PostgresDb } from '../../../../../effects/services/postgres/postgres-db.service'
 import { collectPullRequestCandidates, loadScopeRepositories, type PullRequestScope } from './resolve-target'
 
 /** Without an installation GitHub cannot say which branch is the default, so the usual names stand in. */
@@ -44,7 +48,7 @@ export const listPullRequestBranches = (input: {
 			})),
 		})
 
-		return listed.map(({ candidate, repository }) => {
+		const branches = listed.map(({ candidate, repository }) => {
 			const record = selectPullRequestForBranch(records, candidate)
 			return {
 				repoFullName: repository?.fullName ?? candidate.repoFullName,
@@ -58,6 +62,51 @@ export const listPullRequestBranches = (input: {
 				),
 			} satisfies PullRequestBranch
 		})
+		if (!('taskId' in input.scope) || records.length === 0) return { branches, taskDiff: null }
+
+		// A branch can be reused across tasks. Use the links recorded for each PR number,
+		// including sessions credited alongside a different primary task.
+		const taskId = input.scope.taskId
+		const db = yield* PostgresDb
+		const links = yield* db.query(
+			db.client
+				.select({ repo: pullRequestSessions.repo_full_name, number: pullRequestSessions.number })
+				.from(organizationSettings)
+				.leftJoin(
+					pullRequestSessions,
+					and(
+						eq(pullRequestSessions.organization_id, organizationSettings.organization_id),
+						eq(pullRequestSessions.task_id, taskId),
+					),
+				)
+				.where(
+					and(
+						eq(organizationSettings.organization_id, input.organizationId),
+						eq(organizationSettings.github_integration_enabled, true),
+					),
+				),
+		)
+		// Even a primary task link requires the organization to have GitHub enabled.
+		if (!links.length) return { branches, taskDiff: null }
+		const linked = records.filter(
+			(record) =>
+				record.task_id === taskId ||
+				links.some((link) => link.repo === record.repo_full_name && link.number === record.number),
+		)
+		for (const { candidate, repository } of listed) {
+			const record = selectPullRequestForBranch(linked, candidate)
+			if (record)
+				return {
+					branches,
+					taskDiff: {
+						repoFullName: record.repo_full_name,
+						number: record.number,
+						url: record.url,
+						installed: repository !== null,
+					},
+				}
+		}
+		return { branches, taskDiff: null }
 	}).pipe(
 		Effect.withSpan('github.pull_requests.list_branches', {
 			attributes: { organization_id: input.organizationId },

@@ -9,7 +9,7 @@ import * as HttpClient from 'effect/http/HttpClient'
 import * as HttpClientRequest from 'effect/http/HttpClientRequest'
 import z from 'zod/v4'
 
-import { GitHubIntegrationUnavailableError } from '../github.errors'
+import { GitHubIntegrationUnavailableError, GitHubRepositoryNotAccessibleError } from '../github.errors'
 
 const revision = z.object({
 	head: z.object({ sha: z.string() }),
@@ -41,6 +41,10 @@ export const readPullRequestFiles = (input: {
 						HttpClientRequest.setHeader('User-Agent', 'HumanLayer-Riptide'),
 					),
 				)
+				if ([401, 403, 404].includes(response.status))
+					return yield* Effect.fail(
+						new GitHubRepositoryNotAccessibleError({ repositoryId: input.repoFullName }),
+					)
 				if (response.status !== 200) return yield* Effect.fail(new Error('GitHub returned ' + response.status))
 				const json = yield* response.json
 				const parsed = schema.safeParse(json)
@@ -81,4 +85,10 @@ export const readPullRequestFiles = (input: {
 		)
 			return yield* Effect.fail(new Error('Pull request changed during file retrieval'))
 		return { baseSha: after.base.sha, headSha: after.head.sha, files }
-	}).pipe(Effect.mapError((cause) => new GitHubIntegrationUnavailableError({ cause })))
+	}).pipe(
+		Effect.mapError((cause) =>
+			cause instanceof GitHubRepositoryNotAccessibleError
+				? cause
+				: new GitHubIntegrationUnavailableError({ cause }),
+		),
+	)

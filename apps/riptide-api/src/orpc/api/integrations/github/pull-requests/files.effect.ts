@@ -18,7 +18,7 @@ export const pullRequestFilesProcedure =
 	}) {
 		const organizationId = context.auth.organizationId
 
-		const branches = yield* listPullRequestBranches({
+		const { taskDiff } = yield* listPullRequestBranches({
 			organizationId,
 			userId: context.auth.userId,
 			scope: input,
@@ -35,13 +35,12 @@ export const pullRequestFilesProcedure =
 			}),
 		)
 
-		const branch = branches.find(
-			(b) =>
-				b.installed &&
-				b.repoFullName.toLowerCase() === input.repoFullName.toLowerCase() &&
-				b.pullRequest?.number === input.number,
+		if (
+			!taskDiff?.installed ||
+			taskDiff.repoFullName !== input.repoFullName.toLowerCase() ||
+			taskDiff.number !== input.number
 		)
-		if (!branch) return yield* Effect.fail(errors.NOT_FOUND())
+			return yield* Effect.fail(errors.NOT_FOUND())
 		// Review comments, editor links and copied paths use the workspace's logical repository path.
 		const db = yield* PostgresDb
 		const [workspace] = yield* db
@@ -56,7 +55,7 @@ export const pullRequestFilesProcedure =
 					.where(and(eq(tasks.id, input.taskId), eq(tasks.organization_id, organizationId))),
 			)
 			.pipe(Effect.catchTag('PostgresDbQueryError', () => Effect.fail(errors.SERVICE_UNAVAILABLE())))
-		const identity = 'github.com/' + branch.repoFullName.toLowerCase()
+		const identity = 'github.com/' + taskDiff.repoFullName.toLowerCase()
 		const projectRepo = workspace?.repositories?.find((repo) => repo.repositoryIdentity.toLowerCase() === identity)
 		const legacy = workspace?.legacy?.repos
 		const legacyRepo = legacy?.find(
@@ -72,8 +71,8 @@ export const pullRequestFilesProcedure =
 		const diff = yield* github
 			.pullRequestFiles({
 				organizationId,
-				repoFullName: branch.repoFullName,
-				number: input.number,
+				repoFullName: taskDiff.repoFullName,
+				number: taskDiff.number,
 				knownRevision: input.knownRevision,
 			})
 			.pipe(

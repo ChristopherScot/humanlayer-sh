@@ -18,6 +18,7 @@ import {
 	type DiffFeedbackDeliveryTarget,
 	useDiffFeedbackDelivery,
 } from '@/components/diffs/delivery/use-diff-feedback-delivery'
+import { PullRequestDiffNotice } from '@/components/diffs/PullRequestDiffNotice'
 import { TaskDiffDeepLinkFocusApplier } from '@/components/diffs/TaskDiffDeepLinkApplier'
 import { WiredOpenPullRequestBar } from '@/components/diffs/WiredOpenPullRequestBar'
 import { WiredTaskDiffCodeViewStack } from '@/components/diffs/WiredTaskDiffCodeViewStack'
@@ -180,6 +181,8 @@ export function TaskDiffReviewWorkspace({
 		[model.comments.threads],
 	)
 
+	if (files.status === 'unavailable' && files.retryPullRequest) return <PullRequestDiffNotice files={files} />
+
 	if (deepLinkTarget?.status === 'missing-file') {
 		const location = [deepLinkTarget.repoId, deepLinkTarget.path].filter(Boolean).join('/')
 		return (
@@ -213,6 +216,7 @@ export function TaskDiffReviewWorkspace({
 	})
 	const reviewPane = (
 		<>
+			<PullRequestDiffNotice files={files} />
 			{codeViewReady && deepLinkTarget?.status === 'ready' ? (
 				<TaskDiffDeepLinkFocusApplier
 					key={`${deepLinkTarget.presentation}:${deepLinkTarget.fileId ?? ''}:${deepLinkTarget.rootCommentId ?? ''}`}

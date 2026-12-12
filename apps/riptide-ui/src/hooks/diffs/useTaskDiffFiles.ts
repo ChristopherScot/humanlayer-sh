@@ -33,6 +33,7 @@ export function uniqueTaskDiffFiles(rows: readonly TaskDiffFileRowType[]): TaskD
 
 export interface TaskDiffFilesResult {
 	pullRequestUrl?: string
+	retryPullRequest?: () => void
 	rows: TaskDiffFileRowType[]
 	status: TaskDiffFilesStatus
 	error: Error | null
@@ -102,6 +103,7 @@ export function useTaskDiffFiles(
 			status: pullRequestDiff.status,
 			error: pullRequestDiff.error,
 			pullRequestUrl: pullRequestDiff.url,
+			retryPullRequest: pullRequestDiff.retry,
 		}
 	if (eligibilityStatus !== 'ready') return { rows: EMPTY_ROWS, status: eligibilityStatus, error: null }
 	if (!organizationId) return { rows: EMPTY_ROWS, status: 'loading', error: null }

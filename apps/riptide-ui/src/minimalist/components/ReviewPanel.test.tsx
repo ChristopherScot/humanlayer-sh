@@ -141,6 +141,23 @@ function chooseFile(path: string) {
 }
 
 describe('selected diff review', () => {
+	it('keeps a filename filter clearable when a refresh shrinks the diff', () => {
+		const extra = ['a', 'b', 'c', 'd'].map((path) => ({ ...files[0]!, id: path, path }))
+		const originalSize = files.length
+		files.push(...extra)
+		try {
+			const view = showReview()
+			const input = () => screen.getByRole('textbox', { name: 'Filter files' })
+			fireEvent.change(input(), { target: { value: 'd' } })
+			files.splice(originalSize)
+			view.rerender(reviewPanel())
+			fireEvent.change(input(), { target: { value: '' } })
+			expect(screen.getByRole('button', { name: 'first.ts' })).toBeInTheDocument()
+		} finally {
+			files.splice(originalSize)
+		}
+	})
+
 	it('shows the full PR when GitHub rows replace a session-filtered local diff', () => {
 		const original = files.map((file) => file.sessionId)
 		try {
