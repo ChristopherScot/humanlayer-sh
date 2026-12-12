@@ -34,7 +34,7 @@ import { useKeybindingDisplays } from '@/hooks/useKeybindingDisplays'
 import { useSelectedArtifactCommentActions } from '@/hooks/useSelectedArtifactCommentActions'
 import { hotkeysCatalog } from '@/hotkeysCatalog'
 import type { ArtifactViewerMode } from '@/lib/artifact-viewer-mode'
-import { getContextWarningThreshold } from '@/lib/context-warning'
+import { isPastContextWarning } from '@/lib/context-warning'
 import { openWorkingDirectoryInEditor } from '@/lib/file-opener'
 import { isDesktop } from '@/lib/utils'
 import { copySessionDeepLink, copyTaskDeepLink } from '@/utils/sharing-links'
@@ -332,8 +332,8 @@ export function useSessionCommandPaletteActions({
 		enabled:
 			canManageSession &&
 			canIterate &&
-			session?.context_window_tokens != null &&
-			session.context_window_tokens >= getContextWarningThreshold(session.provider, session.model) &&
+			!!session &&
+			isPastContextWarning(session) &&
 			session.status !== 'running' &&
 			!['launching', 'interrupt_requested', 'waiting_for_agent', 'resuming'].includes(session.status),
 		onSelect: handleIterateInNewSession,

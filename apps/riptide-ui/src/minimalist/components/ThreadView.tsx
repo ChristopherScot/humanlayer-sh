@@ -8,7 +8,7 @@ import { useSharedResponseOptions } from '@/hooks/session-detail/use-response-ed
 import { useSettingsStore } from '@/hooks/stores/settingsStore'
 import { useUnreadStore } from '@/hooks/stores/unreadStore'
 import { useBrowserAuth } from '@/hooks/use-browser-auth'
-import { getContextWarningThreshold } from '@/lib/context-warning'
+import { isPastContextWarning } from '@/lib/context-warning'
 import { AskCard } from '@/minimalist/components/AskCard'
 import { WiredUserAvatar } from '@/minimalist/components/Avatar'
 import { ForkDialog, HandoffDialog } from '@/minimalist/components/BranchDialogs'
@@ -45,14 +45,8 @@ import { useAction } from '@/minimalist/lib/use-action'
 import { useAttachments } from '@/minimalist/lib/use-attachments'
 import { useStickToBottom } from '@/minimalist/lib/use-stick-to-bottom'
 import { useRiptideApi } from '@/orpc/client'
-import { getLatestInvokedRpiPhase } from '@/utils/phase-tips'
-import {
-	handoffDraftSearch,
-	hasIterationPhase,
-	iterationHandoff,
-	manualDraftAdvance,
-	workflowHandoffPhase,
-} from '@/utils/rpi-handoff'
+import { getLatestInvokedRpiLabel } from '@/utils/phase-tips'
+import { handoffDraftSearch, hasIterationPhase, iterationHandoff } from '@/utils/rpi-handoff'
 
 /** One session's thread, with its task's other sessions in the chapter menu. Everything derives from the id. */
 export function ThreadView({
@@ -71,9 +65,9 @@ export function ThreadView({
 	const { showToast } = useUi()
 	const { session, events, pendingApprovals, queued, isReady } = useSessionThread(sessionId)
 	const taskId = session?.task_id ?? null
-	const invokedPhase = useMemo(
+	const invokedLabel = useMemo(
 		() =>
-			getLatestInvokedRpiPhase(
+			getLatestInvokedRpiLabel(
 				events
 					.filter(
 						(event) =>
@@ -94,7 +88,7 @@ export function ThreadView({
 			),
 		[events],
 	)
-	const iterateCommand = iterationHandoff(session?.labels, invokedPhase)
+	const iterateCommand = iterationHandoff(session?.labels, invokedLabel)
 
 	const artifacts = useTaskArtifacts(taskId)
 	const { task } = useTask(taskId)
@@ -279,15 +273,8 @@ export function ThreadView({
 								session={session}
 								task={task}
 								host={host}
-								manualAction={
-									session.status === 'ready_for_input'
-										? manualDraftAdvance(
-												workflowHandoffPhase(session.labels, invokedPhase),
-												task.workflow_type,
-												task.worktree_timing,
-											)
-										: null
-								}
+								invokedLabel={invokedLabel}
+								hasPendingApprovals={pendingApprovals.length > 0}
 							/>
 						) : null}
 					</div>
@@ -311,8 +298,7 @@ export function ThreadView({
 					!settingUp &&
 					pendingApprovals.length === 0 &&
 					!hostOffline &&
-					(session.context_window_tokens ?? 0) >=
-						getContextWarningThreshold(session.provider, session.model) &&
+					isPastContextWarning(session) &&
 					(iterateCommand || hasIterationPhase(session.labels)) ? (
 						<button
 							type="button"

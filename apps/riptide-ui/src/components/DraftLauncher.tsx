@@ -1008,6 +1008,8 @@ export function DraftLauncher({
 	// tick as setIsLaunching(true) would still be evaluated against the stale (false)
 	// value. This ref flips synchronously so the launch-driven navigation is never blocked.
 	const isLaunchingRef = useRef(false)
+	// Set by Discard: leaving after an explicit discard must not ask to save what was just discarded.
+	const isDiscardingRef = useRef(false)
 
 	// Save draft dialog state
 	const [saveDraftDialogOpen, setSaveDraftDialogOpen] = useState(false)
@@ -1408,6 +1410,8 @@ export function DraftLauncher({
 	}
 
 	const handleExit = () => {
+		// A hand-off draft returns to the session it came from. Replace the draft's history entry, so Back
+		// from that session doesn't reopen a draft the user just left.
 		if (workflowHandoff && sourceSession) {
 			void navigate({ to: '/sessions/$sessionId', params: { sessionId: sourceSession.id }, replace: true })
 			return
@@ -1416,6 +1420,7 @@ export function DraftLauncher({
 	}
 
 	const handleDiscardAndExit = () => {
+		isDiscardingRef.current = true
 		handleDiscard()
 		handleExit()
 	}
@@ -1563,7 +1568,7 @@ export function DraftLauncher({
 		shouldBlockFn: async () => {
 			// Launching a draft navigates to the new session — never block that navigation.
 			// Read the flag live (the `disabled` option below is a stale render snapshot).
-			if (isLaunchingRef.current) return false
+			if (isLaunchingRef.current || isDiscardingRef.current) return false
 			const saveAction = shouldPromptSave()
 			if (saveAction === 'none') return false
 			if (saveAction === 'auto-save') {

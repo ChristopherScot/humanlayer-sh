@@ -28,7 +28,7 @@ import { useFocusStore } from '@/hooks/stores/focusStore'
 import { useSettingsStore } from '@/hooks/stores/settingsStore'
 import { useApprovalActions } from '@/hooks/useApprovalActions'
 import { hotkeysCatalog } from '@/hotkeysCatalog'
-import { getContextWarningThreshold } from '@/lib/context-warning'
+import { isPastContextWarning } from '@/lib/context-warning'
 import { openWorkingDirectoryInEditor } from '@/lib/file-opener'
 import { isDesktop } from '@/lib/utils'
 import { copySessionDeepLink } from '@/utils/sharing-links'
@@ -630,8 +630,7 @@ export function useSessionHotkeys({
 			scopes: [HOTKEY_SCOPES.SESSION_DETAIL, HOTKEY_SCOPES.ARTIFACT_PANEL],
 			enabled:
 				canIterate &&
-				session?.context_window_tokens != null &&
-				session.context_window_tokens >= getContextWarningThreshold(session?.provider, session?.model) &&
+				isPastContextWarning(session) &&
 				session?.status !== 'running' &&
 				!['launching', 'interrupt_requested', 'waiting_for_agent', 'resuming'].includes(session?.status ?? ''),
 			enableOnFormTags: true,

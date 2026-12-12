@@ -1,7 +1,7 @@
 import { WORKFLOW_ACTIONS } from '@humanlayer/schemas/effect/session/workflow-progression'
 import { describe, expect, it } from 'vitest'
 
-import { parseNextStep } from './next-step'
+import { parseNextStep, resolveNextStep } from './next-step'
 
 const suggestion = (nextStepPrompt: string, nextStepType = 'create-tdd') => [
 	{
@@ -76,5 +76,39 @@ describe('next-step action names', () => {
 			},
 		])
 		expect(step?.action).not.toBe('extracted summary')
+	})
+})
+
+describe('resolveNextStep', () => {
+	const task = { workflow_type: 'outline_only', worktree_timing: 'now' } as const
+	const finished = {
+		status: 'ready_for_input',
+		labels: [{ name: 'rpi:structure', title: 'structure' }],
+		next_step_suggestions: [],
+	} as const
+	const resolve = (session: Parameters<typeof resolveNextStep>[0]['session'], hasPendingApprovals = false) =>
+		resolveNextStep({ session, task, invokedLabel: null, hasPendingApprovals })
+
+	it("prefers the agent's suggestion", () => {
+		expect(
+			resolve({ ...finished, next_step_suggestions: suggestion('use the rpi:create-tdd skill') }),
+		).toMatchObject({
+			source: 'agent',
+			command: '/rpi:create-tdd',
+		})
+	})
+
+	it("offers the workflow's next phase when the agent made no suggestion", () => {
+		expect(resolve(finished)).toMatchObject({
+			source: 'workflow',
+			command: '/rpi:implement-outline',
+			targetLabel: 'rpi:implementation',
+		})
+	})
+
+	it('offers no workflow step while the session is busy, has approvals waiting, or is implementing', () => {
+		expect(resolve({ ...finished, status: 'running' })).toBeNull()
+		expect(resolve(finished, true)).toBeNull()
+		expect(resolve({ ...finished, labels: [{ name: 'rpi:implementation', title: 'implementation' }] })).toBeNull()
 	})
 })

@@ -5,7 +5,7 @@ import {
 	rpiLaunchAction,
 	singlePhaseImplementationInstructions,
 } from '@humanlayer/schemas/effect/session/rpi-action'
-import { expectedRpiNextAction } from '@humanlayer/schemas/effect/session/workflow-progression'
+import { nextPhaseAction } from '@humanlayer/schemas/effect/session/workflow-progression'
 import { isStructuredTaskWorkflow, type TaskWorkflowType } from '@humanlayer/schemas/effect/taskconfiguration'
 import { PHASE_LABEL_TO_ITERATE_SLASH_COMMAND, RPI_SKILLS } from '@humanlayer/ui/constants/rpi-skills'
 
@@ -37,7 +37,10 @@ const TITLES = new Map([
 	['describe-pr', 'Prepare pull request'],
 ])
 
-export function handoffActionTitle(action: NonNullable<ReturnType<typeof rpiLaunchAction>>) {
+/** An RPI action as a hand-off starts it: the skill, its session label, and the instructions after the command. */
+export type RpiLaunchAction = NonNullable<ReturnType<typeof rpiLaunchAction>>
+
+export function handoffActionTitle(action: RpiLaunchAction) {
 	if (action.id === 'implement-outline' || action.id === 'implement-plan') {
 		const phase = numberedImplementationPhase(action.instructions)
 		if (phase) return `Implement Phase ${phase}`
@@ -45,28 +48,40 @@ export function handoffActionTitle(action: NonNullable<ReturnType<typeof rpiLaun
 	return TITLES.get(action.id) ?? action.label.title
 }
 
-const workflowPhases = new Set<string>(RPI_SKILLS.map((skill) => skill.label.name))
+const workflowPhaseLabels = new Set<string>(RPI_SKILLS.map((skill) => skill.label.name))
 
-const iterationPhases = new Set(Object.keys(PHASE_LABEL_TO_ITERATE_SLASH_COMMAND))
+const iterationPhaseLabels = new Set(Object.keys(PHASE_LABEL_TO_ITERATE_SLASH_COMMAND))
 
-export function workflowHandoffPhase(
-	labels: unknown,
-	invokedPhase: string | null,
-	eligiblePhases = workflowPhases,
-): string | null {
-	if (invokedPhase) return invokedPhase
-	if (!Array.isArray(labels)) return null
-	const phases = new Set<string>(
-		labels.flatMap((label) =>
-			typeof label?.name === 'string' && eligiblePhases.has(label.name) ? [label.name] : [],
-		),
-	)
-	return phases.size === 1 ? ([...phases][0]?.slice(4) ?? null) : null
+/** Implementation runs once per outline or plan phase, so a task can hold several implementation sessions. */
+const REPEATING_PHASE_LABEL = 'rpi:implementation'
+
+/** Whether a task may hold more than one session with this phase label. */
+export function phaseRepeatsInTask(label: string) {
+	return label === REPEATING_PHASE_LABEL
 }
 
-export function iterationHandoff(labels: unknown, invokedPhase: string | null) {
-	const phase = workflowHandoffPhase(labels, invokedPhase, iterationPhases)
-	return phase ? (PHASE_LABEL_TO_ITERATE_SLASH_COMMAND[`rpi:${phase}`] ?? null) : null
+/**
+ * The phase label (for example `rpi:structure`) a session is in: the RPI skill it invoked last, or else
+ * its only label among `candidates`. Null when the session has none or several.
+ */
+function sessionPhaseLabel(labels: unknown, invokedLabel: string | null, candidates: ReadonlySet<string>) {
+	if (invokedLabel) return invokedLabel
+	if (!Array.isArray(labels)) return null
+	const matches = new Set<string>(
+		labels.flatMap((label) => (typeof label?.name === 'string' && candidates.has(label.name) ? [label.name] : [])),
+	)
+	return matches.size === 1 ? ([...matches][0] ?? null) : null
+}
+
+/** The workflow phase label a finished session hands off from. See `sessionPhaseLabel`. */
+export function workflowHandoffLabel(labels: unknown, invokedLabel: string | null) {
+	return sessionPhaseLabel(labels, invokedLabel, workflowPhaseLabels)
+}
+
+/** The slash command that revises the session's phase in a new session, or null when the phase has none. */
+export function iterationHandoff(labels: unknown, invokedLabel: string | null) {
+	const label = sessionPhaseLabel(labels, invokedLabel, iterationPhaseLabels)
+	return label ? (PHASE_LABEL_TO_ITERATE_SLASH_COMMAND[label] ?? null) : null
 }
 
 export function hasIterationPhase(labels: unknown) {
@@ -118,7 +133,11 @@ export function handoffDraftSearch(input: {
 	}
 }
 
-export function currentNextStep(raw: unknown) {
+/**
+ * The agent's suggested next step: the first suggestion, when the extractor found one. Electric may
+ * deliver the JSON column as a string, so both shapes parse. Null for anything else.
+ */
+export function firstFoundNextStep(raw: unknown) {
 	let values: unknown = raw
 	if (typeof raw === 'string') {
 		try {
@@ -132,17 +151,30 @@ export function currentNextStep(raw: unknown) {
 	return parsed.success && parsed.data.extraction.type === 'next_step_found' ? parsed.data.extraction : null
 }
 
-/** A manual advance is available even when the agent ended without a suggested action. */
-export function manualDraftAdvance(phase: string | null, workflow: TaskWorkflowType, worktreeTiming: string | null) {
-	if (!phase || phase === 'implementation' || !isStructuredTaskWorkflow(workflow)) return null
-	const nextAction = expectedRpiNextAction(workflow, phase, worktreeTiming)
-	return nextAction ? rpiLaunchAction(`/rpi:${nextAction}`) : null
+/**
+ * The workflow's next action after the phase with label `phaseLabel`, offered when the agent ended
+ * without suggesting one. Null for a session with no phase, for implementation (which repeats, so
+ * finishing one session doesn't end the phase), for unstructured workflows, and at the workflow's end.
+ */
+export function manualDraftAdvance(
+	phaseLabel: string | null,
+	workflow: TaskWorkflowType,
+	worktreeTiming: string | null,
+): RpiLaunchAction | null {
+	if (!phaseLabel || phaseRepeatsInTask(phaseLabel) || !isStructuredTaskWorkflow(workflow)) return null
+	const action = nextPhaseAction(workflow, phaseLabel, worktreeTiming)
+	return action ? { ...action, instructions: '' } : null
 }
 
+/** Whether a message can be quoted in hand-off notes: not empty, and not a message the agent injected as the user. */
 export function isHandoffExcerpt(role: 'user' | 'assistant', content: string | null) {
 	return Boolean(content?.trim()) && (role === 'assistant' || !isForkExcludedMessage(content))
 }
 
+/**
+ * The first prompt of a hand-off draft: the action's own prompt, a pointer to the task's artifacts, and
+ * the source session's last user message and assistant update quoted as background, each trimmed.
+ */
 export function handoffNotes(input: {
 	prompt?: string
 	taskSlug?: string | null
