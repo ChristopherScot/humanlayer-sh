@@ -15,8 +15,8 @@ export type PhaseStage = 'research-design' | 'planning' | 'implementation' | 're
 export interface PhaseNames {
 	/** The short title, as in the workflow graph and the minimalist chapter heading. */
 	readonly short: string
-	/** The phase as the target of a hand-off: "auto advance to <handoff>". */
-	readonly handoff: string
+	/** The phase as the step auto-advance moves to: "auto advance to <advanceTarget>". */
+	readonly advanceTarget: string
 	/** The title of a session auto-advance launches into the phase. */
 	readonly launch: string
 }
@@ -51,65 +51,65 @@ interface PhaseDefinition {
 
 const PHASES = {
 	'rpi:research-questions': {
-		names: { short: 'questions', handoff: 'research questions', launch: 'Research Questions' },
+		names: { short: 'questions', advanceTarget: 'research questions', launch: 'Research Questions' },
 		stage: 'research-design',
 		document: { type: 'research-questions', role: 'record', label: 'Research Questions' },
 	},
 	'rpi:research': {
-		names: { short: 'research', handoff: 'research', launch: 'Research' },
+		names: { short: 'research', advanceTarget: 'research', launch: 'Research' },
 		stage: 'research-design',
 		document: { type: 'research', role: 'record', label: 'Research' },
 	},
 	'rpi:design': {
-		names: { short: 'design', handoff: 'design', launch: 'Design Discussion' },
+		names: { short: 'design', advanceTarget: 'design', launch: 'Design Discussion' },
 		stage: 'research-design',
 		document: { type: 'design-discussion', role: 'design', label: 'Design Discussion', openQuestions: 'listed' },
 	},
 	'rpi:design-prd': {
-		names: { short: 'PRD', handoff: 'PRD', launch: 'Product Requirements Doc' },
+		names: { short: 'PRD', advanceTarget: 'PRD', launch: 'Product Requirements Doc' },
 		stage: 'research-design',
 		document: { type: 'design-prd', role: 'design', label: 'PRD', openQuestions: 'asked' },
 	},
 	'rpi:design-tdd': {
-		names: { short: 'TDD', handoff: 'TDD', launch: 'Technical Design Doc' },
+		names: { short: 'TDD', advanceTarget: 'TDD', launch: 'Technical Design Doc' },
 		stage: 'research-design',
 		document: { type: 'design-tdd', role: 'design', label: 'TDD', openQuestions: 'asked' },
 	},
 	'rpi:design-system': {
-		names: { short: 'system design', handoff: 'system design', launch: 'System Design' },
+		names: { short: 'system design', advanceTarget: 'system design', launch: 'System Design' },
 		stage: 'research-design',
 		document: { type: 'design-system', role: 'design', label: 'System Design', openQuestions: 'asked' },
 	},
 	'rpi:design-program': {
-		names: { short: 'program design', handoff: 'program design', launch: 'Program Design' },
+		names: { short: 'program design', advanceTarget: 'program design', launch: 'Program Design' },
 		stage: 'research-design',
 		document: { type: 'design-program', role: 'design', label: 'Program Design', openQuestions: 'asked' },
 	},
 	'rpi:structure': {
-		names: { short: 'outline', handoff: 'structure outline', launch: 'Structure Outline' },
+		names: { short: 'outline', advanceTarget: 'structure outline', launch: 'Structure Outline' },
 		stage: 'planning',
 		document: { type: 'structure-outline', role: 'outline', label: 'Outline' },
 	},
 	'rpi:plan': {
-		names: { short: 'plan', handoff: 'plan', launch: 'Plan' },
+		names: { short: 'plan', advanceTarget: 'plan', launch: 'Plan' },
 		stage: 'planning',
 		document: { type: 'plan', role: 'record', label: 'Plan' },
 	},
 	'rpi:worktree-setup': {
-		names: { short: 'worktree', handoff: 'worktree setup', launch: 'Worktree Setup' },
+		names: { short: 'worktree', advanceTarget: 'worktree setup', launch: 'Worktree Setup' },
 		stage: 'implementation',
 	},
 	'rpi:implementation': {
-		names: { short: 'implement', handoff: 'implementation', launch: 'Implementation' },
+		names: { short: 'implement', advanceTarget: 'implementation', launch: 'Implementation' },
 		stage: 'implementation',
 	},
 	'rpi:describe-pr': {
-		names: { short: 'PR', handoff: 'PR description', launch: 'Describe PR' },
+		names: { short: 'PR', advanceTarget: 'PR description', launch: 'Describe PR' },
 		stage: 'review',
 		document: { type: 'pr-description', role: 'record', label: 'PR Description' },
 	},
 	'rpi:review': {
-		names: { short: 'review', handoff: 'review', launch: 'Review' },
+		names: { short: 'review', advanceTarget: 'review', launch: 'Review' },
 		stage: 'review',
 	},
 } as const satisfies Record<`rpi:${string}`, PhaseDefinition>
@@ -135,7 +135,12 @@ export function phaseNames(label: string): PhaseNames {
 	const known = phase(label)?.names
 	if (known) return known
 	const bare = label.replace(/^rpi:/, '')
-	return { short: bare, handoff: bare, launch: bare }
+	return { short: bare, advanceTarget: bare, launch: bare }
+}
+
+/** The label as a session carries it: its name and its bare name as the title. */
+export function sessionLabel(label: PhaseLabel) {
+	return { name: label, title: label.slice('rpi:'.length) }
 }
 
 /** The stage the phase belongs to, or null for a label this build does not know. */
@@ -148,6 +153,8 @@ type Documents = { [L in PhaseLabel]: DocumentOf<L> }[PhaseLabel]
 
 /** Frontmatter type of a design document: reviewed before anything is built, may hold open questions. */
 export type DesignDocumentType = Extract<Documents, { role: 'design' }>['type']
+/** Frontmatter type of a design document that lists its open questions. */
+export type QuestionListingDocumentType = Extract<Documents, { openQuestions: 'listed' }>['type']
 /** Frontmatter type of a document a person reviews before anything is built: a design or the outline. */
 export type ReviewDocumentType = Extract<Documents, { role: 'design' | 'outline' }>['type']
 
@@ -176,7 +183,7 @@ export function isReviewDocumentType(type: unknown): type is ReviewDocumentType 
 }
 
 /** Whether a design document lists its open questions (see `PhaseDocument`'s `openQuestions`). */
-export function listsOpenQuestions(type: unknown): boolean {
+export function listsOpenQuestions(type: unknown): type is QuestionListingDocumentType {
 	return PHASE_DOCUMENTS.some(
 		(document) => document.role === 'design' && document.type === type && document.openQuestions === 'listed',
 	)

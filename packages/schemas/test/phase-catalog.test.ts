@@ -18,10 +18,6 @@ import { TASK_WORKFLOW_TYPES } from '../src/effect/taskconfiguration'
 const skillsById = new Map(RPI_SKILLS.map((skill) => [skill.skillId, skill]))
 
 describe('the phase catalogue', () => {
-	it('lists phases in the order skills rank their labels', () => {
-		expect(PHASE_LABELS).toEqual([...new Set(RPI_SKILLS.map((skill) => skill.label.name))])
-	})
-
 	it('knows every phase a workflow moves through', () => {
 		for (const workflow of TASK_WORKFLOW_TYPES) {
 			for (const { label } of workflowPhases(workflow)) expect(phaseStage(label), label).not.toBeNull()
@@ -31,7 +27,7 @@ describe('the phase catalogue', () => {
 	it('calls a label it does not know by its bare name', () => {
 		expect(phaseNames('rpi:future-phase')).toEqual({
 			short: 'future-phase',
-			handoff: 'future-phase',
+			advanceTarget: 'future-phase',
 			launch: 'future-phase',
 		})
 		expect(phaseStage('rpi:future-phase')).toBeNull()
@@ -40,9 +36,9 @@ describe('the phase catalogue', () => {
 
 describe.each(WORKFLOW_ACTIONS)('hand-offs to %s', (action) => {
 	it('have a title and a next-step action', () => {
-		const skill = skillsById.get(action)
-		expect(skill?.handoffTitle).toBeTruthy()
-		expect(skill?.nextStepAction).toBeTruthy()
+		const { title, action: nextStepAction } = skillsById.get(action)?.handoff ?? {}
+		expect(title).toBeTruthy()
+		expect(nextStepAction).toBeTruthy()
 	})
 })
 

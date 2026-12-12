@@ -24,7 +24,7 @@ export function parseNextStep(raw: unknown): NextStep | null {
 	const skill = RPI_SKILLS.find((entry) => entry.skillId === step.nextStepType)
 	const command = skill ? `/${skill.name}` : null
 	return {
-		action: skill?.nextStepAction ?? step.nextStepSummary,
+		action: skill?.handoff?.action ?? step.nextStepSummary,
 		command,
 		targetLabel: skill?.label.name ?? null,
 		prompt: firstMessage(step.nextStepPrompt, skill?.name ?? null),

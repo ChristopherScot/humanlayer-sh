@@ -17,7 +17,7 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 
 import {
-	type DesignDocumentType,
+	type QuestionListingDocumentType,
 	isDesignDocumentType,
 	listsOpenQuestions,
 } from '@humanlayer/schemas/effect/session/phase-catalog'
@@ -52,17 +52,16 @@ export interface SyncResult {
 	documentType?: string
 }
 
-/** Template paths for resolved design documents by type */
-const RESOLVED_TEMPLATE_PATHS: Record<DesignDocumentType, string> = {
+/**
+ * Completion template of each design document that lists its open questions. The others ask
+ * their questions in conversation and their skills read their own completion templates.
+ */
+const RESOLVED_TEMPLATE_PATHS: Record<QuestionListingDocumentType, string> = {
 	'design-discussion': 'design_discussion_final_answer_resolved.md',
-	'design-prd': 'prd_final_answer_resolved.md',
-	'design-tdd': 'tdd_final_answer_resolved.md',
-	'design-system': 'system_design_final_answer_resolved.md',
-	'design-program': 'program_design_final_answer_resolved.md',
 }
 
 function getResolvedTemplateInstruction(documentType?: string): string {
-	const templatePath = isDesignDocumentType(documentType)
+	const templatePath = listsOpenQuestions(documentType)
 		? RESOLVED_TEMPLATE_PATHS[documentType]
 		: RESOLVED_TEMPLATE_PATHS['design-discussion']
 	return `No open design questions remain.
