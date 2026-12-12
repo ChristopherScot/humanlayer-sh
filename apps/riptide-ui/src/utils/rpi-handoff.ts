@@ -47,19 +47,25 @@ export function handoffActionTitle(action: NonNullable<ReturnType<typeof rpiLaun
 
 const workflowPhases = new Set<string>(RPI_SKILLS.map((skill) => skill.label.name))
 
-export function workflowHandoffPhase(labels: unknown, invokedPhase: string | null): string | null {
+const iterationPhases = new Set(Object.keys(PHASE_LABEL_TO_ITERATE_SLASH_COMMAND))
+
+export function workflowHandoffPhase(
+	labels: unknown,
+	invokedPhase: string | null,
+	eligiblePhases = workflowPhases,
+): string | null {
 	if (invokedPhase) return invokedPhase
 	if (!Array.isArray(labels)) return null
 	const phases = new Set<string>(
 		labels.flatMap((label) =>
-			typeof label?.name === 'string' && workflowPhases.has(label.name) ? [label.name] : [],
+			typeof label?.name === 'string' && eligiblePhases.has(label.name) ? [label.name] : [],
 		),
 	)
 	return phases.size === 1 ? ([...phases][0]?.slice(4) ?? null) : null
 }
 
 export function iterationHandoff(labels: unknown, invokedPhase: string | null) {
-	const phase = workflowHandoffPhase(labels, invokedPhase)
+	const phase = workflowHandoffPhase(labels, invokedPhase, iterationPhases)
 	return phase ? (PHASE_LABEL_TO_ITERATE_SLASH_COMMAND[`rpi:${phase}`] ?? null) : null
 }
 
@@ -133,31 +139,23 @@ export function manualDraftAdvance(phase: string | null, workflow: TaskWorkflowT
 	return nextAction ? rpiLaunchAction(`/rpi:${nextAction}`) : null
 }
 
-type HandoffMessage = {
-	id: string
-	created_at: number | bigint | string
-	role: string
-	content: string | null
+export function isHandoffExcerpt(role: 'user' | 'assistant', content: string | null) {
+	return Boolean(content?.trim()) && (role === 'assistant' || !isForkExcludedMessage(content))
 }
 
 export function handoffNotes(input: {
 	prompt?: string
 	taskSlug?: string | null
-	messages: readonly HandoffMessage[]
+	userMessage?: string | null
+	assistantUpdate?: string | null
 }) {
-	const ordered = [...input.messages].sort(
-		(a, b) => Number(b.created_at) - Number(a.created_at) || b.id.localeCompare(a.id),
-	)
-	const recent = (role: 'user' | 'assistant', limit: number) => {
-		// Skip messages the agent injected as the user: expanded skill prompts, local command output, interruptions.
-		const content = ordered
-			.find((event) => event.role === role && event.content?.trim() && !isForkExcludedMessage(event.content))
-			?.content?.trim()
+	const excerpt = (text: string | null | undefined, limit: number) => {
+		const content = text?.trim()
 		if (!content) return null
 		return content.length > limit ? `${content.slice(0, limit).trimEnd()}…` : content
 	}
-	const request = recent('user', 800)
-	const summary = recent('assistant', 1400)
+	const request = excerpt(input.userMessage, 800)
+	const summary = excerpt(input.assistantUpdate, 1400)
 	const quote = (text: string) =>
 		text
 			.split('\n')

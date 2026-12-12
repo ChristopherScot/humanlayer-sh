@@ -53,7 +53,8 @@ export async function withSessionLock<T>(
 		),
 	).catch((error: unknown) => {
 		// Callers show the action's own error, such as "run humanlayer login".
-		throw error instanceof SessionLockActionError ? error.cause : error
+		if (!(error instanceof SessionLockActionError)) throw error
+		throw error.cause instanceof Error ? error.cause : new Error(String(error.cause))
 	})
 }
 

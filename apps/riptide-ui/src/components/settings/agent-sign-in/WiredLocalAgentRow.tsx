@@ -58,6 +58,7 @@ export function WiredLocalAgentRow({
 						agent={agent}
 						failure={failure}
 						localHostId={localHostId}
+						executablePath={connection?.path ?? null}
 						installationSource={connection?.installationSource ?? null}
 						onCheck={onCheck}
 					/>

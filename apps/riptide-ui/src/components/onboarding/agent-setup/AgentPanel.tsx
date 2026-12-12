@@ -63,6 +63,7 @@ function AgentPanelBody({
 				agent={agent}
 				failure={failure}
 				localHostId={localHostId}
+				executablePath={connection?.path ?? null}
 				installationSource={connection?.installationSource ?? null}
 				onCheck={onCheck}
 			/>

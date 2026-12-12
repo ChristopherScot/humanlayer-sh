@@ -1,6 +1,7 @@
 import { describe, it } from '@effect/vitest'
 import { Cause, Effect, Exit, Layer } from 'effect'
 import { generateKeyPair, SignJWT } from 'jose'
+import { vi } from 'vitest'
 
 import {
 	JWKSKeyNotFoundError,
@@ -67,6 +68,29 @@ describe('JWTValidator', () => {
 				sessionId: 'session_123',
 				actingUser: undefined,
 			})
+		}),
+	)
+
+	it.effect('rechecks the required email domain on each validation', ({ expect }) =>
+		Effect.gen(function* () {
+			const { publicKey, privateKey } = yield* Effect.promise(() => generateKeyPair('RS256'))
+			const token = yield* Effect.promise(() => makeToken(privateKey, 'test-kid'))
+			const cache = Layer.succeed(JWKSCache, {
+				getKey: () => Effect.succeed(publicKey),
+				isReady: Effect.succeed(true),
+				forceRefresh: Effect.void,
+			})
+			const validator = yield* JWTValidator.pipe(Effect.provide(JWTValidatorLive), Effect.provide(cache))
+			try {
+				vi.stubEnv('WORKOS_REQUIRED_EMAIL_DOMAIN', undefined)
+				expect((yield* validator.validateJWT(token)).userId).toBe('user_123')
+				vi.stubEnv('WORKOS_REQUIRED_EMAIL_DOMAIN', 'example.test')
+				expect(firstFailure(yield* Effect.exit(validator.validateJWT(token)))).toBeInstanceOf(
+					JWTVerificationError,
+				)
+			} finally {
+				vi.unstubAllEnvs()
+			}
 		}),
 	)
 
