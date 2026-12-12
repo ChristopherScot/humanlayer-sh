@@ -3,6 +3,8 @@ import { singlePhaseImplementationInstructions } from '@humanlayer/schemas/effec
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { rpiActionTitle } from '@/utils/rpi-handoff'
+
 import { NextStepCard } from './NextStepCard'
 
 const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }))
@@ -86,16 +88,16 @@ describe('NextStepCard', () => {
 
 	it('folds into a thin row for that session and opens again from it', () => {
 		const { rerender } = render(card(session('a')))
-		expect(screen.getByRole('group', { name: 'Next step' })).toHaveTextContent('Write plan')
+		expect(screen.getByRole('group', { name: 'Next step' })).toHaveTextContent(`${rpiActionTitle('create-plan')}`)
 		fireEvent.click(screen.getByRole('button', { name: 'Hide next step' }))
 		expect(screen.queryByRole('group', { name: 'Next step' })).toBeNull()
-		const row = screen.getByRole('button', { name: 'Show next step: Write plan' })
+		const row = screen.getByRole('button', { name: `Show next step: ${rpiActionTitle('create-plan')}` })
 
 		// Another session still shows its card; coming back keeps this one folded.
 		rerender(card(session('b')))
 		expect(screen.getByRole('group', { name: 'Next step' })).toBeInTheDocument()
 		rerender(card(session('a')))
-		fireEvent.click(screen.getByRole('button', { name: 'Show next step: Write plan' }))
+		fireEvent.click(screen.getByRole('button', { name: `Show next step: ${rpiActionTitle('create-plan')}` }))
 		expect(screen.getByRole('group', { name: 'Next step' })).toBeInTheDocument()
 		expect(row.isConnected).toBe(false)
 	})

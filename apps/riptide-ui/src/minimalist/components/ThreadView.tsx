@@ -8,7 +8,7 @@ import { useSharedResponseOptions } from '@/hooks/session-detail/use-response-ed
 import { useSettingsStore } from '@/hooks/stores/settingsStore'
 import { useUnreadStore } from '@/hooks/stores/unreadStore'
 import { useBrowserAuth } from '@/hooks/use-browser-auth'
-import { isPastContextWarning } from '@/lib/context-warning'
+import { isIdlePastContextWarning } from '@/lib/context-warning'
 import { AskCard } from '@/minimalist/components/AskCard'
 import { WiredUserAvatar } from '@/minimalist/components/Avatar'
 import { ForkDialog, HandoffDialog } from '@/minimalist/components/BranchDialogs'
@@ -276,7 +276,7 @@ export function ThreadView({
 					!settingUp &&
 					pendingApprovals.length === 0 &&
 					!hostOffline &&
-					isPastContextWarning(session) &&
+					isIdlePastContextWarning(session) &&
 					(iterateCommand || hasIterationPhase(session.labels)) ? (
 						<button
 							type="button"

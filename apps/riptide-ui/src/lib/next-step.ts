@@ -21,7 +21,10 @@ export type NextStep = {
 	action: string
 	/** The slash command the new session starts with, when the step is an RPI skill. */
 	command: string | null
-	/** The label the new session gets, used to find a session that already started. */
+	/**
+	 * The label the new session gets, used to find a session that already started; not for phases
+	 * that repeat in a task (see `phaseRepeatsInTask`), which always offer a new session.
+	 */
 	targetLabel: string | null
 	/** The full first message for the new session. */
 	prompt: string

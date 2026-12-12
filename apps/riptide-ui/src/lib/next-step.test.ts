@@ -1,6 +1,8 @@
 import { WORKFLOW_ACTIONS } from '@humanlayer/schemas/effect/session/workflow-progression'
 import { describe, expect, it } from 'vitest'
 
+import { rpiActionTitle } from '@/utils/rpi-handoff'
+
 import { parseNextStep, resolveNextStep } from './next-step'
 
 const suggestion = (nextStepPrompt: string, nextStepType = 'create-tdd') => [
@@ -20,7 +22,7 @@ describe('parseNextStep', () => {
 	it('names the skill, its command and the phase label the next session gets', () => {
 		const step = parseNextStep(suggestion('use the rpi:create-tdd skill for .humanlayer/tasks/app'))
 		expect(step).toMatchObject({
-			action: 'Write technical design',
+			action: rpiActionTitle('create-tdd'),
 			command: '/rpi:create-tdd',
 			targetLabel: 'rpi:design-tdd',
 		})

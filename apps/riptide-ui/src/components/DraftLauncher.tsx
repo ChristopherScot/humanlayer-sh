@@ -78,7 +78,7 @@ import { validateDirectoryExists } from '@/integrations/desktop/filesystem'
 import { captureException } from '@/integrations/sentry/sentry'
 import { getCodelayerProviderForLaunch } from '@/lib/auto-advance'
 import { isAttachedSessionsOnly } from '@/lib/daemon-version'
-import { unsavedDraftAction } from '@/lib/draft-unsaved-changes'
+import { type DraftContent, unsavedDraftAction } from '@/lib/draft-unsaved-changes'
 import { resolveEffectiveDraftWorkingDirectory } from '@/lib/draft-working-directory'
 import { logger } from '@/lib/logger'
 import { resolvePermissionsModeForSelectedModel } from '@/lib/model-permissions'
@@ -1018,16 +1018,26 @@ export function DraftLauncher({
 	// Save draft dialog state
 	const [saveDraftDialogOpen, setSaveDraftDialogOpen] = useState(false)
 
-	// Compares with the draft as it opened; the component remounts (via key) when those sources change.
-	const shouldPromptSave = useCallback((): 'auto-save' | 'prompt' | 'none' => {
-		const current = form.getValues()
+	// The draft's content as it opened and as it is now, and the way back to the first. Every field of
+	// DraftContent is read and reset here. The component remounts (via key) when the opened sources change.
+	const openedDraft = useCallback((): DraftContent => {
 		const opened = form.formState.defaultValues
-		return unsavedDraftAction(
-			{ title: current.title, text: current.text, taskId: currentTaskId() },
-			{ title: opened?.title ?? '', text: opened?.text ?? '', taskId: openedTaskId },
-			Boolean(draftId),
-		)
-	}, [form, currentTaskId, draftId, openedTaskId])
+		return { title: opened?.title ?? '', text: opened?.text ?? '', taskId: openedTaskId }
+	}, [form, openedTaskId])
+	const currentDraft = useCallback((): DraftContent => {
+		const current = form.getValues()
+		return { title: current.title, text: current.text, taskId: currentTaskId() }
+	}, [form, currentTaskId])
+	const resetToOpenedDraft = useCallback(() => {
+		form.reset()
+		setSelectedTaskId(openedTaskId)
+		setContent(initialContent)
+	}, [form, setSelectedTaskId, openedTaskId, initialContent])
+
+	const shouldPromptSave = useCallback(
+		(): 'auto-save' | 'prompt' | 'none' => unsavedDraftAction(currentDraft(), openedDraft(), Boolean(draftId)),
+		[currentDraft, openedDraft, draftId],
+	)
 
 	// Return the current permissions mode state
 	const getPermissionsMode = useCallback((): PermissionsMode => permissionsMode, [permissionsMode])
@@ -1381,9 +1391,7 @@ export function DraftLauncher({
 
 	// Back to what the draft opened with, editor included, so leaving afterwards finds nothing to save.
 	const handleDiscard = () => {
-		form.reset()
-		setSelectedTaskId(openedTaskId)
-		setContent(initialContent)
+		resetToOpenedDraft()
 		// Reset controls to their persisted defaults.
 		setPermissionsMode(storedPermissionsMode)
 		form.setValue('codingAgent', getDefaultCodingAgent())

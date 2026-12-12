@@ -1,12 +1,8 @@
-import type { SessionStatus } from '@humanlayer/schemas/effect/session/session-status'
+import { SESSION_STATUSES_TRANSITIONAL } from '@humanlayer/schemas/effect/session/session-status'
 
-/** Statuses in which the agent is starting, resuming or being interrupted: between turns, not idle. */
-const TRANSITIONAL_STATUSES: ReadonlySet<string> = new Set<SessionStatus>([
-	'launching',
-	'resuming',
-	'interrupt_requested',
-])
+const TRANSITIONAL: ReadonlySet<string> = new Set(SESSION_STATUSES_TRANSITIONAL)
 
+/** Whether a session status, as read from a synced row, is one of SESSION_STATUSES_TRANSITIONAL. */
 export function isTransitionalStatus(status: string | null | undefined): boolean {
-	return status != null && TRANSITIONAL_STATUSES.has(status)
+	return status != null && TRANSITIONAL.has(status)
 }
