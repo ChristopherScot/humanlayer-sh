@@ -42,6 +42,7 @@ import { getContextWarningThreshold, isContextWarningShown } from '@/lib/context
 import { BUNDLED_MODEL_REGISTRY, type ModelRegistry } from '@/lib/model-registry'
 import { deriveSessionHostView } from '@/lib/session-host-state'
 import { sessionStatusLabel } from '@/lib/session-status-label'
+import { isTransitionalStatus } from '@/lib/session-transitional-status'
 import { navigateToSettings } from '@/lib/settings-navigation'
 import type { MobileInputAttachment, MobileInputSubmitMode } from '@/mobile/components/pure/MobileInput'
 import type { MobileModelOption } from '@/mobile/components/pure/MobileModelSelector'
@@ -556,13 +557,8 @@ export function useMobileSessionControls({
 		session?.status === 'failed' ||
 		session?.status === 'lost'
 
-	// Transitional statuses where nothing may be dispatched (matches desktop's
-	// isTransitional in ContinueSessionInput, which also covers waiting_for_agent).
-	const isTransitionalStatus =
-		session?.status === 'launching' ||
-		session?.status === 'resuming' ||
-		session?.status === 'interrupt_requested' ||
-		session?.status === 'waiting_for_agent'
+	// Transitional statuses, where nothing may be dispatched.
+	const isTransitional = isTransitionalStatus(session?.status)
 
 	// Statuses where the server enqueues send/queue intents instead of continuing
 	// (isSessionActive server-side — launching/resuming are excluded here because
@@ -584,7 +580,7 @@ export function useMobileSessionControls({
 		if (isSubmittingContinue) return true
 		if (isHostOffline) return true
 		if (pendingUploadCount > 0) return true
-		if (isTransitionalStatus) return true
+		if (isTransitional) return true
 		if (!isQueueStatus && !isReadyForInput) return true
 		return !hasContent
 	}, [
@@ -595,7 +591,7 @@ export function useMobileSessionControls({
 		isQueueStatus,
 		isReadyForInput,
 		isSubmittingContinue,
-		isTransitionalStatus,
+		isTransitional,
 		pendingUploadCount,
 		session,
 	])
@@ -754,7 +750,7 @@ export function useMobileSessionControls({
 				toast.error('Cannot send while the session host is offline')
 				return false
 			}
-			if (isTransitionalStatus) {
+			if (isTransitional) {
 				toast.error(`Cannot send while the session is ${statusLabel?.toLowerCase() ?? 'busy'}`)
 				return false
 			}
@@ -778,7 +774,7 @@ export function useMobileSessionControls({
 			isClaudeCodeSessionIdFailure,
 			isHostOffline,
 			isQueueStatus,
-			isTransitionalStatus,
+			isTransitional,
 			session,
 			sessionActions,
 			sessionId,
@@ -805,8 +801,8 @@ export function useMobileSessionControls({
 		if (!session || !canSendPrompt) return true
 		if (isClaudeCodeSessionIdFailure) return true
 		if (isHostOffline) return true
-		return isTransitionalStatus
-	}, [canSendPrompt, isClaudeCodeSessionIdFailure, isHostOffline, isTransitionalStatus, session])
+		return isTransitional
+	}, [canSendPrompt, isClaudeCodeSessionIdFailure, isHostOffline, isTransitional, session])
 
 	return {
 		inputValue,

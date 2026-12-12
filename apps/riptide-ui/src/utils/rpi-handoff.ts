@@ -40,12 +40,17 @@ const TITLES = new Map([
 /** An RPI action as a hand-off starts it: the skill, its session label, and the instructions after the command. */
 export type RpiLaunchAction = NonNullable<ReturnType<typeof rpiLaunchAction>>
 
+/** The display title of an RPI action, by its id (`create-plan`); undefined for an unknown id. */
+export function rpiActionTitle(actionId: string): string | undefined {
+	return TITLES.get(actionId)
+}
+
 export function handoffActionTitle(action: RpiLaunchAction) {
 	if (action.id === 'implement-outline' || action.id === 'implement-plan') {
 		const phase = numberedImplementationPhase(action.instructions)
 		if (phase) return `Implement Phase ${phase}`
 	}
-	return TITLES.get(action.id) ?? action.label.title
+	return rpiActionTitle(action.id) ?? action.label.title
 }
 
 const workflowPhaseLabels = new Set<string>(RPI_SKILLS.map((skill) => skill.label.name))

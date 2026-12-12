@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
 import { describe, it } from '@effect/vitest'
-import { ConfigProvider, Effect, Layer, Ref } from 'effect'
+import { Effect, Layer, Ref } from 'effect'
 import { HttpClient, HttpClientResponse } from 'effect/http'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 
@@ -12,6 +12,7 @@ import { JWTValidator, JWTValidatorLive } from '../../src/auth/effect/jwt-valida
 import { makeProxyRuntimeConfig } from '../../src/lib/effect/proxy-runtime-config.service'
 import { createAppRuntime, makeAppLayer } from '../../src/lib/effect/runtime'
 import { createApp } from '../../src/server'
+import { isolatedConfig } from '../utils/isolated-config'
 
 const mockRows = [
 	{
@@ -141,7 +142,7 @@ describe('Hono app with injected Effect runtime', () => {
 										}),
 									),
 									Layer.provide(mockHttpClientJson(jwks)),
-									Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({}))),
+									Layer.provide(isolatedConfig()),
 								),
 							}),
 						),
@@ -483,7 +484,7 @@ describe('Hono app with injected Effect runtime', () => {
 						}),
 					),
 					Layer.provide(mockHttpClientJson(jwks)),
-					Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({}))),
+					Layer.provide(isolatedConfig()),
 				)
 				const runtime = createAppRuntime(
 					makeAppLayer({

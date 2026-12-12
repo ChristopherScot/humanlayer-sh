@@ -1,5 +1,5 @@
 import { describe, it } from '@effect/vitest'
-import { Cause, ConfigProvider, Effect, Exit, Layer } from 'effect'
+import { Cause, Effect, Exit, Layer } from 'effect'
 import { generateKeyPair, SignJWT } from 'jose'
 
 import {
@@ -12,6 +12,7 @@ import {
 } from '../../src/auth/effect/errors'
 import { JWKSCache } from '../../src/auth/effect/jwks-cache.service'
 import { JWTValidator, JWTValidatorLive } from '../../src/auth/effect/jwt-validator.service'
+import { isolatedConfig } from '../utils/isolated-config'
 
 async function makeToken(privateKey: CryptoKey, kid: string, claims: Record<string, unknown> = {}) {
 	return new SignJWT({
@@ -41,7 +42,7 @@ function validatorWith(cache: Layer.Layer<JWKSCache>, env: Record<string, string
 	return JWTValidator.pipe(
 		Effect.provide(JWTValidatorLive),
 		Effect.provide(cache),
-		Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(env))),
+		Effect.provide(isolatedConfig(env)),
 	)
 }
 

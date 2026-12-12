@@ -20,7 +20,7 @@ describe('parseNextStep', () => {
 	it('names the skill, its command and the phase label the next session gets', () => {
 		const step = parseNextStep(suggestion('use the rpi:create-tdd skill for .humanlayer/tasks/app'))
 		expect(step).toMatchObject({
-			action: 'Write the technical design',
+			action: 'Write technical design',
 			command: '/rpi:create-tdd',
 			targetLabel: 'rpi:design-tdd',
 		})

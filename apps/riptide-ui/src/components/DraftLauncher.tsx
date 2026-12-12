@@ -399,8 +399,10 @@ export function DraftLauncher({
 		return options
 	}, [sortedTasks, specificTask])
 
-	// The task the draft opened with (its saved task, or the URL's), and the one selected now. The
-	// leave guard reads the selection through currentTaskId(), since Discard resets it in the same tick.
+	// The task the draft opened with (its saved task, or the URL's), and the one selected now. It is
+	// state rather than a form field because the form's validation depends on it (a project-backed
+	// task requires a working directory). The leave guard reads it through currentTaskId(), since
+	// Discard resets it in the same tick.
 	const openedTaskId = existingDraft?.task_id ?? taskId ?? null
 	const [selectedTaskId, setSelectedTaskId, currentTaskId] = useStateWithCurrent<string | null>(openedTaskId)
 

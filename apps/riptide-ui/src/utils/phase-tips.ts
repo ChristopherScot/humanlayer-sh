@@ -46,8 +46,7 @@ export function getLatestInvokedRpiLabelFromRows(rows: ReadonlyArray<InvocationE
 			.map((row) => ({
 				eventType: row.event_type,
 				toolName: row.tool_name ?? undefined,
-				toolInputJson:
-					typeof row.tool_input_json === 'string' ? row.tool_input_json : JSON.stringify(row.tool_input_json),
+				toolInputJson: row.tool_input_json,
 				parentToolUseId: row.parent_tool_use_id ?? undefined,
 			})),
 	)

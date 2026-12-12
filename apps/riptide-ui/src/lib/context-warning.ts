@@ -35,8 +35,7 @@ export function isPastContextWarning(
 
 /**
  * Whether the session is past the context warning and its agent is idle: not running a turn and
- * not starting, resuming or being interrupted. The old UI offers "Iterate in new session" then,
- * when the caller's own permissions allow it.
+ * not starting, resuming or being interrupted.
  */
 export function isIdlePastContextWarning(
 	session:

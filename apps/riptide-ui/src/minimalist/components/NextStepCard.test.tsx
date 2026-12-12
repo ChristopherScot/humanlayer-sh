@@ -86,16 +86,16 @@ describe('NextStepCard', () => {
 
 	it('folds into a thin row for that session and opens again from it', () => {
 		const { rerender } = render(card(session('a')))
-		expect(screen.getByRole('group', { name: 'Next step' })).toHaveTextContent('Write the plan')
+		expect(screen.getByRole('group', { name: 'Next step' })).toHaveTextContent('Write plan')
 		fireEvent.click(screen.getByRole('button', { name: 'Hide next step' }))
 		expect(screen.queryByRole('group', { name: 'Next step' })).toBeNull()
-		const row = screen.getByRole('button', { name: 'Show next step: Write the plan' })
+		const row = screen.getByRole('button', { name: 'Show next step: Write plan' })
 
 		// Another session still shows its card; coming back keeps this one folded.
 		rerender(card(session('b')))
 		expect(screen.getByRole('group', { name: 'Next step' })).toBeInTheDocument()
 		rerender(card(session('a')))
-		fireEvent.click(screen.getByRole('button', { name: 'Show next step: Write the plan' }))
+		fireEvent.click(screen.getByRole('button', { name: 'Show next step: Write plan' }))
 		expect(screen.getByRole('group', { name: 'Next step' })).toBeInTheDocument()
 		expect(row.isConnected).toBe(false)
 	})
