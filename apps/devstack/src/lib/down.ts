@@ -16,7 +16,7 @@ import {
 	writeRegistry,
 	type StackRecord,
 } from './registry'
-import { retainedWorkOSResourceActions } from './workos-resources'
+import { removeWorkOSResources, type WorkOSResourcesClient } from './workos-resources'
 import { readWorkspaceConfig, removeWorkspaceConfig, writeWorkspaceConfig } from './workspace-config'
 
 export type DownOptions = {
@@ -25,6 +25,7 @@ export type DownOptions = {
 	repoRoot?: string
 	dryRun?: boolean
 	force?: boolean
+	workosClient?: WorkOSResourcesClient | null
 	onProgress?: (message: string) => void
 }
 
@@ -144,6 +145,17 @@ export async function downStack(
 			fallbackStackId: fallback?.id ?? null,
 			workosActions: [],
 		}
+		const workos = deletion.removed.workos
+		if (workos) {
+			result.workosActions = await removeWorkOSResources(options.workosClient ?? null, options.stackId, workos, {
+				dryRun: options.dryRun,
+				// An interrupted teardown can be retried with down or repaired by sync.
+				beforeFirstDelete: async () => {
+					workos.status = 'partial'
+					await writeRegistry(options.registryPath, currentRegistry)
+				},
+			})
+		}
 		if (options.dryRun) return result
 
 		const dockerEnvironment = await createDevstackDockerProcessEnvironment(options.registryPath)
@@ -155,7 +167,6 @@ export async function downStack(
 			options.onProgress?.(`Removing ${command.label} resources...`)
 			await executeCompose(command)
 		}
-		if (deletion.removed.workos) result.workosActions = retainedWorkOSResourceActions(deletion.removed.workos)
 		options.onProgress?.('Updating workspace projection...')
 		await updateWorktreeProjection(
 			deletion.removed,

@@ -164,8 +164,9 @@ export function planStackSync(intent: SyncIntent, observation: StackObservation,
 	const desired = existing && equal(existing, unchangedCandidate) ? existing : candidate
 	const actions: StackAction[] = []
 	const desiredWorkos = desired.workos
-	// Credentials can become available without any change to the registered resource snapshot.
-	const retryWorkos = inputs.workosConfigured && desiredWorkos?.status === 'unconfigured'
+	// Credentials may have become available, or an interrupted sync or down left only some registrations.
+	const retryWorkos =
+		inputs.workosConfigured && (desiredWorkos?.status === 'unconfigured' || desiredWorkos?.status === 'partial')
 	let reconcileWorkos = false
 	if (desiredWorkos) {
 		const workosChange = change(existing?.workos ?? null, desiredWorkos, retryWorkos)

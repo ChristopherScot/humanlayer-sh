@@ -1,11 +1,16 @@
-import type { WorkOSOwnedResource, WorkOSResourceKind, WorkOSResourceState } from './manifest'
+import {
+	createWorkOSResourceState,
+	type WorkOSOwnedResource,
+	type WorkOSResourceKind,
+	type WorkOSResourceState,
+} from './manifest'
 
 const RESOURCE_CONFIG = {
 	redirectUri: { path: 'redirect_uris', field: 'uri' },
 	corsOrigin: { path: 'cors_origins', field: 'origin' },
 } as const
 
-export type WorkOSRemoteResource = { id: string; value: string }
+export type WorkOSRemoteResource = { id: string; value: string; isDefault?: boolean }
 export type WorkOSFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>
 export type WorkOSClientOptions = { apiKey: string; baseUrl?: string; fetch?: WorkOSFetch }
 type ListResponse = {
@@ -44,32 +49,44 @@ export class WorkOSResourcesClient {
 			...init,
 			headers,
 		})
+		if (init.method === 'DELETE' && response.status === 404) return null
 		if (!response.ok) {
 			const body = await response.text()
 			throw new Error(`WorkOS ${init.method ?? 'GET'} ${path} failed (${response.status}): ${body.slice(0, 300)}`)
 		}
-		if (response.status === 204) return null
+		if (response.status === 204 || init.method === 'DELETE') return null
 		return response.json()
 	}
 
-	async list(kind: WorkOSResourceKind): Promise<WorkOSRemoteResource[]> {
+	async list(kind: WorkOSResourceKind, signal?: AbortSignal): Promise<WorkOSRemoteResource[]> {
 		const config = RESOURCE_CONFIG[kind]
 		const resources: WorkOSRemoteResource[] = []
 		let after: string | undefined
 		do {
 			const query = new URLSearchParams({ limit: '100' })
 			if (after) query.set('after', after)
-			const response = (await this.#request(`${config.path}?${query}`)) as ListResponse
-			for (const item of response.data ?? []) {
-				if (!item || typeof item !== 'object') continue
+			const response = (await this.#request(`${config.path}?${query}`, { signal })) as ListResponse
+			if (!Array.isArray(response.data)) throw new Error(`Invalid WorkOS ${kind} list`)
+			for (const item of response.data) {
+				if (!item || typeof item !== 'object') throw new Error(`Invalid WorkOS ${kind} record`)
 				const record = item as Record<string, unknown>
 				const id = record.id
 				const value = record[config.field]
-				if (typeof id === 'string' && typeof value === 'string') resources.push({ id, value })
+				if (typeof id !== 'string' || typeof value !== 'string')
+					throw new Error(`Invalid WorkOS ${kind} record`)
+				resources.push({
+					id,
+					value,
+					isDefault: typeof record.default === 'boolean' ? record.default : undefined,
+				})
 			}
 			after = response.list_metadata?.after ?? response.listMetadata?.after ?? undefined
 		} while (after)
 		return resources
+	}
+
+	async delete(kind: WorkOSResourceKind, id: string, signal: AbortSignal): Promise<void> {
+		await this.#request(`${RESOURCE_CONFIG[kind].path}/${encodeURIComponent(id)}`, { method: 'DELETE', signal })
 	}
 
 	async create(kind: WorkOSResourceKind, value: string): Promise<WorkOSRemoteResource> {
@@ -97,7 +114,21 @@ async function associatedResource(
 	remote: WorkOSRemoteResource,
 	source: WorkOSOwnedResource['source'],
 ): Promise<WorkOSOwnedResource> {
-	return { ...remote, source, ownershipFingerprint: await ownershipFingerprint(stackId, kind, remote.value) }
+	return {
+		id: remote.id,
+		value: remote.value,
+		source,
+		ownershipFingerprint: await ownershipFingerprint(stackId, kind, remote.value),
+	}
+}
+
+function registrations(state: WorkOSResourceState) {
+	return [
+		['redirectUri', state.callbackUri, 'redirectUri'],
+		['corsOrigin', state.corsOrigin, 'corsOriginResource'],
+		['redirectUri', state.appRedirectUri, 'appRedirectUriResource'],
+		['corsOrigin', state.appCorsOrigin, 'appCorsOriginResource'],
+	] as const
 }
 
 export async function reconcileWorkOSResources(
@@ -108,12 +139,7 @@ export async function reconcileWorkOSResources(
 	const next = structuredClone(state)
 	const details: string[] = []
 	let partial = false
-	for (const [kind, value, stateKey] of [
-		['redirectUri', state.callbackUri, 'redirectUri'],
-		['corsOrigin', state.corsOrigin, 'corsOriginResource'],
-		['redirectUri', state.appRedirectUri, 'appRedirectUriResource'],
-		['corsOrigin', state.appCorsOrigin, 'appCorsOriginResource'],
-	] as const) {
+	for (const [kind, value, stateKey] of registrations(state)) {
 		try {
 			const matches = (await client.list(kind)).filter((resource) => resource.value === value)
 			const persisted = next[stateKey]
@@ -151,7 +177,6 @@ export async function reconcileWorkOSResources(
 	if (partial) next.status = 'partial'
 	else if (details.some((detail) => detail.includes('duplicate'))) next.status = 'duplicate'
 	else if (details.some((detail) => detail.includes('foreign'))) next.status = 'foreign'
-	else if (details.some((detail) => detail.includes('stale'))) next.status = 'stale'
 	else if (next.redirectUri && next.corsOriginResource && next.appRedirectUriResource && next.appCorsOriginResource)
 		next.status = 'healthy'
 	else next.status = 'missing'
@@ -226,16 +251,52 @@ export async function inspectWorkOSResources(
 	}
 }
 
-export function retainedWorkOSResourceActions(state: WorkOSResourceState): string[] {
-	const retained = [
-		state.redirectUri,
-		state.corsOriginResource,
-		state.appRedirectUriResource,
-		state.appCorsOriginResource,
-	].filter(Boolean).length
-	return [
-		`${retained} remote resource${retained === 1 ? '' : 's'} retained (WorkOS does not support API deletion); local ownership state removed`,
-	]
+/** Never infer ownership from a localhost URL alone. A retry may see already-deleted IDs. */
+export async function removeWorkOSResources(
+	client: WorkOSResourcesClient | null,
+	stackId: string,
+	state: WorkOSResourceState,
+	options: { dryRun?: boolean; beforeFirstDelete?: () => Promise<void> } = {},
+): Promise<string[]> {
+	const actions: string[] = []
+	const lists = new Map<WorkOSResourceKind, WorkOSRemoteResource[]>()
+	let beforeFirstDelete = options.beforeFirstDelete
+	const signal = AbortSignal.timeout(10_000)
+	for (const [kind, expected, key] of registrations(createWorkOSResourceState(stackId))) {
+		const saved = state[key]
+		if (!saved) continue
+		const label = `${kind} ${expected}`
+		if (
+			saved.source !== 'created' ||
+			saved.value !== expected ||
+			saved.ownershipFingerprint !== (await ownershipFingerprint(stackId, kind, expected))
+		) {
+			actions.push(`Keep ${label} (ownership not verified)`)
+			continue
+		}
+		if (options.dryRun) {
+			actions.push(`Would delete ${label} if still owned and non-default`)
+			continue
+		}
+		if (!client) throw new Error(`Set WORKOS_API_KEY to clean up stack "${stackId}" and retry devstack down.`)
+		let resources = lists.get(kind)
+		if (!resources) {
+			resources = await client.list(kind, signal)
+			lists.set(kind, resources)
+		}
+		const remote = resources.find(({ id }) => id === saved.id)
+		if (!remote) {
+			actions.push(`Skipped ${label} (original ID absent)`)
+		} else if (remote.value !== expected || (kind === 'redirectUri' && remote.isDefault !== false)) {
+			actions.push(`Kept ${label} (changed, default or unverified)`)
+		} else {
+			await beforeFirstDelete?.()
+			beforeFirstDelete = undefined
+			await client.delete(kind, saved.id, signal)
+			actions.push(`Deleted ${label}`)
+		}
+	}
+	return actions
 }
 
 export function workOSClientFromEnv(env: NodeJS.ProcessEnv = process.env): WorkOSResourcesClient | null {
