@@ -46,7 +46,7 @@ Bash(git rev-parse --git-dir)
 
 7. **Read the appropriate final output template**:
 
-<condition if="git-dir output contains '.git/worktrees/'">
+<condition if="git-dir output contains '.git/worktrees/', or hook context says the next workflow step is /rpi:implement-plan">
 
 `Read({SKILLBASE}/references/plan_final_answer_in_worktree.md)`
 
@@ -62,6 +62,8 @@ Check out the task branch for the user, defaulting to the task slug at .humanlay
 `Read({SKILLBASE}/references/plan_final_answer.md)`
 
 </condition>
+
+Never suggest setting up a worktree when you are already in one. Never suggest it when hook context names /rpi:implement-plan as the next step either: that task implements without a worktree setup session.
 
 8. Respond following the selected template exactly. Do not include a summary or other information. Include cloud permalinks if available.
 

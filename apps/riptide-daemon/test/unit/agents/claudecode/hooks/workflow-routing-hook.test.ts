@@ -14,13 +14,13 @@ function createHookInput(skill: string): HookInput {
 }
 
 const routingCases = [
-	['outline_only', 'later', 'rpi:create-structure-outline'],
 	['outline_only', 'now', 'rpi:iterate-structure-outline'],
 	['prd_tdd', null, 'rpi:create-research'],
 	['prd_tdd', 'never', 'rpi:create-structure-outline'],
 	['rpi', 'now', 'rpi:create-plan'],
 	['rpi', 'never', 'rpi:iterate-plan'],
-	[null, null, 'rpi:create-structure-outline'],
+	['outline_only', 'now', 'rpi:create-plan'],
+	[null, 'never', 'rpi:create-structure-outline'],
 ] as const
 
 describe('createWorkflowRoutingHook', () => {
@@ -39,6 +39,8 @@ describe('createWorkflowRoutingHook', () => {
 
 	test.each([
 		['rpi', 'later', 'rpi:create-plan'],
+		['outline_only', 'later', 'rpi:create-structure-outline'],
+		[null, null, 'rpi:create-structure-outline'],
 		['rpi', null, 'rpi:create-research'],
 		['outline_only', null, 'rpi:create-research'],
 		[null, null, 'rpi:create-research'],

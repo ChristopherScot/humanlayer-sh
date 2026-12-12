@@ -83,6 +83,16 @@ describe('workflow hand-offs', () => {
 		expect(workflowRedirect('freeform', 'research', 'later')).toBeNull()
 	})
 
+	it('redirect the agent where the task sets its worktree up differently from the skill template', () => {
+		expect(workflowRedirect('rpi', 'structure', 'later')).toBeNull()
+		expect(workflowRedirect('rpi', 'structure', 'now')).toBe('implement-outline')
+		expect(workflowRedirect('rpi', 'plan', 'never')).toBe('implement-plan')
+		expect(workflowRedirect('outline_only', 'plan', 'now')).toBe('implement-plan')
+		expect(workflowRedirect('freeform', 'structure', 'never')).toBe('implement-outline')
+		expect(workflowRedirect(null, 'structure', 'now')).toBe('implement-outline')
+		expect(workflowRedirect(null, 'structure', null)).toBeNull()
+	})
+
 	it('auto-advance a phase on its switch, wherever the task ran it', () => {
 		expect(autoAdvancePolicy('prd_tdd', 'rpi:research')).toEqual({ switch: 'research', artifactType: 'research' })
 		expect(autoAdvancePolicy('freeform', 'rpi:implementation')).toEqual({
