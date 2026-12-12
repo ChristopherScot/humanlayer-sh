@@ -12,12 +12,8 @@ import { useRef } from 'react'
 import type { Control } from 'react-hook-form'
 import { useController } from 'react-hook-form'
 
-import { workflowUnavailableReason } from '@/lib/daemon-version'
-import {
-	launcherHostName,
-	type LauncherV3FormValues,
-	type LauncherV3Host,
-} from '@/modules/launcher-v3/launcher-v3-form'
+import { workflowChoice } from '@/lib/host-workflows'
+import type { LauncherV3FormValues, LauncherV3Host } from '@/modules/launcher-v3/launcher-v3-form'
 import {
 	NAMED_WORKFLOW_OPTIONS,
 	selectTaskWorkflow,
@@ -85,21 +81,22 @@ export function LauncherWorkflowControlWired({
 				</DropdownMenuLabel>
 				<DropdownMenuRadioGroup value={selectedChoice} onValueChange={select}>
 					{options.map((option) => {
-						const blocker =
-							host && option.value !== selectedChoice
-								? workflowUnavailableReason(host, launcherHostName(host), option.workflow.workflowType)
-								: null
+						const { unavailable, disabled } = workflowChoice(
+							host,
+							option.workflow.workflowType,
+							option.value === selectedChoice,
+						)
 						return (
 							<DropdownMenuRadioItem
 								key={option.value}
 								value={option.value}
-								disabled={blocker !== null}
+								disabled={disabled}
 								className="items-start py-2"
 							>
 								<span className="flex min-w-0 flex-col">
 									<span>{option.label}</span>
 									<span className="text-xs font-normal text-muted-foreground">
-										{blocker ?? option.description}
+										{unavailable ?? option.description}
 									</span>
 								</span>
 							</DropdownMenuRadioItem>

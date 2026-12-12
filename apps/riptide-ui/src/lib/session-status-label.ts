@@ -1,5 +1,6 @@
 import type { SessionStatus } from '@humanlayer/schemas/effect/session/session-status'
 
+import { hostCopyName } from '@/lib/host-state'
 import type { SessionHostState } from '@/lib/session-host-state'
 
 export const SESSION_STATUS_LABELS: Record<SessionStatus, string> = {
@@ -38,7 +39,7 @@ function isSessionStatus(status: string): status is SessionStatus {
 export function sessionStatusLabel(status: string | null | undefined, host?: SessionStatusHost | null): string | null {
 	if (!status || !isSessionStatus(status)) return null
 	if (status === 'ready_for_launch' && host) {
-		return QUEUED_LABELS[host.state](host.isLocal ? 'this device' : host.hostLabel)
+		return QUEUED_LABELS[host.state](hostCopyName(host))
 	}
 	return SESSION_STATUS_LABELS[status]
 }
