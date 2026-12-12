@@ -33,6 +33,9 @@ async function makeToken(privateKey: CryptoKey, kid: string, claims: Record<stri
 		.sign(privateKey)
 }
 
+// Tests set the email-domain policy themselves, independent of the developer's environment.
+const noEmailDomain = ConfigProvider.layer(ConfigProvider.fromUnknown({}))
+
 function firstFailure(exit: Exit.Exit<unknown, unknown>) {
 	if (Exit.isSuccess(exit)) return undefined
 	return Array.from(exit.cause.reasons.filter(Cause.isFailReason).map((reason) => reason.error))[0]
@@ -54,7 +57,11 @@ describe('JWTValidator', () => {
 				forceRefresh: Effect.void,
 			})
 
-			const validator = yield* JWTValidator.pipe(Effect.provide(JWTValidatorLive), Effect.provide(JWKSCacheTest))
+			const validator = yield* JWTValidator.pipe(
+				Effect.provide(JWTValidatorLive),
+				Effect.provide(JWKSCacheTest),
+				Effect.provide(noEmailDomain),
+			)
 			const authContext = yield* validator.validateJWT(token)
 
 			expect(authContext).toEqual({
@@ -111,7 +118,11 @@ describe('JWTValidator', () => {
 				isReady: Effect.succeed(true),
 				forceRefresh: Effect.void,
 			})
-			const validator = yield* JWTValidator.pipe(Effect.provide(JWTValidatorLive), Effect.provide(JWKSCacheTest))
+			const validator = yield* JWTValidator.pipe(
+				Effect.provide(JWTValidatorLive),
+				Effect.provide(JWKSCacheTest),
+				Effect.provide(noEmailDomain),
+			)
 
 			expect(yield* validator.validateJWT(token)).toEqual({
 				userId: 'user_123',
@@ -133,7 +144,11 @@ describe('JWTValidator', () => {
 				isReady: Effect.succeed(true),
 				forceRefresh: Effect.void,
 			})
-			const validator = yield* JWTValidator.pipe(Effect.provide(JWTValidatorLive), Effect.provide(JWKSCacheTest))
+			const validator = yield* JWTValidator.pipe(
+				Effect.provide(JWTValidatorLive),
+				Effect.provide(JWKSCacheTest),
+				Effect.provide(noEmailDomain),
+			)
 			const exit = yield* Effect.exit(validator.validateJWT('not-a-jwt'))
 
 			expect(firstFailure(exit)).toBeInstanceOf(JWTMalformedError)
@@ -154,7 +169,11 @@ describe('JWTValidator', () => {
 				isReady: Effect.succeed(true),
 				forceRefresh: Effect.void,
 			})
-			const validator = yield* JWTValidator.pipe(Effect.provide(JWTValidatorLive), Effect.provide(JWKSCacheTest))
+			const validator = yield* JWTValidator.pipe(
+				Effect.provide(JWTValidatorLive),
+				Effect.provide(JWKSCacheTest),
+				Effect.provide(noEmailDomain),
+			)
 			const exit = yield* Effect.exit(validator.validateJWT(token))
 
 			expect(firstFailure(exit)).toBeInstanceOf(JWTMissingKidError)
@@ -173,7 +192,11 @@ describe('JWTValidator', () => {
 				isReady: Effect.succeed(true),
 				forceRefresh: Effect.void,
 			})
-			const validator = yield* JWTValidator.pipe(Effect.provide(JWTValidatorLive), Effect.provide(JWKSCacheTest))
+			const validator = yield* JWTValidator.pipe(
+				Effect.provide(JWTValidatorLive),
+				Effect.provide(JWKSCacheTest),
+				Effect.provide(noEmailDomain),
+			)
 			const exit = yield* Effect.exit(validator.validateJWT(token))
 
 			expect(firstFailure(exit)).toBeInstanceOf(JWTMissingIssuerError)
@@ -191,7 +214,11 @@ describe('JWTValidator', () => {
 				isReady: Effect.succeed(true),
 				forceRefresh: Effect.void,
 			})
-			const validator = yield* JWTValidator.pipe(Effect.provide(JWTValidatorLive), Effect.provide(JWKSCacheTest))
+			const validator = yield* JWTValidator.pipe(
+				Effect.provide(JWTValidatorLive),
+				Effect.provide(JWKSCacheTest),
+				Effect.provide(noEmailDomain),
+			)
 			const exit = yield* Effect.exit(validator.validateJWT(token))
 
 			expect(firstFailure(exit)).toBeInstanceOf(JWTVerificationError)
@@ -208,7 +235,11 @@ describe('JWTValidator', () => {
 				isReady: Effect.succeed(true),
 				forceRefresh: Effect.void,
 			})
-			const validator = yield* JWTValidator.pipe(Effect.provide(JWTValidatorLive), Effect.provide(JWKSCacheTest))
+			const validator = yield* JWTValidator.pipe(
+				Effect.provide(JWTValidatorLive),
+				Effect.provide(JWKSCacheTest),
+				Effect.provide(noEmailDomain),
+			)
 			const exit = yield* Effect.exit(validator.validateJWT(token))
 
 			expect(firstFailure(exit)).toBeInstanceOf(JWTMissingInternalOrgIdError)
