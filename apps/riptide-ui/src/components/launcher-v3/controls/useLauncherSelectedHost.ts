@@ -47,6 +47,6 @@ export function useLauncherSelectedHost(control: Control<LauncherV3FormValues>):
 			row?.host_name ??
 			(isLocal ? 'This device' : hostId.substring(0, 6)),
 		isLocal,
-		capabilities: row?.capabilities ?? null,
+		daemon: row ? { capabilities: row.capabilities } : null,
 	}
 }

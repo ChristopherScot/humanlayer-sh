@@ -9,7 +9,7 @@ import { type OrgMember, useOrgMembers } from '@/hooks/useOrgMembers'
 import { type HostView, taskBranch, useHost, useProjects, useTask } from '@/minimalist/lib/data'
 import { formatAgo, shortPath, toMs } from '@/minimalist/lib/format'
 import { personName, taskPeople } from '@/minimalist/lib/people'
-import { hostWorkflowBlocker, useTaskWorkflow, workflowOption, workflowOptions } from '@/minimalist/lib/task-workflow'
+import { hostWorkflowChoice, useTaskWorkflow, workflowOption, workflowOptions } from '@/minimalist/lib/task-workflow'
 import { useCopy } from '@/minimalist/lib/use-copy'
 import { useRiptideApi } from '@/orpc/client'
 
@@ -157,14 +157,14 @@ function WorkflowDetail({ taskId, host }: { taskId: string; host: HostView | nul
 			</button>
 			<Menu anchor={anchor} open={open} onClose={() => setOpen(false)} width={300}>
 				{workflowOptions(current).map((entry) => {
-					const blocker = entry.value === current ? null : hostWorkflowBlocker(host, entry.value)
+					const { unavailable, disabled } = hostWorkflowChoice(host, entry.value, entry.value === current)
 					return (
 						<MenuItem
 							key={entry.value}
 							label={entry.label}
-							detail={blocker ?? entry.description}
+							detail={unavailable ?? entry.description}
 							checked={entry.value === current}
-							disabled={blocker !== null}
+							disabled={disabled}
 							onSelect={() => {
 								setOpen(false)
 								void change(entry.value)

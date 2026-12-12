@@ -61,7 +61,7 @@ import {
 	useSmallTaskAutoAdvance,
 	useTaskSize,
 } from '@/minimalist/lib/task-size'
-import { hostWorkflowBlocker } from '@/minimalist/lib/task-workflow'
+import { hostWorkflowChoice } from '@/minimalist/lib/task-workflow'
 import { githubFullName, type Ticket, type TicketProvider, ticketLabel } from '@/minimalist/lib/tickets'
 import { useUi } from '@/minimalist/lib/ui-state'
 import { useAttachments } from '@/minimalist/lib/use-attachments'
@@ -252,7 +252,7 @@ export function NewTask({
 	)
 		blocker = 'Choose a task with a workspace or directory'
 	else if (host && moved && directoryTask && !sessionDirectory) blocker = `Choose a directory on ${host.name}`
-	else blocker ??= hostWorkflowBlocker(host, launchWorkflowType)
+	else blocker ??= hostWorkflowChoice(host, launchWorkflowType, true).unavailable
 
 	const launch = async () => {
 		if (
@@ -635,14 +635,18 @@ function TaskSizePicker({
 			</button>
 			<Menu anchor={anchor} open={open} onClose={() => setOpen(false)} placement="above-end" width={300}>
 				{TASK_SIZES.map((option) => {
-					const blocker = hostWorkflowBlocker(host, option.workflow.workflowType)
+					const { unavailable, disabled } = hostWorkflowChoice(
+						host,
+						option.workflow.workflowType,
+						option.value === size,
+					)
 					return (
 						<MenuItem
 							key={option.value}
 							label={option.label}
-							detail={blocker ?? option.description}
+							detail={unavailable ?? option.description}
 							checked={option.value === size}
-							disabled={blocker !== null && option.value !== size}
+							disabled={disabled}
 							onSelect={() => {
 								onPick(option.value)
 								setOpen(false)

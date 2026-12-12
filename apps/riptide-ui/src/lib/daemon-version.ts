@@ -80,12 +80,3 @@ export function hostRunsWorkflow(host: Pick<OnlineHost, 'capabilities'>, workflo
 	if (reported.length === 0) return WORKFLOWS_BEFORE_REPORTING.has(workflow)
 	return reported.includes(workflowCapability(workflow))
 }
-
-/** Why the host can't run the workflow, as an instruction; null when it can. */
-export function workflowUnavailableReason(
-	host: Pick<OnlineHost, 'capabilities'>,
-	hostName: string,
-	workflow: TaskWorkflowType,
-): string | null {
-	return hostRunsWorkflow(host, workflow) ? null : `Update the daemon on ${hostName} to use this workflow`
-}

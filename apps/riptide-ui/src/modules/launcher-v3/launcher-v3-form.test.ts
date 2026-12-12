@@ -22,7 +22,7 @@ function host(overrides: Partial<LauncherV3Host>): LauncherV3Host {
 		registered: true,
 		hostLabel: 'Build box',
 		isLocal: false,
-		capabilities: null,
+		daemon: { capabilities: null },
 		...overrides,
 	}
 }
@@ -79,12 +79,20 @@ describe('getLaunchReadiness workflow checks', () => {
 	const technicalDesign = { ...readyValues, workflowType: 'technical_design' as const }
 
 	test("a host whose daemon can't run the workflow blocks the launch", () => {
-		const blocked = getLaunchReadiness(technicalDesign, host({ capabilities: ['workflow:freeform'] }))
+		const blocked = getLaunchReadiness(technicalDesign, host({ daemon: { capabilities: ['workflow:freeform'] } }))
 		expect(blocked.blockedReason?.code).toBe('workflow-unavailable')
 	})
 
+	test('a host no daemon has reported from is left to the host checks', () => {
+		const unknown = getLaunchReadiness(technicalDesign, host({ registered: false, daemon: null }))
+		expect(unknown.blockedReason?.code).not.toBe('workflow-unavailable')
+	})
+
 	test('a host whose daemon reports the workflow can take the launch', () => {
-		const ready = getLaunchReadiness(technicalDesign, host({ capabilities: ['workflow:technical_design'] }))
+		const ready = getLaunchReadiness(
+			technicalDesign,
+			host({ daemon: { capabilities: ['workflow:technical_design'] } }),
+		)
 		expect(ready.blockedReason?.code).not.toBe('workflow-unavailable')
 	})
 })

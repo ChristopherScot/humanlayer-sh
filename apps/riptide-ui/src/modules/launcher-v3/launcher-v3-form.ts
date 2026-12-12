@@ -16,8 +16,8 @@ import { PERMISSION_MODES } from '@humanlayer/ui/constants/permission-modes'
 import type { Content, JSONContent } from '@tiptap/core'
 import * as z from 'zod'
 
-import { workflowUnavailableReason } from '@/lib/daemon-version'
 import { describeHostLaunchBlocker, type HostLaunchTarget } from '@/lib/host-state'
+import { workflowUnavailableReason } from '@/lib/host-workflows'
 import { truncateTaskSlug } from '@/lib/task-slug'
 import { getTextFromContent } from '@/utils/tiptap-content'
 
@@ -258,21 +258,16 @@ export type LauncherV3LaunchReadiness =
 	| { canLaunch: true; blockedReason: null }
 	| { canLaunch: false; blockedReason: LauncherV3LaunchBlocker }
 
-/** The host a launch goes to, with the capabilities its daemon reports. */
-export type LauncherV3Host = HostLaunchTarget & Pick<OnlineHost, 'capabilities'>
+/** The host a launch goes to, with what its daemon last reported (null before any report). */
+export type LauncherV3Host = HostLaunchTarget & { daemon: Pick<OnlineHost, 'capabilities'> | null }
 
 /** Why the host's daemon can't run the chosen workflow, so the launch waits for an update. */
 function getWorkflowLaunchBlocker(
 	workflowType: ResolvedTaskWorkflowType,
 	host: LauncherV3Host | null,
 ): LauncherV3LaunchBlocker | null {
-	const reason = host && workflowUnavailableReason(host, launcherHostName(host), workflowType)
+	const reason = workflowUnavailableReason(host, workflowType)
 	return reason ? { code: 'workflow-unavailable', label: reason } : null
-}
-
-/** How launch copy names the host. */
-export function launcherHostName(host: HostLaunchTarget) {
-	return host.isLocal ? 'this device' : host.hostLabel
 }
 
 function getHostLaunchBlocker(
