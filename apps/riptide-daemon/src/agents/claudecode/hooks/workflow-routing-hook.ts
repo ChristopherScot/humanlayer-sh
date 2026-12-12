@@ -36,7 +36,7 @@ export function getWorkflowRoutingContext(
  * implementation when the task sets no worktree up.
  */
 function redirectContext(next: string) {
-	return `${nextStepHint(next)}, not the step named in the skill's final answer template.
+	return `${nextStepHint(next)}. If the skill's final answer template names a different step, suggest this one instead.
 - When you finish the skill's work, suggest /rpi:${next} as the next step.
 - If the user asks for more changes after that, describe them without repeating the next step.
 - If the user asks what to do next, give this next step.
