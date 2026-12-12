@@ -10,10 +10,11 @@ import { useSync } from '@/components/providers/SyncProvider'
 import { useTaskSettings } from '@/hooks/useTaskSettings'
 import { captureException } from '@/integrations/sentry/sentry'
 import { AUTO_ADVANCE_FIELD_TO_SETTINGS_KEY, autoAdvanceTransition } from '@/lib/auto-advance-policy'
+import { canIterateInNewSession, shouldOfferIterateInNewSession } from '@/lib/iterate-in-new-session'
 import { ITERATE_DIALOG_SILENCED_KEY } from '@/lib/preferences'
 import { useRiptideApi } from '@/orpc/client'
 import { getLatestInvokedRpiLabel } from '@/utils/phase-tips'
-import { handoffDraftSearch, hasIterationPhase, iterationHandoff } from '@/utils/rpi-handoff'
+import { handoffDraftSearch, iterationHandoff } from '@/utils/rpi-handoff'
 
 import type { SessionDetailSession } from './useSessionDetailData'
 
@@ -120,7 +121,8 @@ export function useSessionAutoAdvance({
 		return iterationHandoff(session.labels, getLatestInvokedRpiLabel(events))
 	}, [session?.task_id, session?.labels, events])
 
-	const canIterate = Boolean(session?.task_id && (iterateSlashCommand || hasIterationPhase(session.labels)))
+	const canIterate = canIterateInNewSession(session, iterateSlashCommand)
+	const shouldOfferIterate = shouldOfferIterateInNewSession(session, iterateSlashCommand)
 
 	// Handle auto-advance toggle — uses config to determine which flag to toggle
 	const handleAutoAdvanceToggle = useCallback(() => {
@@ -186,6 +188,7 @@ export function useSessionAutoAdvance({
 		autoAdvanceConfig,
 		isAutoAdvanceEnabled,
 		canIterate,
+		shouldOfferIterate,
 		iterateSlashCommand,
 		handleAutoAdvanceToggle,
 		iterateDialogOpen,

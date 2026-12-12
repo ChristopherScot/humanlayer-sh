@@ -28,7 +28,6 @@ import { useFocusStore } from '@/hooks/stores/focusStore'
 import { useSettingsStore } from '@/hooks/stores/settingsStore'
 import { useApprovalActions } from '@/hooks/useApprovalActions'
 import { hotkeysCatalog } from '@/hotkeysCatalog'
-import { isIdlePastContextWarning } from '@/lib/context-warning'
 import { openWorkingDirectoryInEditor } from '@/lib/file-opener'
 import { isTransitionalStatus } from '@/lib/session-transitional-status'
 import { isDesktop } from '@/lib/utils'
@@ -91,8 +90,13 @@ export function useSessionHotkeys({
 
 	const { isColocated } = host
 	const { bypassDialogOpen, handleBypassPermissions, handleAutoAcceptToggle } = permissionControls
-	const { isAutoAdvanceEnabled, autoAdvanceConfig, canIterate, handleAutoAdvanceToggle, handleIterateInNewSession } =
-		autoAdvance
+	const {
+		isAutoAdvanceEnabled,
+		autoAdvanceConfig,
+		shouldOfferIterate,
+		handleAutoAdvanceToggle,
+		handleIterateInNewSession,
+	} = autoAdvance
 	const {
 		siblingSessionId,
 		handleNavigateToSibling,
@@ -627,18 +631,11 @@ export function useSessionHotkeys({
 		},
 		{
 			scopes: [HOTKEY_SCOPES.SESSION_DETAIL, HOTKEY_SCOPES.ARTIFACT_PANEL],
-			enabled: canIterate && isIdlePastContextWarning(session),
+			enabled: shouldOfferIterate,
 			enableOnFormTags: true,
 			enableOnContentEditable: true,
 		},
-		[
-			canIterate,
-			session?.context_window_tokens,
-			session?.provider,
-			session?.model,
-			session?.status,
-			handleIterateInNewSession,
-		],
+		[shouldOfferIterate, handleIterateInNewSession],
 	)
 
 	// s / shift+s to close artifact viewer and return to sidebar. Includes the

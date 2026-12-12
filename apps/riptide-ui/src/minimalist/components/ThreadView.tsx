@@ -8,7 +8,7 @@ import { useSharedResponseOptions } from '@/hooks/session-detail/use-response-ed
 import { useSettingsStore } from '@/hooks/stores/settingsStore'
 import { useUnreadStore } from '@/hooks/stores/unreadStore'
 import { useBrowserAuth } from '@/hooks/use-browser-auth'
-import { isIdlePastContextWarning } from '@/lib/context-warning'
+import { shouldOfferIterateInNewSession } from '@/lib/iterate-in-new-session'
 import { AskCard } from '@/minimalist/components/AskCard'
 import { WiredUserAvatar } from '@/minimalist/components/Avatar'
 import { ForkDialog, HandoffDialog } from '@/minimalist/components/BranchDialogs'
@@ -46,7 +46,7 @@ import { useAttachments } from '@/minimalist/lib/use-attachments'
 import { useStickToBottom } from '@/minimalist/lib/use-stick-to-bottom'
 import { useRiptideApi } from '@/orpc/client'
 import { getLatestInvokedRpiLabelFromRows } from '@/utils/phase-tips'
-import { handoffDraftSearch, hasIterationPhase, iterationHandoff } from '@/utils/rpi-handoff'
+import { handoffDraftSearch, iterationHandoff } from '@/utils/rpi-handoff'
 
 /** One session's thread, with its task's other sessions in the chapter menu. Everything derives from the id. */
 export function ThreadView({
@@ -276,8 +276,7 @@ export function ThreadView({
 					!settingUp &&
 					pendingApprovals.length === 0 &&
 					!hostOffline &&
-					isIdlePastContextWarning(session) &&
-					(iterateCommand || hasIterationPhase(session.labels)) ? (
+					shouldOfferIterateInNewSession(session, iterateCommand) ? (
 						<button
 							type="button"
 							className="btn quiet"

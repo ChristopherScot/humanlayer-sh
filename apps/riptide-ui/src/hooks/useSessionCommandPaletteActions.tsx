@@ -34,7 +34,6 @@ import { useKeybindingDisplays } from '@/hooks/useKeybindingDisplays'
 import { useSelectedArtifactCommentActions } from '@/hooks/useSelectedArtifactCommentActions'
 import { hotkeysCatalog } from '@/hotkeysCatalog'
 import type { ArtifactViewerMode } from '@/lib/artifact-viewer-mode'
-import { isIdlePastContextWarning } from '@/lib/context-warning'
 import { openWorkingDirectoryInEditor } from '@/lib/file-opener'
 import { isDesktop } from '@/lib/utils'
 import { copySessionDeepLink, copyTaskDeepLink } from '@/utils/sharing-links'
@@ -117,8 +116,13 @@ export function useSessionCommandPaletteActions({
 	const keybindingDisplays = useKeybindingDisplays()
 	const { isColocated } = host
 	const { handleBypassPermissions, handleAutoAcceptToggle } = permissionControls
-	const { isAutoAdvanceEnabled, autoAdvanceConfig, canIterate, handleAutoAdvanceToggle, handleIterateInNewSession } =
-		autoAdvance
+	const {
+		isAutoAdvanceEnabled,
+		autoAdvanceConfig,
+		shouldOfferIterate,
+		handleAutoAdvanceToggle,
+		handleIterateInNewSession,
+	} = autoAdvance
 	const { isForkMode, userMessageCount, handleEnterForkMode } = fork
 	const { handleInterrupt } = sendControls
 	const {
@@ -329,7 +333,7 @@ export function useSessionCommandPaletteActions({
 		label: 'Iterate in New Session',
 		icon: IterationCw,
 		shortcut: hotkeysCatalog.sessionDetail.shortcuts.iterate.display,
-		enabled: canManageSession && canIterate && isIdlePastContextWarning(session),
+		enabled: canManageSession && shouldOfferIterate,
 		onSelect: handleIterateInNewSession,
 	})
 
