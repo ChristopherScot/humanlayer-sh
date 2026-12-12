@@ -1,7 +1,8 @@
 import logger from '@/logger'
 
 import { GRACEFUL_SHUTDOWN_TIMEOUT_MS } from '../lifecycle/shutdown-deadline'
-import watchdogPath from './orphan-watchdog.js' with { type: 'file' }
+import { parseBundledFilePath } from '../plugins/bundled-file'
+import watchdogFile from './orphan-watchdog.js' with { type: 'file' }
 
 export const ORPHAN_CHECK_INTERVAL_MS = 5_000
 
@@ -12,7 +13,7 @@ export function startOrphanDetection(onOrphaned: () => void): () => void {
 		return () => {}
 	}
 
-	const watchdog = new Worker(watchdogPath, { ref: false, smol: true })
+	const watchdog = new Worker(parseBundledFilePath(watchdogFile), { ref: false, smol: true })
 	watchdog.addEventListener('message', () => {
 		logger.warn({ originalPpid, currentPpid: process.ppid }, 'Parent process died, daemon is orphaned')
 		onOrphaned()

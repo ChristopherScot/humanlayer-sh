@@ -17,6 +17,20 @@ export function getContextWarningThreshold(provider?: string | null, model?: str
 		: CONTEXT_WARNING_TOKEN_THRESHOLD
 }
 
+/**
+ * Whether a session has used enough of its context window that continuing in a new session is worth
+ * offering. The threshold is the same one the context warning uses.
+ */
+export function isPastContextWarning(
+	session:
+		| { context_window_tokens?: number | null; provider?: string | null; model?: string | null }
+		| null
+		| undefined,
+): boolean {
+	const tokens = session?.context_window_tokens
+	return tokens != null && tokens >= getContextWarningThreshold(session?.provider, session?.model)
+}
+
 export const CONTEXT_WARNING_HIDE_MS = 7 * 24 * 60 * 60 * 1000
 
 export function isContextWarningShown(

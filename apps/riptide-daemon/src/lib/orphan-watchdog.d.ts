@@ -1,3 +1,4 @@
-// orphan-detection.ts imports this worker with `{ type: 'file' }`, so the default export is the file's path.
-declare const watchdogPath: string
-export default watchdogPath
+// The CLI typechecks orphan-detection.ts without allowJs, so this worker needs a declaration.
+// Its value depends on the import attribute (a file path with `{ type: 'file' }`), so callers decode it.
+declare const watchdog: unknown
+export default watchdog

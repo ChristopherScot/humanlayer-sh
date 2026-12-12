@@ -257,7 +257,7 @@ describe('offline host', () => {
 	})
 })
 
-it('offers a fresh session for context pressure without prompting at 9 percent', () => {
+it('offers a fresh session only past the context warning threshold', () => {
 	const report = (tokens: number) =>
 		useSessionThread.mockReturnValue({
 			session: {

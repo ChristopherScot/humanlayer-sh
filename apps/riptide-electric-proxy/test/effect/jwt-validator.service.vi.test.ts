@@ -1,7 +1,6 @@
 import { describe, it } from '@effect/vitest'
 import { Cause, Effect, Exit, Layer } from 'effect'
 import { generateKeyPair, SignJWT } from 'jose'
-import { vi } from 'vitest'
 
 import {
 	JWKSKeyNotFoundError,
@@ -13,6 +12,7 @@ import {
 } from '../../src/auth/effect/errors'
 import { JWKSCache } from '../../src/auth/effect/jwks-cache.service'
 import { JWTValidator, JWTValidatorLive } from '../../src/auth/effect/jwt-validator.service'
+import { isolatedConfig } from '../utils/isolated-config'
 
 async function makeToken(privateKey: CryptoKey, kid: string, claims: Record<string, unknown> = {}) {
 	return new SignJWT({
@@ -32,6 +32,18 @@ async function makeToken(privateKey: CryptoKey, kid: string, claims: Record<stri
 		.setIssuedAt()
 		.setExpirationTime('5 minutes')
 		.sign(privateKey)
+}
+
+/**
+ * The validator over a given key cache. Tests set the email-domain policy through `env`, so they
+ * don't depend on the developer's environment.
+ */
+function validatorWith(cache: Layer.Layer<JWKSCache>, env: Record<string, string> = {}) {
+	return JWTValidator.pipe(
+		Effect.provide(JWTValidatorLive),
+		Effect.provide(cache),
+		Effect.provide(isolatedConfig(env)),
+	)
 }
 
 function firstFailure(exit: Exit.Exit<unknown, unknown>) {
@@ -55,7 +67,7 @@ describe('JWTValidator', () => {
 				forceRefresh: Effect.void,
 			})
 
-			const validator = yield* JWTValidator.pipe(Effect.provide(JWTValidatorLive), Effect.provide(JWKSCacheTest))
+			const validator = yield* validatorWith(JWKSCacheTest)
 			const authContext = yield* validator.validateJWT(token)
 
 			expect(authContext).toEqual({
@@ -71,7 +83,7 @@ describe('JWTValidator', () => {
 		}),
 	)
 
-	it.effect('rechecks the required email domain on each validation', ({ expect }) =>
+	it.effect('rejects tokens outside the required email domain', ({ expect }) =>
 		Effect.gen(function* () {
 			const { publicKey, privateKey } = yield* Effect.promise(() => generateKeyPair('RS256'))
 			const token = yield* Effect.promise(() => makeToken(privateKey, 'test-kid'))
@@ -80,17 +92,10 @@ describe('JWTValidator', () => {
 				isReady: Effect.succeed(true),
 				forceRefresh: Effect.void,
 			})
-			const validator = yield* JWTValidator.pipe(Effect.provide(JWTValidatorLive), Effect.provide(cache))
-			try {
-				vi.stubEnv('WORKOS_REQUIRED_EMAIL_DOMAIN', undefined)
-				expect((yield* validator.validateJWT(token)).userId).toBe('user_123')
-				vi.stubEnv('WORKOS_REQUIRED_EMAIL_DOMAIN', 'example.test')
-				expect(firstFailure(yield* Effect.exit(validator.validateJWT(token)))).toBeInstanceOf(
-					JWTVerificationError,
-				)
-			} finally {
-				vi.unstubAllEnvs()
-			}
+			const open = yield* validatorWith(cache)
+			expect((yield* open.validateJWT(token)).userId).toBe('user_123')
+			const restricted = yield* validatorWith(cache, { WORKOS_REQUIRED_EMAIL_DOMAIN: 'example.test' })
+			expect(firstFailure(yield* Effect.exit(restricted.validateJWT(token)))).toBeInstanceOf(JWTVerificationError)
 		}),
 	)
 
@@ -113,7 +118,7 @@ describe('JWTValidator', () => {
 				isReady: Effect.succeed(true),
 				forceRefresh: Effect.void,
 			})
-			const validator = yield* JWTValidator.pipe(Effect.provide(JWTValidatorLive), Effect.provide(JWKSCacheTest))
+			const validator = yield* validatorWith(JWKSCacheTest)
 
 			expect(yield* validator.validateJWT(token)).toEqual({
 				userId: 'user_123',
@@ -135,7 +140,7 @@ describe('JWTValidator', () => {
 				isReady: Effect.succeed(true),
 				forceRefresh: Effect.void,
 			})
-			const validator = yield* JWTValidator.pipe(Effect.provide(JWTValidatorLive), Effect.provide(JWKSCacheTest))
+			const validator = yield* validatorWith(JWKSCacheTest)
 			const exit = yield* Effect.exit(validator.validateJWT('not-a-jwt'))
 
 			expect(firstFailure(exit)).toBeInstanceOf(JWTMalformedError)
@@ -156,7 +161,7 @@ describe('JWTValidator', () => {
 				isReady: Effect.succeed(true),
 				forceRefresh: Effect.void,
 			})
-			const validator = yield* JWTValidator.pipe(Effect.provide(JWTValidatorLive), Effect.provide(JWKSCacheTest))
+			const validator = yield* validatorWith(JWKSCacheTest)
 			const exit = yield* Effect.exit(validator.validateJWT(token))
 
 			expect(firstFailure(exit)).toBeInstanceOf(JWTMissingKidError)
@@ -175,7 +180,7 @@ describe('JWTValidator', () => {
 				isReady: Effect.succeed(true),
 				forceRefresh: Effect.void,
 			})
-			const validator = yield* JWTValidator.pipe(Effect.provide(JWTValidatorLive), Effect.provide(JWKSCacheTest))
+			const validator = yield* validatorWith(JWKSCacheTest)
 			const exit = yield* Effect.exit(validator.validateJWT(token))
 
 			expect(firstFailure(exit)).toBeInstanceOf(JWTMissingIssuerError)
@@ -193,7 +198,7 @@ describe('JWTValidator', () => {
 				isReady: Effect.succeed(true),
 				forceRefresh: Effect.void,
 			})
-			const validator = yield* JWTValidator.pipe(Effect.provide(JWTValidatorLive), Effect.provide(JWKSCacheTest))
+			const validator = yield* validatorWith(JWKSCacheTest)
 			const exit = yield* Effect.exit(validator.validateJWT(token))
 
 			expect(firstFailure(exit)).toBeInstanceOf(JWTVerificationError)
@@ -210,7 +215,7 @@ describe('JWTValidator', () => {
 				isReady: Effect.succeed(true),
 				forceRefresh: Effect.void,
 			})
-			const validator = yield* JWTValidator.pipe(Effect.provide(JWTValidatorLive), Effect.provide(JWKSCacheTest))
+			const validator = yield* validatorWith(JWKSCacheTest)
 			const exit = yield* Effect.exit(validator.validateJWT(token))
 
 			expect(firstFailure(exit)).toBeInstanceOf(JWTMissingInternalOrgIdError)

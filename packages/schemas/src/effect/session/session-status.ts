@@ -34,5 +34,12 @@ export const SESSION_STATUSES_AWAITING_LAUNCH = [
 export const SessionStatusAwaitingLaunch = Schema.Literals(SESSION_STATUSES_AWAITING_LAUNCH)
 export type SessionStatusAwaitingLaunch = typeof SessionStatusAwaitingLaunch.Type
 
+/** Statuses in which the agent is starting, resuming or being interrupted: between turns, not idle. */
+export const SESSION_STATUSES_TRANSITIONAL = [
+	'launching',
+	'resuming',
+	'interrupt_requested',
+] as const satisfies readonly SessionStatus[]
+
 export const isSessionStatusAwaitingLaunch: (status: SessionStatus) => status is SessionStatusAwaitingLaunch =
 	Schema.is(SessionStatusAwaitingLaunch)

@@ -28,8 +28,8 @@ import { useFocusStore } from '@/hooks/stores/focusStore'
 import { useSettingsStore } from '@/hooks/stores/settingsStore'
 import { useApprovalActions } from '@/hooks/useApprovalActions'
 import { hotkeysCatalog } from '@/hotkeysCatalog'
-import { getContextWarningThreshold } from '@/lib/context-warning'
 import { openWorkingDirectoryInEditor } from '@/lib/file-opener'
+import { isTransitionalStatus } from '@/lib/session-transitional-status'
 import { isDesktop } from '@/lib/utils'
 import { copySessionDeepLink } from '@/utils/sharing-links'
 
@@ -90,8 +90,13 @@ export function useSessionHotkeys({
 
 	const { isColocated } = host
 	const { bypassDialogOpen, handleBypassPermissions, handleAutoAcceptToggle } = permissionControls
-	const { isAutoAdvanceEnabled, autoAdvanceConfig, canIterate, handleAutoAdvanceToggle, handleIterateInNewSession } =
-		autoAdvance
+	const {
+		isAutoAdvanceEnabled,
+		autoAdvanceConfig,
+		shouldOfferIterate,
+		handleAutoAdvanceToggle,
+		handleIterateInNewSession,
+	} = autoAdvance
 	const {
 		siblingSessionId,
 		handleNavigateToSibling,
@@ -544,9 +549,7 @@ export function useSessionHotkeys({
 			e.preventDefault()
 			const isRunning = session?.status === 'running'
 			const isNeedsApproval = session?.status === 'needs_approval'
-			const isTransitional = ['launching', 'interrupt_requested', 'waiting_for_agent', 'resuming'].includes(
-				session?.status ?? '',
-			)
+			const isTransitional = isTransitionalStatus(session?.status)
 
 			if (isRunning || isNeedsApproval) {
 				// Session is running - interrupt it
@@ -628,23 +631,11 @@ export function useSessionHotkeys({
 		},
 		{
 			scopes: [HOTKEY_SCOPES.SESSION_DETAIL, HOTKEY_SCOPES.ARTIFACT_PANEL],
-			enabled:
-				canIterate &&
-				session?.context_window_tokens != null &&
-				session.context_window_tokens >= getContextWarningThreshold(session?.provider, session?.model) &&
-				session?.status !== 'running' &&
-				!['launching', 'interrupt_requested', 'waiting_for_agent', 'resuming'].includes(session?.status ?? ''),
+			enabled: shouldOfferIterate,
 			enableOnFormTags: true,
 			enableOnContentEditable: true,
 		},
-		[
-			canIterate,
-			session?.context_window_tokens,
-			session?.provider,
-			session?.model,
-			session?.status,
-			handleIterateInNewSession,
-		],
+		[shouldOfferIterate, handleIterateInNewSession],
 	)
 
 	// s / shift+s to close artifact viewer and return to sidebar. Includes the

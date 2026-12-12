@@ -288,8 +288,16 @@ function phasePolicy(phase: WorkflowPhase | undefined) {
 	return phase?.autoAdvance ? { switch: phase.autoAdvance, artifactType: phase.artifactType ?? null } : null
 }
 
+/**
+ * The action that follows the phase with session label `label` (for example `rpi:structure`), or null
+ * at the end of the workflow or for a label that is not an RPI phase.
+ */
+export function nextPhaseAction(workflow: string, label: string, worktreeTiming: string | null) {
+	const next = label.startsWith('rpi:') ? expectedRpiNextAction(workflow, label.slice(4), worktreeTiming) : null
+	return next ? rpiAction(`rpi:${next}`) : null
+}
+
 /** The label of the session a phase hands off to, or null at the end of the workflow. */
 export function nextPhaseLabel(workflow: string, label: string, worktreeTiming: string | null) {
-	const next = label.startsWith('rpi:') ? expectedRpiNextAction(workflow, label.slice(4), worktreeTiming) : null
-	return next ? (rpiAction(`rpi:${next}`)?.label.name ?? null) : null
+	return nextPhaseAction(workflow, label, worktreeTiming)?.label.name ?? null
 }
