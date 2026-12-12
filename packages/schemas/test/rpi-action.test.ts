@@ -5,7 +5,7 @@ import {
 	rpiLaunchAction,
 	usesSinglePhaseImplementation,
 } from '../src/effect/session/rpi-action'
-import { expectedRpiNextAction } from '../src/effect/session/workflow-progression'
+import { expectedRpiNextAction, rpiNextActions } from '../src/effect/session/workflow-progression'
 
 describe('RPI launch actions', () => {
 	it('resolves the exact action and label from an explicit leading command or skill instruction', () => {
@@ -36,6 +36,13 @@ describe('RPI launch actions', () => {
 		expect(expectedRpiNextAction('outline_only', 'structure', 'later')).toBe('setup-worktree')
 		expect(expectedRpiNextAction('outline_only', 'worktree-setup', 'later')).toBe('implement-outline')
 		expect(expectedRpiNextAction('rpi', 'worktree-setup', 'later')).toBe('implement-plan')
+	})
+
+	it('lets a phase pull request hand back to the next phase', () => {
+		expect(rpiNextActions('outline_only', 'implementation', 'now')).toEqual(['describe-pr'])
+		expect(rpiNextActions('outline_only', 'describe-pr', 'now')).toEqual(['implement-outline'])
+		expect(rpiNextActions('rpi', 'describe-pr', 'later')).toEqual(['implement-plan', 'implement-outline'])
+		expect(expectedRpiNextAction('outline_only', 'describe-pr', 'now')).toBeNull()
 	})
 
 	it('identifies a scoped implementation regardless of title', () => {

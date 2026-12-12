@@ -106,9 +106,18 @@ describe('resolveNextStep', () => {
 		})
 	})
 
-	it('offers no workflow step while the session is busy, has approvals waiting, or is implementing', () => {
+	it('offers no workflow step while the session is busy or has approvals waiting', () => {
 		expect(resolve({ ...finished, status: 'running' })).toBeNull()
 		expect(resolve(finished, true)).toBeNull()
-		expect(resolve({ ...finished, labels: [{ name: 'rpi:implementation', title: 'implementation' }] })).toBeNull()
+	})
+
+	it('offers the pull request after an implementation session', () => {
+		expect(
+			resolve({ ...finished, labels: [{ name: 'rpi:implementation', title: 'implementation' }] }),
+		).toMatchObject({
+			source: 'workflow',
+			command: '/rpi:describe-pr',
+			targetLabel: 'rpi:describe-pr',
+		})
 	})
 })

@@ -52,12 +52,15 @@ const workflowPhaseLabels = new Set<string>(RPI_SKILLS.map((skill) => skill.labe
 
 const iterationPhaseLabels = new Set(Object.keys(PHASE_LABEL_TO_ITERATE_SLASH_COMMAND))
 
-/** Implementation runs once per outline or plan phase, so a task can hold several implementation sessions. */
-const REPEATING_PHASE_LABEL = 'rpi:implementation'
+/**
+ * Implementation and its pull request run once per outline or plan phase, so a task can hold several
+ * sessions with these labels, and an existing one doesn't mean the next phase already started.
+ */
+const REPEATING_PHASE_LABELS = new Set(['rpi:implementation', 'rpi:describe-pr'])
 
 /** Whether a task may hold more than one session with this phase label. */
 export function phaseRepeatsInTask(label: string) {
-	return label === REPEATING_PHASE_LABEL
+	return REPEATING_PHASE_LABELS.has(label)
 }
 
 /**
@@ -153,15 +156,15 @@ export function firstFoundNextStep(raw: unknown) {
 
 /**
  * The workflow's next action after the phase with label `phaseLabel`, offered when the agent ended
- * without suggesting one. Null for a session with no phase, for implementation (which repeats, so
- * finishing one session doesn't end the phase), for unstructured workflows, and at the workflow's end.
+ * without suggesting one. Null for a session with no phase, for unstructured workflows, and at the
+ * workflow's end.
  */
 export function manualDraftAdvance(
 	phaseLabel: string | null,
 	workflow: TaskWorkflowType,
 	worktreeTiming: string | null,
 ): RpiLaunchAction | null {
-	if (!phaseLabel || phaseRepeatsInTask(phaseLabel) || !isStructuredTaskWorkflow(workflow)) return null
+	if (!phaseLabel || !isStructuredTaskWorkflow(workflow)) return null
 	const action = nextPhaseAction(workflow, phaseLabel, worktreeTiming)
 	return action ? { ...action, instructions: '' } : null
 }

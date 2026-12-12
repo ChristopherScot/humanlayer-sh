@@ -3,13 +3,7 @@ import type { Task } from '@humanlayer/db/tables/tasks'
 import { RPI_SKILLS } from '@humanlayer/ui/constants/rpi-skills'
 
 import { useExistingSessionForNextStep } from '@/hooks/live-queries/useExistingSessionForNextStep'
-import {
-	firstFoundNextStep,
-	handoffActionTitle,
-	manualDraftAdvance,
-	phaseRepeatsInTask,
-	workflowHandoffLabel,
-} from '@/utils/rpi-handoff'
+import { firstFoundNextStep, handoffActionTitle, manualDraftAdvance, workflowHandoffLabel } from '@/utils/rpi-handoff'
 
 export type NextStep = {
 	/**
@@ -51,7 +45,7 @@ const ACTIONS = {
 	'implement-plan': 'Implement the plan',
 	'implement-outline': 'Implement the outline',
 	'iterate-implementation': 'Revise the implementation',
-	'describe-pr': 'Describe the pull request',
+	'describe-pr': 'Prepare pull request',
 }
 
 /** The next step the agent suggested at the end of a session, or null. */
@@ -134,13 +128,12 @@ export function useNextStep(input: NextStepInput & { session: Pick<Session, 'id'
 	siblingSessionId: string | null
 } {
 	const step = resolveNextStep(input)
-	const target = step?.targetLabel && !phaseRepeatsInTask(step.targetLabel) ? step.targetLabel : null
 	const sibling = useExistingSessionForNextStep(
 		input.session.task_id,
-		target,
+		step?.targetLabel ?? null,
 		input.session.created_at,
 		input.session.id,
 	)
-	if (target && !sibling.isReady) return { step: null, siblingSessionId: null }
-	return { step, siblingSessionId: target ? sibling.siblingSessionId : null }
+	if (!sibling.isReady) return { step: null, siblingSessionId: null }
+	return { step, siblingSessionId: sibling.siblingSessionId }
 }

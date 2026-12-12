@@ -404,15 +404,15 @@ When to use it: When a detailed plan exists or when an Oneshot task starts witho
 
 What it reads: The plan you name, or the task directory that holds one. On the Oneshot path, the launch prompt points it at the ticket instead.
 
-How it runs: Implements and checks one phase at a time. It reports manual steps, waits for approval, and commits the phase. When you request several phases, it waits after the full group. Auto-advance runs all phases without a pause but still commits each phase.
+How it runs: Implements and checks one phase at a time. It reports manual steps, waits for approval, and commits the phase. Each phase goes on its own branch in a `gh stack` stack, so each phase gets its own pull request. Stacked pull requests require the gh-stack extension and a repository that supports stacks. With multiple remotes, configure `remote.pushDefault` for the intended repository. The implementation session ends with a hand-off to prepare the phase pull request.
 
 ```text
-/rpi:implement-plan implement phases 1 through 3, committing each phase, then stop for review
+/rpi:implement-plan implement the next incomplete phase of the plan
 ```
 
 What you get: Code, tests, commits, and checked-off plan items.
 
-Next step: `/rpi:describe-pr`.
+Next step: `/rpi:describe-pr` after each phase.
 
 ### `/rpi:implement-outline`
 
@@ -421,16 +421,16 @@ What it does: Implements an RPI or PRD-Oriented task straight from the structure
 When to use it: When an approved outline exists and no detailed plan is needed.
 
 ```text
-/rpi:implement-outline just do all the phases, committing as you go, and I'll check it at the end
+/rpi:implement-outline implement the first incomplete phase of the outline
 ```
 
 What it reads: The structure outline plus the relevant research and design context.
 
-How it runs: Implements and checks one incomplete phase at a time. It reports manual steps, waits for review, and commits the phase. It records progress in the outline. It never creates or calls a detailed plan. Auto-advance runs all phases without a pause but still commits each phase.
+How it runs: Implements and checks one incomplete phase at a time. It reports manual steps, waits for review, and commits the phase. Each phase goes on its own branch in a `gh stack` stack, so each phase gets its own pull request. Stacked pull requests require the gh-stack extension and a repository that supports stacks. With multiple remotes, configure `remote.pushDefault` for the intended repository. It records progress in the outline. It never creates or calls a detailed plan. The implementation session ends with a hand-off to prepare the phase pull request.
 
 What you get: Code, tests, commits, checked validation items, and completed phase headings in the outline.
 
-Next step: `/rpi:describe-pr`.
+Next step: `/rpi:describe-pr` after each phase.
 
 ### `/rpi:iterate-implementation`
 
@@ -469,11 +469,11 @@ When to use it: When implementation is done and the branch is ready for review.
 
 What it reads: The current branch and pull request state, full base diff, repository metadata, task artifacts, plan, and available task links.
 
-How it runs: Finds the task's pull request or creates one when branch ownership is clear. It commits and pushes work when needed. It reads the full diff and compares it with the plan. It writes the body and updates GitHub. It asks only when it cannot safely identify or create the pull request.
+How it runs: Finds the task's pull request or creates one when branch ownership is clear. On a stacked branch it publishes the stack with `gh stack submit` and describes the current phase's pull request. It commits and pushes work when needed. It reads the full diff and compares it with the plan. It writes the body and updates GitHub. It asks only when it cannot safely identify or create the pull request.
 
 What you get: A GitHub pull request, `pr-description.md`, and for a large change an optional `pr-walkthrough.html`.
 
-Next step: None. This is the last RPI command. Continue with normal pull request review.
+Next step: `/rpi:implement-outline` or `/rpi:implement-plan` for the next phase while phases remain. After the last phase, continue with normal pull request review.
 
 ### `/rpi:ci-commit`
 

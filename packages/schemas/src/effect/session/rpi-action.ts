@@ -196,7 +196,7 @@ export const RPI_SKILLS: readonly RpiSkill[] = [
 		name: 'rpi:describe-pr',
 		skillId: 'describe-pr',
 		label: { name: 'rpi:describe-pr', title: 'describe-pr' },
-		buttonText: 'create pull request',
+		buttonText: 'Prepare pull request',
 	},
 	{
 		name: 'rpi:ci-commit',

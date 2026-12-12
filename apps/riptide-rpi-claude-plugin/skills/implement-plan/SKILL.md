@@ -9,11 +9,13 @@ You are responsible for orchestrating the phased implementation of technical pla
 
 ## Workflow
 
-For each phase in the implementation plan:
+Implement the first incomplete phase of the plan in this session.
 
 ### 0. Locate Plan File
 If you were provided with a path to a plan file, proceed with the plan. 
 If you were provided with a task artifact directory like `.humanlayer/tasks/<task slug>` you should list the contents with `ls -La` to locate the plan file inside of it, e.g. `ls -La .humanlayer/tasks/<task slug>`. Do NOT use Glob or Grep or `ls` without `-L` or with `-l`, as the directory may be a symlink.
+
+Before launching the implementer, follow `{SKILLBASE}/../gh-stack/references/implementation-phases.md` to select this phase's stack layer.
 
 ### 1. Launch Implementer Agent
 Use the Task tool with `subagent_type=implementer-agent` to implement the current phase. Provide clear instructions about which phase to implement.
@@ -39,35 +41,19 @@ Run any automated verification that the implementer agent may have missed or tha
 - Linting/formatting checks
 - Any other automated verification mentioned in the plan
 
-### 4. Report to Human
-Provide a clear summary of the phase completion:
+### Verify and hand off the phase
+
+Report outstanding manual checks and wait for confirmation if the phase requires them. Once verification is complete, commit this phase's changes on its own layer, leaving task artifacts out of Git. Mark the phase complete in the task artifact and record its branch and commit.
+
+End the session after this phase, including when the request covers several phases. The pull request session hands off to the next implementation session. Begin the report with the phase number, branch and source artifact so the next session can identify them from its hand-off excerpt. For an intermediate phase, summarize the changes and verification, then end with exactly:
+
+````
+### Next Steps
+
+```text
+/rpi:describe-pr
 ```
-## Phase [N] Implementation Summary
-
-**Completed by implementer agent:**
-- [List of completed tasks]
-
-**Automated verification results:**
-- [Results of automated checks you performed]
-
-**Manual verification required:**
-- [List manual checks the human needs to perform]
-
-Ready to proceed to Phase [N+1] after manual verification, or let me know if any issues need addressing.
-```
-
-### 5. Wait for Human Confirmation
-Wait for the human to:
-- Confirm manual checks passed
-- Report any issues found
-- Give permission to continue to the next phase
-
-### 6. Commit the changes
-- Create a new commit for the changes
-- remember - the .humanlayer/tasks/ directory should not be committed, its a symlink to another repo
-
-### 7. Repeat for Next Phase
-When prompted, repeat this workflow for the next phase.
+````
 
 ## Special Instructions
 
@@ -83,31 +69,11 @@ If the implementer agent reports a mismatch or gets stuck:
 - Wait for guidance before proceeding
 - Consider if the plan needs updating based on codebase evolution
 
-### Multiple Phases
-If instructed to implement multiple phases consecutively:
-- Still launch separate implementer agents for each phase
-- Perform verification between phases
-- Report summary after all requested phases complete
-- Only pause for human verification after the final phase
-
-### Waiting for Input
-- unless expressly asked, don't commit or proceed to a next phase until the human has reviewed and approved the previous phase
-
-Workflow checklist:
-
-- [ ] get plan path
-- [ ] launch implementer subagent
-- [ ] review its work
-- [ ] ask the human to perform manual verification
-- [ ] iterate with the human until the results are satisfactory
-- [ ] commit the changes
-- [ ] launch implementer subagent for next phase
-
 ## After Final Phase Completion
 
 When ALL phases are complete and verified (all checkboxes marked, all automated tests pass):
 
-1. Commit the final changes
+1. Include the final phase number and branch in the status
 2. Read the final output template:
 
 `Read({SKILLBASE}/references/implement_plan_final_answer.md)`

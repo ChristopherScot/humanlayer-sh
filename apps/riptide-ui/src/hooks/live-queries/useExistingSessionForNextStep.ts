@@ -3,6 +3,7 @@ import { and, eq, gt, not, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 
 import { useSync } from '@/components/providers/SyncProvider'
+import { phaseRepeatsInTask } from '@/utils/rpi-handoff'
 import { bigintToNumber } from '@/utils/session-transforms'
 
 export interface ExistingSessionForNextStepResult {
@@ -16,10 +17,13 @@ export interface ExistingSessionForNextStepResult {
  */
 export function useExistingSessionForNextStep(
 	taskId: string | null | undefined,
-	targetLabel: string | null,
+	requestedLabel: string | null,
 	createdAfter?: bigint | number | string | Date | null,
 	excludeSessionId?: string | null,
 ): ExistingSessionForNextStepResult {
+	// Each phase has its own implementation and PR session. Their shared labels
+	// cannot identify which phase a historical card came from.
+	const targetLabel = requestedLabel && !phaseRepeatsInTask(requestedLabel) ? requestedLabel : null
 	const { sessionsCollection } = useSync()
 	const cutoffMs = bigintToNumber(createdAfter)
 
@@ -58,5 +62,5 @@ export function useExistingSessionForNextStep(
 		return match?.id ?? null
 	}, [sessions, targetLabel])
 
-	return { siblingSessionId, isReady }
+	return { siblingSessionId, isReady: !targetLabel || isReady }
 }
