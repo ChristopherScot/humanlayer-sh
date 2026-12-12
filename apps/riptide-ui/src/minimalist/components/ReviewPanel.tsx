@@ -13,7 +13,7 @@ import { Check, ChevronRight, GitBranch, MessageSquare, X } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 
 import { useTaskDiffComparisons } from '@/hooks/diffs/useTaskDiffComparisons'
-import { useTaskDiffFiles } from '@/hooks/diffs/useTaskDiffFiles'
+import { pullRequestDiffMessage, useTaskDiffFiles } from '@/hooks/diffs/useTaskDiffFiles'
 import { useTaskDiffReviewedState } from '@/hooks/diffs/useTaskDiffReviewedState'
 import { useTaskDiffVersions } from '@/hooks/diffs/useTaskDiffVersions'
 import { type DiffComparison, taskDiffFileKey } from '@/hooks/stores/taskDiffReviewMarksStore'
@@ -155,9 +155,10 @@ export function ReviewPanel({
 	)
 	const inSession = files.rows.some((file) => file.sessionId === sessionId)
 	const multiSession = new Set(files.rows.map((file) => file.sessionId)).size > 1
+	const canFilterBySession = multiSession && inSession
 	const shown = files.rows.filter(
 		(file) =>
-			(scope === 'task' || file.sessionId === sessionId) &&
+			(!canFilterBySession || scope === 'task' || file.sessionId === sessionId) &&
 			(!filter || file.path.toLowerCase().includes(filter.toLowerCase())),
 	)
 	const activeFile = shown.find((file) => file.id === selectedFile)?.id ?? shown[0]?.id
@@ -201,7 +202,28 @@ export function ReviewPanel({
 		</div>
 	)
 
-	if (settingUp && files.rows.length === 0)
+	const notice = files.retryPullRequest ? (
+		<div className="empty pad" role="alert">
+			{pullRequestDiffMessage(files)}{' '}
+			<button type="button" className="btn" onClick={files.retryPullRequest}>
+				Try again
+			</button>
+			{files.pullRequestUrl ? (
+				<a href={files.pullRequestUrl + '/files'} target="_blank" rel="noreferrer">
+					View on GitHub
+				</a>
+			) : null}
+		</div>
+	) : null
+	if (notice && files.status === 'unavailable')
+		return (
+			<>
+				{header}
+				{notice}
+			</>
+		)
+
+	if (settingUp && files.rows.length === 0 && !files.pullRequestUrl)
 		return <div className="empty pad">No changes yet. The workspace is still being set up.</div>
 
 	if (files.status === 'unavailable') {
@@ -228,6 +250,7 @@ export function ReviewPanel({
 	return (
 		<>
 			{header}
+			{notice}
 			{files.rows.length === 0 ? (
 				<div className="empty pad">No changes yet. Files the agent edits in this task show up here.</div>
 			) : (
@@ -240,10 +263,10 @@ export function ReviewPanel({
 							{viewedCount > 0 ? <span className="muted"> · {viewedCount} viewed</span> : null}
 						</span>
 						<span className="sp" />
-						{multiSession && inSession ? (
+						{canFilterBySession ? (
 							<Segmented label="Which changes" value={scope} options={SCOPES} onChange={setScope} />
 						) : null}
-						{reviewedBefore ? (
+						{reviewedBefore && !files.pullRequestUrl ? (
 							<Segmented
 								label="Compare files"
 								value={review.comparison}
@@ -251,7 +274,7 @@ export function ReviewPanel({
 								onChange={review.setComparison}
 							/>
 						) : null}
-						{files.rows.length > 5 ? (
+						{files.rows.length > 5 || filter ? (
 							<input
 								className="filter"
 								placeholder="Filter files"
@@ -663,7 +686,10 @@ function patchNote(
 	hunkCount: number,
 ): string | null {
 	if (file.binary) return 'Binary file'
-	if (omitted) return 'This diff is too large to show here.'
+	if (omitted)
+		return file.versionId?.startsWith('github/')
+			? 'GitHub did not provide a text diff for this file.'
+			: 'This diff is too large to show here.'
 	if (!comparison) return loading ? 'Loading…' : 'The diff for this file is not available yet.'
 	if (hunkCount > 0) return null
 	if (file.changeType === 'added') return 'Empty file'

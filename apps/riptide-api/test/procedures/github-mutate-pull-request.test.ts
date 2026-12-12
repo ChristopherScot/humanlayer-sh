@@ -108,6 +108,7 @@ describe('integrations.github.pullRequests.mutate', () => {
 				syncArtifactBacklink: () => Effect.die('not used'),
 				refreshConnection: () => Effect.die('not used'),
 				disconnect: () => Effect.die('not used'),
+				pullRequestFiles: () => Effect.die('pullRequestFiles not used'),
 				fetchPullRequest: () => Effect.die('not used'),
 				verifyWebhook: () => Effect.die('not used'),
 				handleWebhook: () => Effect.void,

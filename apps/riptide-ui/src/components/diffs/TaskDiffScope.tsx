@@ -1,7 +1,7 @@
 import type { WorkspaceState } from '@humanlayer/schemas/effect/workspace'
 import { eq, useLiveQuery } from '@tanstack/react-db'
 import { useAuth } from '@workos-inc/authkit-react'
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 
 import {
 	createTaskDiffFilesDatabase,
@@ -11,6 +11,7 @@ import {
 	type TaskDiffVersionsStreamDB,
 } from '@/collections/stream/task-diffs'
 import { useSync, useSyncInternal } from '@/components/providers/SyncProvider'
+import { usePullRequestDiff, type PullRequestDiff } from '@/hooks/diffs/usePullRequestDiff'
 import { getMissingReviewVersionIds } from '@/hooks/diffs/useTaskDiffComparisons'
 import { useTaskDiffReviewMarksStore } from '@/hooks/stores/taskDiffReviewMarksStore'
 import { useTaskDiffReviewStore } from '@/hooks/stores/taskDiffReviewStore'
@@ -41,6 +42,7 @@ export function TaskDiffScope({ taskId, children, loading, missing }: TaskDiffSc
 }
 
 function TaskDiffScopeForTask({ taskId, children, loading, missing }: TaskDiffScopeProps) {
+	const pullRequestDiff = usePullRequestDiff(taskId)
 	const { tasksCollection } = useSync()
 	const { syncAuthReady } = useSyncInternal()
 	const { isLoading: isAuthLoading } = useAuth()
@@ -62,6 +64,7 @@ function TaskDiffScopeForTask({ taskId, children, loading, missing }: TaskDiffSc
 	return (
 		<TaskDiffDatabaseScope
 			key={`${organizationId}:${taskId}`}
+			pullRequestDiff={pullRequestDiff}
 			taskId={taskId}
 			organizationId={organizationId}
 			workspaceId={workspaceId}
@@ -82,18 +85,21 @@ function dropMissingReviewMarks(taskId: string, database: TaskDiffVersionsStream
 		[marks.reviewedByTask[taskId] ?? {}, marks.unmarkedByTask[taskId] ?? {}],
 		database.collections.versions,
 	)
-	if (missing.length > 0) marks.dropReviewVersions(taskId, missing)
+	const localMissing = missing.filter((id) => !id.startsWith('github/'))
+	if (localMissing.length > 0) marks.dropReviewVersions(taskId, localMissing)
 }
 
 export function TaskDiffDatabaseScope({
 	taskId,
 	organizationId,
+	pullRequestDiff,
 	workspaceId = null,
 	workspaceState = null,
 	children,
 }: {
 	taskId: string
 	organizationId: string
+	pullRequestDiff?: PullRequestDiff
 	workspaceId?: string | null
 	workspaceState?: WorkspaceState | null
 	children: ReactNode
@@ -112,7 +118,12 @@ export function TaskDiffDatabaseScope({
 	const [versionsStatus, setVersionsStatus] = useState<TaskDiffDatabaseStatus>('loading')
 	const [versionsError, setVersionsError] = useState<Error | null>(null)
 
-	useMountEffect(() => {
+	const local = pullRequestDiff === undefined
+	useEffect(() => {
+		if (!local) return
+		setFilesStatus('loading')
+		setVersionsStatus('loading')
+		setProtocol('probing')
 		let active = true
 		let openedFiles: TaskDiffFilesStreamDB | null = null
 		let openedVersions: TaskDiffVersionsStreamDB | null = null
@@ -201,15 +212,18 @@ export function TaskDiffDatabaseScope({
 			active = false
 			if (filesTimer !== undefined) clearTimeout(filesTimer)
 			if (probeTimer !== undefined) clearTimeout(probeTimer)
-			const presentation = useTaskDiffReviewStore.getState().presentationByTask[taskId]
-			if (presentation?.active === 'fullscreen') {
-				useTaskDiffReviewStore.getState().setPresentation(taskId, {
-					active: presentation.fullscreenOrigin,
-					fullscreenOrigin: null,
-				})
-			}
 			openedFiles?.close()
 			openedVersions?.close()
+		}
+	}, [local, location, organizationId, taskId])
+
+	useMountEffect(() => () => {
+		const presentation = useTaskDiffReviewStore.getState().presentationByTask[taskId]
+		if (presentation?.active === 'fullscreen') {
+			useTaskDiffReviewStore.getState().setPresentation(taskId, {
+				active: presentation.fullscreenOrigin,
+				fullscreenOrigin: null,
+			})
 		}
 	})
 
@@ -221,6 +235,7 @@ export function TaskDiffDatabaseScope({
 				workspaceId,
 				workspaceState,
 				databases,
+				pullRequestDiff,
 				filesStatus,
 				filesError,
 				protocol,

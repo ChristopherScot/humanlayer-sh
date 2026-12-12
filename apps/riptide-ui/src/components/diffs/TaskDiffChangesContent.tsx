@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { taskDiffDisplayPath } from '@humanlayer/ui/lib/diff-review/task-diff-display-path'
 import { useCallback, useRef } from 'react'
 
+import { PullRequestDiffNotice } from '@/components/diffs/PullRequestDiffNotice'
 import { useTaskDiffFileVisibility } from '@/hooks/diffs/useTaskDiffFileVisibility'
 import type { TaskDiffReviewModel } from '@/hooks/diffs/useTaskDiffReviewModel'
 import { HOTKEY_SCOPES } from '@/hooks/hotkeys/scopes'
@@ -65,8 +66,10 @@ export function TaskDiffChangesContent({ model, allowPrimary, onOpenPlacement }:
 		{ ...HOTKEY_OPTIONS, preventDefault: false },
 	)
 
+	if (files.status === 'unavailable' && files.retryPullRequest) return <PullRequestDiffNotice files={files} />
 	return (
 		<div className="flex h-full min-h-0 flex-1 flex-col">
+			<PullRequestDiffNotice files={files} />
 			{/* The scope tabs stretch across the row, so they are clipped here and the
 			    sort button sits above them. Without both, the tab strip covers the
 			    button and swallows its clicks. */}

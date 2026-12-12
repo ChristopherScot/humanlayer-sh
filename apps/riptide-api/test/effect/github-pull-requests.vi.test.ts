@@ -7,6 +7,7 @@ import { expect } from 'vitest'
 
 import { checkGitHubCapability, deriveGitHubCapabilities } from '../../src/effects/services/github/github.permissions'
 import { fetchPullRequest } from '../../src/effects/services/github/procedures/fetch-pull-request'
+import { readPullRequestFiles } from '../../src/effects/services/github/procedures/pull-request-files'
 import {
 	countReviewThreads,
 	type GitHubPullRequestWire,
@@ -554,6 +555,52 @@ describe('selectPanelPullRequest', () => {
 	it.effect('ignores a pull request whose head repository is gone', () =>
 		Effect.sync(() => {
 			expect(select([wire(400, 'OPEN', null)])).toBeNull()
+		}),
+	)
+})
+
+describe('GitHub PR files', () => {
+	it.effect('revalidates both branch tips and never combines pages from different revisions', () =>
+		Effect.gen(function* () {
+			let head = 'v1'
+			let base = 'main1'
+			let pages = 0
+			let rewriteDuringRead = false
+			const http = HttpClient.make((request, url) =>
+				Effect.sync(() => {
+					if (url.pathname.endsWith('/files')) {
+						pages++
+						const page = Number(url.searchParams.get('page'))
+						const files = Array.from({ length: page === 1 ? 100 : 1 }, (_, i) => ({
+							filename: 'path-' + ((page - 1) * 100 + i),
+							sha: 'blob',
+							status: 'added',
+							additions: 1,
+							deletions: 0,
+							patch: '@@ -0,0 +1 @@\n+text',
+						}))
+						if (rewriteDuringRead) head = 'v2'
+						return jsonResponse(request, JSON.stringify(files))
+					}
+					return jsonResponse(
+						request,
+						JSON.stringify({ head: { sha: head }, base: { sha: base }, changed_files: 101 }),
+					)
+				}),
+			)
+			const read = (knownRevision?: string) =>
+				readPullRequestFiles({ ...input, number: 5, knownRevision }).pipe(
+					Effect.provideService(HttpClient.HttpClient, http),
+				)
+			const first = yield* read()
+			expect(first.files).toHaveLength(101)
+			expect((yield* read('main1:v1')).files).toBeNull()
+			expect(pages).toBe(2)
+			base = 'main2'
+			const second = yield* read('main1:v1')
+			expect(second.files?.[0]?.patchId).toEqual(first.files?.[0]?.patchId)
+			rewriteDuringRead = true
+			expect((yield* Effect.exit(read()))._tag).toBe('Failure')
 		}),
 	)
 })

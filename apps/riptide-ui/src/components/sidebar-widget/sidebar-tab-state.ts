@@ -12,6 +12,10 @@ export interface SidebarGitHubTab {
 	readonly attention: 'warning' | 'accent' | null
 }
 
+export function hasReviewContent(files?: { rows: readonly unknown[]; retryPullRequest?: () => void }) {
+	return Boolean(files?.rows.length || files?.retryPullRequest)
+}
+
 export interface SidebarTabStateInput {
 	readonly activeTab: SidebarTab
 	readonly diffViewerEnabled: boolean

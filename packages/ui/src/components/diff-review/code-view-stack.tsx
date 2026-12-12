@@ -172,7 +172,7 @@ export interface CodeViewStackFile {
 	/** Right-side version; new comment anchors record it as `patchHash`. */
 	versionId?: string
 	/** A side is too large to publish; the stack shows a message instead of a diff. */
-	omittedReason?: 'too_large'
+	omittedReason?: 'too_large' | 'github'
 }
 
 export type CodeViewStackComparison = DiffReviewComparison

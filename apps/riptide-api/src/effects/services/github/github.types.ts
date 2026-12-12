@@ -1,3 +1,4 @@
+import type { PullRequestFile } from '@humanlayer/riptide-api-contract/api/integrations/github/pull-requests/files'
 import type { PullRequestMutation } from '@humanlayer/riptide-api-contract/api/integrations/github/pull-requests/mutate'
 import type { Effect } from 'effect'
 import type { HttpClient } from 'effect/http/HttpClient'
@@ -199,6 +200,20 @@ export interface GitHubServiceApi {
 		GitHubDisconnectResult,
 		| GitHubConnectionNotFoundError
 		| GitHubDisconnectFailedError
+		| GitHubIntegrationUnavailableError
+		| GitHubIntegrationNotConfiguredError,
+		GitHubApiOperationServices
+	>
+	readonly pullRequestFiles: (input: {
+		organizationId: string
+		repoFullName: string
+		number: number
+		knownRevision?: string
+	}) => Effect.Effect<
+		{ baseSha: string; headSha: string; files: PullRequestFile[] | null },
+		| GitHubConnectionNotFoundError
+		| GitHubRepositoryNotAccessibleError
+		| GitHubMissingPermissionsError
 		| GitHubIntegrationUnavailableError
 		| GitHubIntegrationNotConfiguredError,
 		GitHubApiOperationServices

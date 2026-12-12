@@ -18,6 +18,7 @@ import {
 	type DiffFeedbackDeliveryTarget,
 	useDiffFeedbackDelivery,
 } from '@/components/diffs/delivery/use-diff-feedback-delivery'
+import { PullRequestDiffNotice } from '@/components/diffs/PullRequestDiffNotice'
 import { TaskDiffDeepLinkFocusApplier } from '@/components/diffs/TaskDiffDeepLinkApplier'
 import { WiredOpenPullRequestBar } from '@/components/diffs/WiredOpenPullRequestBar'
 import { WiredTaskDiffCodeViewStack } from '@/components/diffs/WiredTaskDiffCodeViewStack'
@@ -171,13 +172,16 @@ export function TaskDiffReviewWorkspace({
 		[commentsPanelOpen, model.comments.threads, model.versions],
 	)
 	const stackFiles = useMemo(
-		() => withOmittedReasons(visibleFiles, model.omittedFileIds),
-		[model.omittedFileIds, visibleFiles],
+		() =>
+			withOmittedReasons(visibleFiles, model.omittedFileIds, model.files.pullRequestUrl ? 'github' : 'too_large'),
+		[model.omittedFileIds, model.files.pullRequestUrl, visibleFiles],
 	)
 	const unresolvedThreadCount = useMemo(
 		() => model.comments.threads.filter((thread) => !thread.root.is_resolved).length,
 		[model.comments.threads],
 	)
+
+	if (files.status === 'unavailable' && files.retryPullRequest) return <PullRequestDiffNotice files={files} />
 
 	if (deepLinkTarget?.status === 'missing-file') {
 		const location = [deepLinkTarget.repoId, deepLinkTarget.path].filter(Boolean).join('/')
@@ -212,6 +216,7 @@ export function TaskDiffReviewWorkspace({
 	})
 	const reviewPane = (
 		<>
+			<PullRequestDiffNotice files={files} />
 			{codeViewReady && deepLinkTarget?.status === 'ready' ? (
 				<TaskDiffDeepLinkFocusApplier
 					key={`${deepLinkTarget.presentation}:${deepLinkTarget.fileId ?? ''}:${deepLinkTarget.rootCommentId ?? ''}`}
@@ -241,7 +246,7 @@ export function TaskDiffReviewWorkspace({
 					fileSort={fileSort}
 					onFileSortChange={setFileSort}
 					comparison={model.comparison}
-					onComparisonChange={model.setComparison}
+					onComparisonChange={files.pullRequestUrl ? undefined : model.setComparison}
 					reviewActions={model.reviewActions}
 					openCommentCount={model.comments.openRootCount}
 					deliveryCapability={delivery.capability}

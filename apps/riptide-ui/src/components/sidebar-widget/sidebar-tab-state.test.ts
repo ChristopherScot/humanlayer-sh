@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { deriveSidebarTabState, type SidebarTabStateInput } from './sidebar-tab-state'
+import { deriveSidebarTabState, hasReviewContent, type SidebarTabStateInput } from './sidebar-tab-state'
 
 const baseInput: SidebarTabStateInput = {
 	activeTab: 'minimap',
@@ -22,6 +22,16 @@ const baseInput: SidebarTabStateInput = {
 const derive = (overrides: Partial<SidebarTabStateInput> = {}) => deriveSidebarTabState({ ...baseInput, ...overrides })
 
 describe('deriveSidebarTabState', () => {
+	test('keeps Changes reachable when the first PR lookup fails', () => {
+		const state = derive({
+			activeTab: 'changes',
+			hasDiffChildren: true,
+			hasChangedFiles: hasReviewContent({ rows: [], retryPullRequest: () => {} }),
+		})
+		expect(state.effectiveTab).toBe('changes')
+		expect(state.visibility.changes).toBe(true)
+	})
+
 	test('reports minimap-only when no panel is available', () => {
 		const state = derive()
 		expect(state.isMinimapOnly).toBe(true)

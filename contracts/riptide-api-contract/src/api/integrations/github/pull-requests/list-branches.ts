@@ -92,6 +92,16 @@ export const ListPullRequestBranchesOutputSchema = z.object({
 	 * then recorded branches nobody observed, each by recency. A session with no task lists its own.
 	 */
 	branches: z.array(PullRequestBranchSchema),
+	/** The task's linked review target. Older APIs only return the branch history. */
+	taskDiff: z
+		.object({
+			repoFullName: z.string(),
+			number: z.number().int().positive(),
+			url: z.string(),
+			installed: z.boolean(),
+		})
+		.nullable()
+		.optional(),
 })
 
 export const listPullRequestBranchesContract = contractBuilder

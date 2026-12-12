@@ -144,6 +144,7 @@ describe('GitHub integration procedures', () => {
 						? Effect.succeed({ success: true as const })
 						: Effect.fail(new GitHubConnectionNotFoundError({ connectionId: requestedConnectionId }))
 				},
+				pullRequestFiles: () => Effect.die('pullRequestFiles not used'),
 				fetchPullRequest: () => Effect.die('fetchPullRequest not used'),
 				verifyWebhook: () => Effect.die('verifyWebhook not used'),
 				handleWebhook: () => Effect.void,

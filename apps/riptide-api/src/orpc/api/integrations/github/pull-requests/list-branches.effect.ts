@@ -12,7 +12,7 @@ export const listPullRequestBranchesProcedure =
 	}) {
 		const organizationId = context.auth.organizationId
 
-		const branches = yield* listPullRequestBranches({
+		return yield* listPullRequestBranches({
 			organizationId,
 			userId: context.auth.userId,
 			scope: input,
@@ -28,6 +28,4 @@ export const listPullRequestBranchesProcedure =
 				GitHubIntegrationUnavailableError: () => Effect.fail(errors.SERVICE_UNAVAILABLE()),
 			}),
 		)
-
-		return { branches }
 	})

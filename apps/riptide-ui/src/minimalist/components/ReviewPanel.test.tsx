@@ -118,13 +118,16 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-function showReview() {
-	return render(
+function reviewPanel() {
+	return (
 		<ReviewPanel
 			task={{ id: 'task', organization_id: 'org', workspace_id: 'workspace' } as Task}
 			sessionId="session"
-		/>,
+		/>
 	)
+}
+function showReview() {
+	return render(reviewPanel())
 }
 function activeFile() {
 	return within(screen.getByRole('region', { name: 'first.ts' }))
@@ -138,6 +141,40 @@ function chooseFile(path: string) {
 }
 
 describe('selected diff review', () => {
+	it('keeps a filename filter clearable when a refresh shrinks the diff', () => {
+		const extra = ['a', 'b', 'c', 'd'].map((path) => ({ ...files[0]!, id: path, path }))
+		const originalSize = files.length
+		files.push(...extra)
+		try {
+			const view = showReview()
+			const input = () => screen.getByRole('textbox', { name: 'Filter files' })
+			fireEvent.change(input(), { target: { value: 'd' } })
+			files.splice(originalSize)
+			view.rerender(reviewPanel())
+			fireEvent.change(input(), { target: { value: '' } })
+			expect(screen.getByRole('button', { name: 'first.ts' })).toBeInTheDocument()
+		} finally {
+			files.splice(originalSize)
+		}
+	})
+
+	it('shows the full PR when GitHub rows replace a session-filtered local diff', () => {
+		const original = files.map((file) => file.sessionId)
+		try {
+			files[1]!.sessionId = 'other-session'
+			const view = showReview()
+			fireEvent.click(screen.getByRole('radio', { name: 'This session' }))
+			expect(screen.queryByRole('button', { name: 'second.ts' })).toBeNull()
+			for (const file of files) file.sessionId = ''
+			view.rerender(reviewPanel())
+			expect(screen.queryByRole('radio', { name: 'This session' })).toBeNull()
+			expect(screen.getByRole('button', { name: 'second.ts' })).toBeInTheDocument()
+		} finally {
+			files.forEach((file, index) => {
+				file.sessionId = original[index]!
+			})
+		}
+	})
 	it('collapses and reopens the selected file without discarding an unsent line comment', () => {
 		showReview()
 		fireEvent.click(activeFile().getByRole('button', { name: 'Comment on line 1' }))

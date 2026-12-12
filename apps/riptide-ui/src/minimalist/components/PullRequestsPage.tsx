@@ -28,7 +28,7 @@ const SCOPES: Array<{ value: 'open' | 'all'; label: string }> = [
 ]
 
 export function PullRequestsPage() {
-	const { queryClient: orpc } = useRiptideApi()
+	const api = useRiptideApi()
 	const { recent, isReady } = useTaskTree()
 	const [filter, setFilter] = useState('')
 	const [scope, setScope] = useState<'open' | 'all'>('open')
@@ -36,7 +36,7 @@ export function PullRequestsPage() {
 
 	const rows = recent.slice(0, RECENT_TASKS)
 	const results = useQueries({
-		queries: rows.map((row) => pullRequestBranchesQuery(orpc, row.task.id)),
+		queries: rows.map((row) => pullRequestBranchesQuery(api, row.task.id)),
 	})
 	const loading = !isReady || results.some((result) => result.isLoading)
 	// Tasks GitHub couldn't be asked about; their PRs are missing from the list, not absent.

@@ -16,7 +16,7 @@ export interface DiffReviewFile {
 	id: string
 	binary: boolean
 	/** A side of the file is too large to publish; render a message instead of a skeleton. */
-	omittedReason?: 'too_large'
+	omittedReason?: 'too_large' | 'github'
 }
 
 /**
@@ -26,6 +26,8 @@ export interface DiffReviewFile {
  */
 export interface DiffReviewComparison {
 	fileId: string
+	/** GitHub already computed these hunks for the published PR. */
+	patch?: FileDiffMetadata
 	oldFile: FileContents | null
 	newFile: FileContents | null
 	/**
@@ -38,7 +40,8 @@ export interface DiffReviewComparison {
 const COMPARISON_DIFF_CACHE_LIMIT = 500
 const comparisonDiffCache = new Map<string, FileDiffMetadata | null>()
 
-function comparisonCacheKey({ oldFile, newFile }: DiffReviewComparison): string | undefined {
+function comparisonCacheKey({ oldFile, newFile, patch }: DiffReviewComparison): string | undefined {
+	if (patch) return patch.cacheKey
 	if ((oldFile && !oldFile.cacheKey) || (newFile && !newFile.cacheKey)) return undefined
 	return JSON.stringify([oldFile?.name, oldFile?.cacheKey ?? null, newFile?.name, newFile?.cacheKey ?? null])
 }
@@ -49,6 +52,7 @@ function comparisonCacheKey({ oldFile, newFile }: DiffReviewComparison): string 
  * keeps their line numbers in agreement. Returns `null` when neither side exists.
  */
 export function getComparisonDiff(comparison: DiffReviewComparison): FileDiffMetadata | null {
+	if (comparison.patch) return comparison.patch
 	const key = comparisonCacheKey(comparison)
 	if (key !== undefined && comparisonDiffCache.has(key)) {
 		const cached = comparisonDiffCache.get(key) ?? null
@@ -160,7 +164,7 @@ export function buildCodeViewItems(
 				name: file.id,
 				contents: file.binary
 					? 'Binary file cannot be displayed.'
-					: file.omittedReason
+					: file.omittedReason === 'github' ? 'GitHub did not provide a text diff for this file.' : file.omittedReason
 						? 'This diff is too large to display.'
 						: '',
 			},

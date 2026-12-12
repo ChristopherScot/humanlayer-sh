@@ -48,6 +48,7 @@ import {
 } from './github.webhooks'
 import { deleteInstallation } from './procedures/delete-installation'
 import { fetchPullRequest } from './procedures/fetch-pull-request'
+import { readPullRequestFiles } from './procedures/pull-request-files'
 import { headCommitSessionId, PULL_REQUEST_PANEL_CAPABILITIES, toPullRequestRow } from './pull-requests/github-api'
 import { mutatePullRequest } from './pull-requests/mutation'
 import { findPullRequestsForBranches, recordPullRequest, selectPullRequestForBranch } from './pull-requests/persistence'
@@ -496,6 +497,29 @@ const makeConfiguredGitHubService = Effect.gen(function* () {
 					attributes: { organization_id: organizationId, connection_id: connectionId },
 				}),
 			),
+		pullRequestFiles: ({ organizationId, repoFullName, number, knownRevision }) =>
+			Effect.gen(function* () {
+				const connection = yield* findConnectionForRepository({ organizationId, repoFullName })
+				const missing = checkGitHubCapabilities(connection.permissions, ['readPullRequests'])
+				if (missing.length)
+					return yield* Effect.fail(
+						new GitHubMissingPermissionsError({ missing, detectedBy: 'installation_grant' }),
+					)
+				const installationToken = yield* getOrRefreshGitHubInstallationToken({
+					organizationId,
+					connectionId: connection.id,
+					apiBaseUrl,
+					issuer: clientId,
+					signingKey,
+				})
+				return yield* readPullRequestFiles({
+					apiBaseUrl,
+					installationToken,
+					repoFullName,
+					number,
+					knownRevision,
+				})
+			}),
 		fetchPullRequest: fetchPanelPullRequest,
 		mutatePullRequest: ({ organizationId, repoFullName, branch, number, mutation }) =>
 			mutatePullRequest({
@@ -615,6 +639,7 @@ const notConfiguredGitHubService: GitHubServiceApi = {
 	syncArtifactBacklink: () => failGitHubNotConfigured('sync_artifact_backlink'),
 	refreshConnection: () => failGitHubNotConfigured('refresh_connection'),
 	disconnect: () => failGitHubNotConfigured('disconnect'),
+	pullRequestFiles: () => failGitHubNotConfigured('pull_request_files'),
 	fetchPullRequest: () => failGitHubNotConfigured('fetch_pull_request'),
 	mutatePullRequest: () => failGitHubNotConfigured('mutate_pull_request'),
 	verifyWebhook: () => failGitHubNotConfigured('verify_webhook'),

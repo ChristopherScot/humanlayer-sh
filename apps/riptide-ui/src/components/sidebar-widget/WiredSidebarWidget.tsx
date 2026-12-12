@@ -37,6 +37,7 @@ import { getLatestInvokedRpiPhase } from '@/utils/phase-tips'
 import { eventsToMinimapEvents, extractTodosFromEvents } from '@/utils/sidebar-transforms'
 
 import { ForkSelectorPanel } from './ForkSelectorPanel'
+import { hasReviewContent } from './sidebar-tab-state'
 import { getVisibleSidebarTabs, type SidebarTab } from './sidebar-tabs'
 import { SidebarWidget } from './SidebarWidget'
 
@@ -316,7 +317,7 @@ export function WiredSidebarWidget({ pendingFullscreenArtifactId }: { pendingFul
 	const hasWorkspace = isProjectWorkspace || workspaceHosts.length > 0
 
 	const hasGithubTab = useGitHubStatus() !== null
-	const hasDiffReview = diffViewerEnabled && Boolean(taskId) && Boolean(taskDiffReview?.files.rows.length)
+	const hasDiffReview = diffViewerEnabled && Boolean(taskId) && hasReviewContent(taskDiffReview?.files)
 	const githubScope = useMemo(() => ({ sessionId: session.id }), [session.id])
 	const githubScopeKey = pullRequestScopeKey(githubScope)
 	const githubFailingCheckCount = useGitHubPanelFailingChecks(githubScopeKey)
@@ -444,7 +445,7 @@ export function WiredSidebarWidget({ pendingFullscreenArtifactId }: { pendingFul
 			scratchPadEnabled={scratchPadEnabled}
 			onScratchPadCycleBackward={cycleSidebarBackward}
 			onScratchPadCycleForward={cycleSidebarForward}
-			hasChangedFiles={Boolean(taskDiffReview?.files.rows.length)}
+			hasChangedFiles={hasReviewContent(taskDiffReview?.files)}
 			githubTab={githubTab}
 			pendingScrollCommentId={pendingScrollCommentId}
 			onArtifactScrollComplete={() => setPendingScrollCommentId(null)}

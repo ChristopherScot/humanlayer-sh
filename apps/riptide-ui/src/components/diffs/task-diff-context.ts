@@ -9,6 +9,7 @@ export type TaskDiffDatabaseStatus = 'loading' | 'ready' | 'unavailable'
 export type TaskDiffProtocolState = TaskDiffProtocol | 'probing'
 
 export interface TaskDiffResource {
+	pullRequestDiff?: import('@/hooks/diffs/usePullRequestDiff').PullRequestDiff
 	taskId: string
 	organizationId: string
 	workspaceId: string | null
