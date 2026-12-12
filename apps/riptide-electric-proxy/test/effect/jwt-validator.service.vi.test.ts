@@ -1,7 +1,6 @@
 import { describe, it } from '@effect/vitest'
-import { Cause, Effect, Exit, Layer } from 'effect'
+import { Cause, ConfigProvider, Effect, Exit, Layer } from 'effect'
 import { generateKeyPair, SignJWT } from 'jose'
-import { vi } from 'vitest'
 
 import {
 	JWKSKeyNotFoundError,
@@ -71,7 +70,7 @@ describe('JWTValidator', () => {
 		}),
 	)
 
-	it.effect('rechecks the required email domain on each validation', ({ expect }) =>
+	it.effect('rejects tokens outside the required email domain', ({ expect }) =>
 		Effect.gen(function* () {
 			const { publicKey, privateKey } = yield* Effect.promise(() => generateKeyPair('RS256'))
 			const token = yield* Effect.promise(() => makeToken(privateKey, 'test-kid'))
@@ -80,17 +79,16 @@ describe('JWTValidator', () => {
 				isReady: Effect.succeed(true),
 				forceRefresh: Effect.void,
 			})
-			const validator = yield* JWTValidator.pipe(Effect.provide(JWTValidatorLive), Effect.provide(cache))
-			try {
-				vi.stubEnv('WORKOS_REQUIRED_EMAIL_DOMAIN', undefined)
-				expect((yield* validator.validateJWT(token)).userId).toBe('user_123')
-				vi.stubEnv('WORKOS_REQUIRED_EMAIL_DOMAIN', 'example.test')
-				expect(firstFailure(yield* Effect.exit(validator.validateJWT(token)))).toBeInstanceOf(
-					JWTVerificationError,
+			const validatorWith = (env: Record<string, string>) =>
+				JWTValidator.pipe(
+					Effect.provide(JWTValidatorLive),
+					Effect.provide(cache),
+					Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(env))),
 				)
-			} finally {
-				vi.unstubAllEnvs()
-			}
+			const open = yield* validatorWith({})
+			expect((yield* open.validateJWT(token)).userId).toBe('user_123')
+			const restricted = yield* validatorWith({ WORKOS_REQUIRED_EMAIL_DOMAIN: 'example.test' })
+			expect(firstFailure(yield* Effect.exit(restricted.validateJWT(token)))).toBeInstanceOf(JWTVerificationError)
 		}),
 	)
 
