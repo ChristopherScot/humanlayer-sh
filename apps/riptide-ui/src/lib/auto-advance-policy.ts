@@ -39,7 +39,7 @@ export function autoAdvanceTransition(input: {
 		return {
 			field: policy ? AUTO_ADVANCE_SWITCHES[policy.switch].column : null,
 			targetLabel,
-			nextStepName: targetLabel ? phaseNames(targetLabel).handoff : null,
+			nextStepName: targetLabel ? phaseNames(targetLabel).advanceTarget : null,
 		}
 	}
 	return null

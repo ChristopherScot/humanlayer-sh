@@ -1,5 +1,6 @@
 import type { SessionLabel } from '../components/session-label-badge'
 import type { SlashCommand } from '../components/slash-command-list'
+import { PHASE_LABELS, sessionLabel } from '@humanlayer/schemas/effect/session/phase-catalog'
 import { RPI_SKILLS, RPI_SKILL_ALIASES, type RpiSkill } from '@humanlayer/schemas/effect/session/rpi-action'
 
 export { RPI_SKILLS, type RpiSkill } from '@humanlayer/schemas/effect/session/rpi-action'
@@ -22,26 +23,15 @@ export const RPI_SLASH_COMMANDS: SlashCommand[] = [
 ]
 
 /**
- * Session labels derived from RPI skills, deduplicated since multiple skills can
- * share the same label.
+ * Every session label, ranked: the phase catalogue's progression order, with `rpi:todo`
+ * first since it has no phase.
  *
- * The array index encodes progression rank (ascending = more progressed), so the
- * order here is load-bearing: both the sidebar (`getMostProgressedLabel`) and the
- * task table (`useTaskMostProgressedLabel`) pick the "furthest along" label by
- * `RPI_LABELS.findIndex(name)`. The order is the order each label first appears in
- * RPI_SKILLS (which is maintained in progression order), with `rpi:todo` prepended
- * so it ranks lowest since it has no corresponding skill.
+ * The array index is the progression rank (ascending = more progressed): both the sidebar
+ * (`getMostProgressedLabel`) and the task table (`useTaskMostProgressedLabel`) pick the
+ * "furthest along" label by `RPI_LABELS.findIndex(name)`.
  * Locked in by the rank-contract test in `rpi-skills.test.ts`.
  */
-export const RPI_LABELS: SessionLabel[] = RPI_SKILLS.reduce(
-	(acc, skill) => {
-		if (!acc.some((label) => label.name === skill.label.name)) {
-			acc.push(skill.label)
-		}
-		return acc
-	},
-	[{ name: 'rpi:todo', title: 'todo' }] as SessionLabel[],
-)
+export const RPI_LABELS: SessionLabel[] = [{ name: 'rpi:todo', title: 'todo' }, ...PHASE_LABELS.map(sessionLabel)]
 
 /**
  * Button labels for next step prompts, keyed by skill ID
