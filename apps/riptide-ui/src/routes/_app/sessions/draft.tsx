@@ -96,7 +96,9 @@ function RouteComponent() {
 	)
 
 	const fromSession = source.data?.[0]
-	const handoffSourceId = workflowHandoff && !draftId ? fromSession?.id : undefined
+	// A new hand-off (not a saved draft) seeds the launcher once from its source session; see the key below.
+	const seedsOnce = Boolean(workflowHandoff && !draftId)
+	const handoffSourceId = seedsOnce ? fromSession?.id : undefined
 	const lastUser = useLastHandoffMessage(eventsCollection, handoffSourceId, 'user')
 	const lastAssistant = useLastHandoffMessage(eventsCollection, handoffSourceId, 'assistant')
 
@@ -152,9 +154,8 @@ function RouteComponent() {
 		workspaceSetupState: workspaceQuery.data?.[0]?.workspace_setup_state ?? null,
 	})
 
-	// A hand-off seeds the launcher once (see the key below), so wait for everything that seeds it:
-	// the source session's excerpts and every input the working-directory resolver reads.
-	const seedsOnce = Boolean(workflowHandoff && !draftId)
+	// Because a hand-off seeds once, wait for everything that seeds it: the source session's excerpts
+	// and every input the working-directory resolver reads.
 	const seedQueries = [taskQuery, settingsQuery, workspaceQuery, lastUser, lastAssistant]
 	const loadingSource = Boolean(sourceSessionId && taskId && !source.isReady && !source.isError)
 	if (loadingSource || (seedsOnce && seedQueries.some((query) => !query.isReady && !query.isError)))

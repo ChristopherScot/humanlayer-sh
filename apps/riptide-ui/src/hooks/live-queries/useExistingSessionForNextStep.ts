@@ -21,8 +21,7 @@ export function useExistingSessionForNextStep(
 	createdAfter?: bigint | number | string | Date | null,
 	excludeSessionId?: string | null,
 ): ExistingSessionForNextStepResult {
-	// Each phase has its own implementation and PR session. Their shared labels
-	// cannot identify which phase a historical card came from.
+	// A repeating phase's label can't tell which phase a session belongs to; see phaseRepeatsInTask.
 	const targetLabel = requestedLabel && !phaseRepeatsInTask(requestedLabel) ? requestedLabel : null
 	const { sessionsCollection } = useSync()
 	const cutoffMs = bigintToNumber(createdAfter)

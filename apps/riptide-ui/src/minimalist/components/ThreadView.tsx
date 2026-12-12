@@ -45,7 +45,7 @@ import { useAction } from '@/minimalist/lib/use-action'
 import { useAttachments } from '@/minimalist/lib/use-attachments'
 import { useStickToBottom } from '@/minimalist/lib/use-stick-to-bottom'
 import { useRiptideApi } from '@/orpc/client'
-import { getLatestInvokedRpiLabel } from '@/utils/phase-tips'
+import { getLatestInvokedRpiLabelFromRows } from '@/utils/phase-tips'
 import { handoffDraftSearch, hasIterationPhase, iterationHandoff } from '@/utils/rpi-handoff'
 
 /** One session's thread, with its task's other sessions in the chapter menu. Everything derives from the id. */
@@ -65,29 +65,7 @@ export function ThreadView({
 	const { showToast } = useUi()
 	const { session, events, pendingApprovals, queued, isReady } = useSessionThread(sessionId)
 	const taskId = session?.task_id ?? null
-	const invokedLabel = useMemo(
-		() =>
-			getLatestInvokedRpiLabel(
-				events
-					.filter(
-						(event) =>
-							event.event_type === 'tool_call' &&
-							!event.parent_tool_use_id &&
-							event.tool_name?.toLowerCase() === 'skill',
-					)
-					.sort((a, b) => Number(a.created_at) - Number(b.created_at) || a.id.localeCompare(b.id))
-					.map((event) => ({
-						eventType: event.event_type,
-						toolName: event.tool_name ?? undefined,
-						toolInputJson:
-							typeof event.tool_input_json === 'string'
-								? event.tool_input_json
-								: JSON.stringify(event.tool_input_json),
-						parentToolUseId: event.parent_tool_use_id ?? undefined,
-					})),
-			),
-		[events],
-	)
+	const invokedLabel = useMemo(() => getLatestInvokedRpiLabelFromRows(events), [events])
 	const iterateCommand = iterationHandoff(session?.labels, invokedLabel)
 
 	const artifacts = useTaskArtifacts(taskId)

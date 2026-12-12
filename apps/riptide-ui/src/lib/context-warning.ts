@@ -31,6 +31,22 @@ export function isPastContextWarning(
 	return tokens != null && tokens >= getContextWarningThreshold(session?.provider, session?.model)
 }
 
+/** Statuses in which the old UI's session view treats the agent as busy, so it offers no new session. */
+const BUSY_STATUSES = new Set(['running', 'launching', 'interrupt_requested', 'waiting_for_agent', 'resuming'])
+
+/**
+ * Whether the old UI's "Iterate in new session" applies: the session is past the context warning
+ * and its agent isn't busy. The hotkey and the command palette both offer it.
+ */
+export function canContinueInNewSession(
+	session:
+		| { status: string; context_window_tokens?: number | null; provider?: string | null; model?: string | null }
+		| null
+		| undefined,
+): boolean {
+	return !!session && isPastContextWarning(session) && !BUSY_STATUSES.has(session.status)
+}
+
 export const CONTEXT_WARNING_HIDE_MS = 7 * 24 * 60 * 60 * 1000
 
 export function isContextWarningShown(

@@ -77,6 +77,7 @@ import { validateDirectoryExists } from '@/integrations/desktop/filesystem'
 import { captureException } from '@/integrations/sentry/sentry'
 import { getCodelayerProviderForLaunch } from '@/lib/auto-advance'
 import { isAttachedSessionsOnly } from '@/lib/daemon-version'
+import { unsavedDraftAction } from '@/lib/draft-unsaved-changes'
 import { resolveEffectiveDraftWorkingDirectory } from '@/lib/draft-working-directory'
 import { logger } from '@/lib/logger'
 import { resolvePermissionsModeForSelectedModel } from '@/lib/model-permissions'
@@ -1008,45 +1009,21 @@ export function DraftLauncher({
 	// tick as setIsLaunching(true) would still be evaluated against the stale (false)
 	// value. This ref flips synchronously so the launch-driven navigation is never blocked.
 	const isLaunchingRef = useRef(false)
-	// Set by Discard: leaving after an explicit discard must not ask to save what was just discarded.
-	const isDiscardingRef = useRef(false)
 
 	// Save draft dialog state
 	const [saveDraftDialogOpen, setSaveDraftDialogOpen] = useState(false)
 
-	// Determine if we should prompt user to save draft before navigating away
-	// Logic:
-	// - If editing existing draft (draftId set): auto-save, don't prompt
-	// - If taskId query param was set: prompt if task changed OR title/prompt non-empty
-	// - If taskId query param was NOT set: prompt if task selected OR title/prompt non-empty
+	// The draft as it opened; the component remounts (via key) when any of these sources change.
+	const openedTaskId = existingDraft?.task_id ?? taskId ?? null
 	const shouldPromptSave = useCallback((): 'auto-save' | 'prompt' | 'none' => {
 		const current = form.getValues()
-		const hasTitle = current.title.trim() !== ''
-		const hasPrompt = current.text.trim() !== ''
-		const hasTask = selectedTaskId !== null
-
-		// Editing existing draft - auto-save without prompting
-		if (draftId) {
-			const hasAnyContent = hasTitle || hasPrompt || hasTask
-			return hasAnyContent ? 'auto-save' : 'none'
-		}
-
-		// taskId query param was set - check if user changed task or added content
-		if (taskId) {
-			const taskChanged = selectedTaskId !== taskId
-			if (taskChanged || hasTitle || hasPrompt) {
-				return 'prompt'
-			}
-			return 'none'
-		}
-
-		// No taskId query param - check if any content exists
-		if (hasTask || hasTitle || hasPrompt) {
-			return 'prompt'
-		}
-
-		return 'none'
-	}, [form, selectedTaskId, draftId, taskId])
+		const opened = form.formState.defaultValues
+		return unsavedDraftAction(
+			{ title: current.title, text: current.text, taskId: selectedTaskId },
+			{ title: opened?.title ?? '', text: opened?.text ?? '', taskId: openedTaskId },
+			Boolean(draftId),
+		)
+	}, [form, selectedTaskId, draftId, openedTaskId])
 
 	// Return the current permissions mode state
 	const getPermissionsMode = useCallback((): PermissionsMode => permissionsMode, [permissionsMode])
@@ -1398,9 +1375,10 @@ export function DraftLauncher({
 		handlePermissionModeChange(next)
 	}
 
+	// Back to what the draft opened with, editor included, so leaving afterwards finds nothing to save.
 	const handleDiscard = () => {
 		form.reset()
-		setContent(null)
+		setContent(initialContent)
 		// Reset controls to their persisted defaults.
 		setPermissionsMode(storedPermissionsMode)
 		form.setValue('codingAgent', getDefaultCodingAgent())
@@ -1420,7 +1398,6 @@ export function DraftLauncher({
 	}
 
 	const handleDiscardAndExit = () => {
-		isDiscardingRef.current = true
 		handleDiscard()
 		handleExit()
 	}
@@ -1568,7 +1545,7 @@ export function DraftLauncher({
 		shouldBlockFn: async () => {
 			// Launching a draft navigates to the new session — never block that navigation.
 			// Read the flag live (the `disabled` option below is a stale render snapshot).
-			if (isLaunchingRef.current || isDiscardingRef.current) return false
+			if (isLaunchingRef.current) return false
 			const saveAction = shouldPromptSave()
 			if (saveAction === 'none') return false
 			if (saveAction === 'auto-save') {

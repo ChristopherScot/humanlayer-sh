@@ -166,6 +166,7 @@ export function manualDraftAdvance(
 ): RpiLaunchAction | null {
 	if (!phaseLabel || !isStructuredTaskWorkflow(workflow)) return null
 	const action = nextPhaseAction(workflow, phaseLabel, worktreeTiming)
+	// A workflow step comes from the phase graph, not from typed text, so it carries no instructions.
 	return action ? { ...action, instructions: '' } : null
 }
 
