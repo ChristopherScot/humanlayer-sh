@@ -10,6 +10,7 @@ import {
 	type PostToolUseHookInput,
 	writeToolContract,
 } from '@humanlayer/fold-core'
+import { rpiAction } from '@humanlayer/schemas/effect/session/rpi-action'
 import type { TaskWorkflowType, WorktreeTiming } from '@humanlayer/schemas/effect/taskconfiguration'
 import * as Sentry from '@sentry/bun'
 import { Cause, Effect, Predicate, Schema } from 'effect'
@@ -331,10 +332,11 @@ export const makeFoldWorkflowRoutingHook = Effect.fn('fold.hooks.make_workflow_r
 					const skillInput = yield* Schema.decodeUnknownEffect(skillToolContract.parameters)(
 						hookInput.executedInput,
 					)
+					// Fold loads a skill only by its exact registered name, so no bare-name handling here.
 					const context = getWorkflowRoutingContext(
 						input.workflowType,
 						input.worktreeTiming,
-						skillInput.name,
+						rpiAction(skillInput.name),
 						input.isInWorktree,
 					)
 					return context === null

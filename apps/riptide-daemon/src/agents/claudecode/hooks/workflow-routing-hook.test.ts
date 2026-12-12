@@ -1,13 +1,24 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { rpiAction } from '@humanlayer/schemas/effect/session/rpi-action'
 import { WORKFLOWS, workflowPhases } from '@humanlayer/schemas/effect/session/workflow-progression'
-import type { TaskWorkflowType } from '@humanlayer/schemas/effect/taskconfiguration'
+import type { TaskWorkflowType, WorktreeTiming } from '@humanlayer/schemas/effect/taskconfiguration'
 import { describe, expect, test } from 'vitest'
 
-import { getWorkflowRoutingContext, getWorkflowRoutingSkillName, nextStepHint } from './workflow-routing-hook'
+import { getWorkflowRoutingContext, nextStepHint } from './workflow-routing-hook'
 
 const SKILLS_DIRECTORY = join(import.meta.dirname, '../../../../../riptide-rpi-claude-plugin/skills')
+
+/** Hook context after loading the skill with this exact name. */
+function routingContext(
+	workflowType: TaskWorkflowType | null,
+	timing: WorktreeTiming | null,
+	skillName: string,
+	isInWorktree = false,
+) {
+	return getWorkflowRoutingContext(workflowType, timing, rpiAction(skillName), isInWorktree)
+}
 
 const workflowTypes: Array<TaskWorkflowType | null> = [...(Object.keys(WORKFLOWS) as TaskWorkflowType[]), null]
 
@@ -33,74 +44,54 @@ describe.each(implementablePhases)('$label skills', ({ create, iterate, implemen
 	describe.each(workflowTypes)('in %s tasks', (workflowType) => {
 		test.each(skills)('%s gets the hint when the task sets no worktree up', (skill) => {
 			for (const timing of ['now', 'never'] as const) {
-				expect(getWorkflowRoutingContext(workflowType, timing, `rpi:${skill}`)).toContain(hint)
+				expect(routingContext(workflowType, timing, `rpi:${skill}`)).toContain(hint)
 			}
 		})
 
 		test.each(skills)('%s gets the hint inside a worktree, whatever the timing', (skill) => {
 			for (const timing of ['later', null] as const) {
-				const context = getWorkflowRoutingContext(workflowType, timing, `rpi:${skill}`, true)
+				const context = routingContext(workflowType, timing, `rpi:${skill}`, true)
 				expect(context).toContain(hint)
 				expect(context).not.toContain('/rpi:setup-worktree')
 			}
 		})
 
 		test.each(skills)('%s is left to its template when the worktree is set up later', (skill) => {
-			expect(getWorkflowRoutingContext(workflowType, 'later', `rpi:${skill}`)).toBeNull()
-			expect(getWorkflowRoutingContext(workflowType, null, `rpi:${skill}`)).toBeNull()
+			expect(routingContext(workflowType, 'later', `rpi:${skill}`)).toBeNull()
+			expect(routingContext(workflowType, null, `rpi:${skill}`)).toBeNull()
 		})
 	})
 })
 
 describe('workflow hand-offs that differ from the skill template', () => {
 	test('name the task workflow’s next step', () => {
-		const context = getWorkflowRoutingContext('prd_tdd', 'later', 'rpi:create-research')
+		const context = routingContext('prd_tdd', 'later', 'rpi:create-research')
 		expect(context).toContain(nextStepHint('create-prd'))
 	})
 
 	test('apply to iterate skills', () => {
-		expect(getWorkflowRoutingContext('prd_tdd', 'now', 'rpi:iterate-research')).toContain('/rpi:create-prd')
-	})
-
-	test('need the skill named with its plugin prefix', () => {
-		expect(getWorkflowRoutingContext('prd_tdd', 'now', 'create-research')).toBeNull()
+		expect(routingContext('prd_tdd', 'now', 'rpi:iterate-research')).toContain('/rpi:create-prd')
 	})
 
 	test('are left to the template when the workflow agrees with it', () => {
 		for (const workflowType of ['rpi', 'outline_only', 'oneshot', 'freeform', null] as const) {
-			expect(getWorkflowRoutingContext(workflowType, 'later', 'rpi:create-research')).toBeNull()
+			expect(routingContext(workflowType, 'later', 'rpi:create-research')).toBeNull()
 		}
-		expect(getWorkflowRoutingContext('prd_tdd', 'later', 'rpi:create-prd')).toBeNull()
-		expect(getWorkflowRoutingContext('prd_tdd', 'later', 'rpi:implement-outline')).toBeNull()
+		expect(routingContext('prd_tdd', 'later', 'rpi:create-prd')).toBeNull()
+		expect(routingContext('prd_tdd', 'later', 'rpi:implement-outline')).toBeNull()
 	})
 
 	test('ignore other plugins', () => {
-		expect(getWorkflowRoutingContext('prd_tdd', 'later', 'other:create-research')).toBeNull()
+		expect(routingContext('prd_tdd', 'later', 'other:create-research')).toBeNull()
 	})
 })
 
 describe('non-matching inputs return null', () => {
-	test('null skillName returns null', () => {
+	test('a tool call that loaded no RPI skill returns null', () => {
 		expect(getWorkflowRoutingContext('rpi', 'later', null)).toBeNull()
 	})
 
 	test('a skill at the end of the workflow returns null', () => {
-		expect(getWorkflowRoutingContext('rpi', 'later', 'rpi:describe-pr')).toBeNull()
-	})
-})
-
-describe('getWorkflowRoutingSkillName', () => {
-	test('reads the skill from either input field', () => {
-		expect(getWorkflowRoutingSkillName('Skill', { skill: 'rpi:create-plan' })).toBe('rpi:create-plan')
-		expect(getWorkflowRoutingSkillName('skill', { name: 'rpi:create-plan' })).toBe('rpi:create-plan')
-	})
-
-	test('counts a bare name as the RPI skill', () => {
-		expect(getWorkflowRoutingSkillName('Skill', { skill: 'Create-Research' })).toBe('rpi:create-research')
-	})
-
-	test('keeps other plugins and ignores other tools', () => {
-		expect(getWorkflowRoutingSkillName('Skill', { skill: 'other:create-research' })).toBe('other:create-research')
-		expect(getWorkflowRoutingSkillName('Read', { skill: 'rpi:create-plan' })).toBeNull()
+		expect(routingContext('rpi', 'later', 'rpi:describe-pr')).toBeNull()
 	})
 })
