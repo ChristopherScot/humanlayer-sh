@@ -26,6 +26,7 @@ import { WiredTaskNavigation } from '@/minimalist/components/WiredTaskNavigation
 import { withAttachments } from '@/minimalist/lib/attachments'
 import {
 	DAEMON_START_COMMAND,
+	type HostView,
 	useHosts,
 	useProjects,
 	useRecentDirectories,
@@ -60,6 +61,7 @@ import {
 	useSmallTaskAutoAdvance,
 	useTaskSize,
 } from '@/minimalist/lib/task-size'
+import { hostWorkflowBlocker } from '@/minimalist/lib/task-workflow'
 import { githubFullName, type Ticket, type TicketProvider, ticketLabel } from '@/minimalist/lib/tickets'
 import { useUi } from '@/minimalist/lib/ui-state'
 import { useAttachments } from '@/minimalist/lib/use-attachments'
@@ -229,6 +231,9 @@ export function NewTask({
 			? `${copy?.title}. ${directoryWorktree.reason}`
 			: copy?.title
 	const targetName = existingTaskId ? (existing.task?.name ?? null) : targetLabel(effectiveTarget)
+	const launchWorkflowType = existingTaskId
+		? (existing.task?.workflow_type ?? 'freeform')
+		: taskSizeWorkflow(taskSize, smallAutoAdvance).workflowType
 	let blocker = launchBlocker({ host, needsTarget: !existingTaskId, target: effectiveTarget })
 	if (!hostsReady || awaitingProject) blocker = 'Loading…'
 	else if (!existingTaskId && effectiveTarget?.kind === 'directory' && !directoryWorktree)
@@ -247,6 +252,7 @@ export function NewTask({
 	)
 		blocker = 'Choose a task with a workspace or directory'
 	else if (host && moved && directoryTask && !sessionDirectory) blocker = `Choose a directory on ${host.name}`
+	else blocker ??= hostWorkflowBlocker(host, launchWorkflowType)
 
 	const launch = async () => {
 		if (
@@ -355,7 +361,7 @@ export function NewTask({
 				</span>
 			) : null}
 			{ticket && !existingTaskId ? <IssueChip ticket={ticket} onRemove={() => setTicket(null)} /> : null}
-			{existingTaskId ? null : <TaskSizePicker size={taskSize} onPick={setTaskSize} />}
+			{existingTaskId ? null : <TaskSizePicker size={taskSize} onPick={setTaskSize} host={host} />}
 		</div>
 	)
 
@@ -597,7 +603,16 @@ function NoHostsNotice() {
  * How big the new task is, which picks its workflow; small tasks also choose whether the pull
  * request follows on its own. Both picks stick on this device.
  */
-function TaskSizePicker({ size, onPick }: { size: TaskSize; onPick: (size: TaskSize) => void }) {
+function TaskSizePicker({
+	size,
+	onPick,
+	host,
+}: {
+	size: TaskSize
+	onPick: (size: TaskSize) => void
+	/** The host the task will start on; sizes whose workflow it can't run are shown but disabled. */
+	host: HostView | null
+}) {
 	const anchor = useRef<HTMLButtonElement>(null)
 	const [open, setOpen] = useState(false)
 	const [smallAutoAdvance, setSmallAutoAdvance] = useSmallTaskAutoAdvance()
@@ -619,18 +634,22 @@ function TaskSizePicker({ size, onPick }: { size: TaskSize; onPick: (size: TaskS
 				<ChevronDown className="i sm" />
 			</button>
 			<Menu anchor={anchor} open={open} onClose={() => setOpen(false)} placement="above-end" width={300}>
-				{TASK_SIZES.map((option) => (
-					<MenuItem
-						key={option.value}
-						label={option.label}
-						detail={option.description}
-						checked={option.value === size}
-						onSelect={() => {
-							onPick(option.value)
-							setOpen(false)
-						}}
-					/>
-				))}
+				{TASK_SIZES.map((option) => {
+					const blocker = hostWorkflowBlocker(host, option.workflow.workflowType)
+					return (
+						<MenuItem
+							key={option.value}
+							label={option.label}
+							detail={blocker ?? option.description}
+							checked={option.value === size}
+							disabled={blocker !== null && option.value !== size}
+							onSelect={() => {
+								onPick(option.value)
+								setOpen(false)
+							}}
+						/>
+					)
+				})}
 				{size === 'small' ? (
 					<>
 						<MenuSeparator />

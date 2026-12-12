@@ -178,16 +178,25 @@ export function workflowFirstAction(workflow: TaskWorkflowType): string | null {
 	return workflowPhases(workflow)[0]?.create ?? null
 }
 
+/** The skills that write, revise and build from a phase. */
+function phaseSkills(phase: WorkflowPhaseDefinition): string[] {
+	return [phase.create, phase.iterate, phase.implement].filter((skill): skill is string => typeof skill === 'string')
+}
+
 /** Every skill a workflow hands off to, for next-step extraction. */
 export const WORKFLOW_ACTIONS: readonly string[] = [
-	...new Set(
-		[...labelledPhases.values()]
-			.flat()
-			.flatMap((phase) => [phase.create, phase.iterate, phase.implement])
-			.concat(WORKTREE_SETUP.create)
-			.filter((action): action is string => typeof action === 'string'),
-	),
+	...new Set([...labelledPhases.values()].flat().flatMap(phaseSkills).concat(WORKTREE_SETUP.create)),
 ]
+
+/**
+ * Every skill a task in the workflow may run, worktree setup included when a phase can be built
+ * from. A host can run the workflow only when it has all of them.
+ */
+export function workflowSkills(workflow: TaskWorkflowType): readonly string[] {
+	const phases = workflowPhases(workflow)
+	const setup = phases.some((phase) => phase.implement) ? [WORKTREE_SETUP.create] : []
+	return [...new Set([...phases.flatMap(phaseSkills), ...setup])]
+}
 
 type Located = { phases: readonly WorkflowPhase[]; index: number; own: boolean }
 

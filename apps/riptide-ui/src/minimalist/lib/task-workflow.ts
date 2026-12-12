@@ -1,10 +1,11 @@
 import type { Task } from '@humanlayer/db/tables/tasks'
 import { WORKFLOWS } from '@humanlayer/schemas/effect/session/workflow-progression'
-import type { ResolvedTaskWorkflowType } from '@humanlayer/schemas/effect/taskconfiguration'
+import type { ResolvedTaskWorkflowType, TaskWorkflowType } from '@humanlayer/schemas/effect/taskconfiguration'
 
 import { useBrowserAuth } from '@/hooks/use-browser-auth'
+import { workflowUnavailableReason } from '@/lib/daemon-version'
 import { useTaskAutoAdvance } from '@/minimalist/lib/auto-advance'
-import { useTask } from '@/minimalist/lib/data'
+import { type HostView, useTask } from '@/minimalist/lib/data'
 import { TECHNICAL_DESIGN_DESCRIPTION } from '@/minimalist/lib/task-size'
 import { useUi } from '@/minimalist/lib/ui-state'
 import { projectTaskAutoAdvanceFlags } from '@/modules/launcher-v3/launcher-v3-workflow'
@@ -36,6 +37,11 @@ const ONESHOT: WorkflowOption = {
 	value: 'oneshot',
 	label: WORKFLOWS.oneshot.displayName,
 	description: 'Implement from the ticket, then prepare a pull request',
+}
+
+/** Why the host can't run the workflow; null when it can, or when there is no host to ask. */
+export function hostWorkflowBlocker(host: HostView | null, workflow: TaskWorkflowType): string | null {
+	return host ? workflowUnavailableReason(host.host, host.local ? 'this device' : host.name, workflow) : null
 }
 
 /** Older tasks say `rpi`; the launcher now calls the same guided workflow `outline_only`. */

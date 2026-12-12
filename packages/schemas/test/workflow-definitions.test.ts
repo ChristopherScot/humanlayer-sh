@@ -10,6 +10,7 @@ import {
 	workflowFirstAction,
 	workflowPhases,
 	workflowRedirect,
+	workflowSkills,
 } from '../src/effect/session/workflow-progression'
 import { isStructuredTaskWorkflow, TASK_WORKFLOW_TYPES } from '../src/effect/taskconfiguration'
 
@@ -105,5 +106,18 @@ describe('workflow hand-offs', () => {
 		})
 		expect(autoAdvancePolicy('outline_only', 'rpi:structure')).toBeNull()
 		expect(autoAdvancePolicy('outline_only', 'rpi:review')).toBeNull()
+	})
+})
+
+describe('workflow skills', () => {
+	it('cover every skill a workflow hands off to', () => {
+		const all = new Set(TASK_WORKFLOW_TYPES.flatMap((workflow) => workflowSkills(workflow)))
+		expect([...all].sort()).toEqual([...WORKFLOW_ACTIONS].sort())
+	})
+
+	it('include worktree setup where a phase can be built from', () => {
+		expect(workflowSkills('technical_design')).toContain('setup-worktree')
+		expect(workflowSkills('oneshot')).not.toContain('setup-worktree')
+		expect(workflowSkills('freeform')).toEqual([])
 	})
 })

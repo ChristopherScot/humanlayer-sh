@@ -12,7 +12,12 @@ import { useRef } from 'react'
 import type { Control } from 'react-hook-form'
 import { useController } from 'react-hook-form'
 
-import type { LauncherV3FormValues } from '@/modules/launcher-v3/launcher-v3-form'
+import { workflowUnavailableReason } from '@/lib/daemon-version'
+import {
+	launcherHostName,
+	type LauncherV3FormValues,
+	type LauncherV3Host,
+} from '@/modules/launcher-v3/launcher-v3-form'
 import {
 	NAMED_WORKFLOW_OPTIONS,
 	selectTaskWorkflow,
@@ -25,9 +30,12 @@ import {
 
 export function LauncherWorkflowControlWired({
 	control,
+	host,
 	disabled = false,
 }: {
 	control: Control<LauncherV3FormValues>
+	/** The chosen host; workflows its daemon can't run are shown but disabled. */
+	host: LauncherV3Host | null
 	disabled?: boolean
 }) {
 	const { field: workflowType } = useController({ control, name: 'workflowType' })
@@ -76,14 +84,27 @@ export function LauncherWorkflowControlWired({
 						: 'How should HumanLayer run this task?'}
 				</DropdownMenuLabel>
 				<DropdownMenuRadioGroup value={selectedChoice} onValueChange={select}>
-					{options.map((option) => (
-						<DropdownMenuRadioItem key={option.value} value={option.value} className="items-start py-2">
-							<span className="flex min-w-0 flex-col">
-								<span>{option.label}</span>
-								<span className="text-xs font-normal text-muted-foreground">{option.description}</span>
-							</span>
-						</DropdownMenuRadioItem>
-					))}
+					{options.map((option) => {
+						const blocker =
+							host && option.value !== selectedChoice
+								? workflowUnavailableReason(host, launcherHostName(host), option.workflow.workflowType)
+								: null
+						return (
+							<DropdownMenuRadioItem
+								key={option.value}
+								value={option.value}
+								disabled={blocker !== null}
+								className="items-start py-2"
+							>
+								<span className="flex min-w-0 flex-col">
+									<span>{option.label}</span>
+									<span className="text-xs font-normal text-muted-foreground">
+										{blocker ?? option.description}
+									</span>
+								</span>
+							</DropdownMenuRadioItem>
+						)
+					})}
 				</DropdownMenuRadioGroup>
 			</DropdownMenuContent>
 		</DropdownMenu>

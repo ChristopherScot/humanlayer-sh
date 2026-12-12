@@ -285,7 +285,12 @@ export function LauncherV3Form({
 								workspace={workspace}
 							/>
 						)}
-						<LauncherWorkflowControlWired key="workflow" control={control} disabled={formDisabled} />
+						<LauncherWorkflowControlWired
+							key="workflow"
+							control={control}
+							host={selectedHost}
+							disabled={formDisabled}
+						/>
 						<LauncherAutoAdvanceControlWired key="auto-advance" control={control} disabled={formDisabled} />
 						<LauncherV3Submit
 							key="submit"
