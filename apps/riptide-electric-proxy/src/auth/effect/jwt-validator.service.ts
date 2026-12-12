@@ -2,7 +2,7 @@ import {
 	parseWorkOsAccessTokenClaims,
 	type WorkOsAccessTokenClaims,
 } from '@humanlayer/schemas/effect/workos-access-token'
-import { Context, Effect, Layer } from 'effect'
+import { Config, ConfigProvider, Context, Effect, Layer, Option } from 'effect'
 import { decodeJwt, decodeProtectedHeader, jwtVerify } from 'jose'
 
 import {
@@ -15,6 +15,10 @@ import {
 	JWTVerificationError,
 } from './errors'
 import { JWKSCache } from './jwks-cache.service'
+
+// The default provider snapshots the environment. Read the current policy on each validation.
+const environment = ConfigProvider.fromEnvRecord(process.env)
+const requiredEmailDomain = Config.option(Config.String('WORKOS_REQUIRED_EMAIL_DOMAIN'))
 
 export interface AuthContext {
 	userId: string
@@ -108,8 +112,9 @@ export const JWTValidatorLive = Layer.effect(
 						catch: (error) => new JWTVerificationError({ cause: String(error) }),
 					})
 
+					const domain = yield* requiredEmailDomain.parse(environment).pipe(Effect.orDie)
 					const claims = yield* Effect.try({
-						try: () => parseWorkOsAccessTokenClaims(payload, process.env.WORKOS_REQUIRED_EMAIL_DOMAIN),
+						try: () => parseWorkOsAccessTokenClaims(payload, Option.getOrUndefined(domain)),
 						catch: (error) =>
 							new JWTVerificationError({
 								cause: error instanceof Error ? error.message : 'JWT claims schema validation failed',

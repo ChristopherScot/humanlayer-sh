@@ -111,3 +111,22 @@ it('orders logout after an in-flight credential rotation', async () => {
 		await rm(dir, { force: true, recursive: true })
 	}
 })
+
+it('preserves action errors and converts other rejection reasons to errors', async () => {
+	const dir = await mkdtemp(join(tmpdir(), 'hl-cli-lock-error-'))
+	vi.stubEnv('HUMANLAYER_RIPTIDE_HOME', dir)
+	try {
+		const failure = new Error('Run `humanlayer login` to sign in')
+		await expect(
+			withSessionLock('local', async () => {
+				throw failure
+			}),
+		).rejects.toBe(failure)
+		await expect(withSessionLock('local', () => Promise.reject('refresh failed'))).rejects.toEqual(
+			new Error('refresh failed'),
+		)
+	} finally {
+		vi.unstubAllEnvs()
+		await rm(dir, { force: true, recursive: true })
+	}
+})

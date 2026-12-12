@@ -6,7 +6,7 @@ import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodePath from '@effect/platform-node/NodePath'
 import { ProperLockfile, ProperLockfileLive } from '@humanlayer/effect-proper-lockfile'
 import { decodeJwtPayload, writeJsonFileAtomic } from '@humanlayer/session-sdk-base'
-import { Effect } from 'effect'
+import { Data, Effect } from 'effect'
 
 import type { EnvironmentName } from '../lib/macros'
 import { selfHostedBuild } from '../lib/self-hosted'
@@ -27,6 +27,9 @@ export interface WorkOSSession {
 	organization_id: string
 }
 
+/** The action run under the session lock threw. Unwrapped again before it reaches the caller. */
+class SessionLockActionError extends Data.TaggedError('SessionLockActionError')<{ readonly cause: unknown }> {}
+
 export async function withSessionLock<T>(
 	env: EnvironmentName,
 	action: (save: (session: WorkOSSession) => Promise<void>) => Promise<T>,
@@ -40,7 +43,7 @@ export async function withSessionLock<T>(
 				{ path, realPath: false, retries: 150, retryDelay: '100 millis' },
 				Effect.tryPromise({
 					try: () => action((session) => writeJsonFileAtomic(path, session)),
-					catch: (error) => (error instanceof Error ? error : new Error(String(error))),
+					catch: (cause) => new SessionLockActionError({ cause }),
 				}),
 			)
 		}).pipe(
@@ -48,7 +51,11 @@ export async function withSessionLock<T>(
 			Effect.provide(NodeFileSystem.layer),
 			Effect.provide(NodePath.layer),
 		),
-	)
+	).catch((error: unknown) => {
+		// Callers show the action's own error, such as "run humanlayer login".
+		if (!(error instanceof SessionLockActionError)) throw error
+		throw error.cause instanceof Error ? error.cause : new Error(String(error.cause))
+	})
 }
 
 export function saveSession(env: EnvironmentName, session: WorkOSSession): Promise<void> {
