@@ -3,7 +3,10 @@ import {
 	AGENT_CAPABILITY_PREFIX,
 	ATTACHED_SESSIONS_ONLY,
 	type DaemonCapability,
+	WORKFLOW_CAPABILITY_PREFIX,
+	workflowCapability,
 } from '@humanlayer/riptide-api-contract/daemon/heartbeat'
+import type { TaskWorkflowType } from '@humanlayer/schemas/effect/taskconfiguration'
 import { getCodingAgentLabel } from '@humanlayer/ui/components/coding-agent-badge'
 import semver, { type SemVer } from 'semver'
 
@@ -57,4 +60,32 @@ export function mirroredAgentLabel(host: Pick<OnlineHost, 'capabilities'>): stri
 		?.find((c) => c.startsWith(AGENT_CAPABILITY_PREFIX))
 		?.slice(AGENT_CAPABILITY_PREFIX.length)
 	return agent ? getCodingAgentLabel(agent) : undefined
+}
+
+/** The workflows every daemon could run before daemons listed theirs. Frozen: never add to it. */
+const WORKFLOWS_BEFORE_REPORTING: ReadonlySet<TaskWorkflowType> = new Set([
+	'rpi',
+	'outline_only',
+	'prd_tdd',
+	'oneshot',
+	'freeform',
+])
+
+/**
+ * Whether the host's daemon bundles every skill the workflow runs. A daemon that lists no workflows
+ * predates the list, so it runs only the workflows every daemon had then.
+ */
+export function hostRunsWorkflow(host: Pick<OnlineHost, 'capabilities'>, workflow: TaskWorkflowType): boolean {
+	const reported = host.capabilities?.filter((c) => c.startsWith(WORKFLOW_CAPABILITY_PREFIX)) ?? []
+	if (reported.length === 0) return WORKFLOWS_BEFORE_REPORTING.has(workflow)
+	return reported.includes(workflowCapability(workflow))
+}
+
+/** Why the host can't run the workflow, as an instruction; null when it can. */
+export function workflowUnavailableReason(
+	host: Pick<OnlineHost, 'capabilities'>,
+	hostName: string,
+	workflow: TaskWorkflowType,
+): string | null {
+	return hostRunsWorkflow(host, workflow) ? null : `Update the daemon on ${hostName} to use this workflow`
 }

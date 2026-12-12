@@ -7,11 +7,11 @@ import { useSync } from '@/components/providers/SyncProvider'
 import { useLocalDaemonLaunchStore } from '@/hooks/stores/localDaemonLaunchStore'
 import { useLocalHostId } from '@/hooks/use-colocated'
 import { useHostAliases } from '@/hooks/use-host-aliases'
-import { deriveHostState, type HostLaunchTarget } from '@/lib/host-state'
+import { deriveHostState } from '@/lib/host-state'
 import { useHostStatsClock } from '@/lib/host-stats'
-import type { LauncherV3FormValues } from '@/modules/launcher-v3/launcher-v3-form'
+import type { LauncherV3FormValues, LauncherV3Host } from '@/modules/launcher-v3/launcher-v3-form'
 
-export function useLauncherSelectedHost(control: Control<LauncherV3FormValues>): HostLaunchTarget | null {
+export function useLauncherSelectedHost(control: Control<LauncherV3FormValues>): LauncherV3Host | null {
 	const hostId = useWatch({ control, name: 'hostId' })
 	const { user } = useAuth()
 	const { onlineHostsCollection } = useSync()
@@ -26,6 +26,7 @@ export function useLauncherSelectedHost(control: Control<LauncherV3FormValues>):
 					status: hosts.status,
 					last_seen: hosts.last_seen,
 					update_state: hosts.update_state,
+					capabilities: hosts.capabilities,
 				}))
 		},
 		[onlineHostsCollection, user?.id, hostId],
@@ -46,5 +47,6 @@ export function useLauncherSelectedHost(control: Control<LauncherV3FormValues>):
 			row?.host_name ??
 			(isLocal ? 'This device' : hostId.substring(0, 6)),
 		isLocal,
+		capabilities: row?.capabilities ?? null,
 	}
 }

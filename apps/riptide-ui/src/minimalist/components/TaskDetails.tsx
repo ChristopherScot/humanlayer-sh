@@ -6,10 +6,10 @@ import { type ReactNode, useRef, useState } from 'react'
 
 import { useSync } from '@/components/providers/SyncProvider'
 import { type OrgMember, useOrgMembers } from '@/hooks/useOrgMembers'
-import { taskBranch, useHost, useProjects, useTask } from '@/minimalist/lib/data'
+import { type HostView, taskBranch, useHost, useProjects, useTask } from '@/minimalist/lib/data'
 import { formatAgo, shortPath, toMs } from '@/minimalist/lib/format'
 import { personName, taskPeople } from '@/minimalist/lib/people'
-import { useTaskWorkflow, workflowOption, workflowOptions } from '@/minimalist/lib/task-workflow'
+import { hostWorkflowBlocker, useTaskWorkflow, workflowOption, workflowOptions } from '@/minimalist/lib/task-workflow'
 import { useCopy } from '@/minimalist/lib/use-copy'
 import { useRiptideApi } from '@/orpc/client'
 
@@ -44,7 +44,7 @@ export function WiredTaskDetails({ taskId }: { taskId: string }) {
 				</Detail>
 			) : null}
 			{host ? <Detail term="Host">{host.name}</Detail> : null}
-			<WorkflowDetail taskId={taskId} />
+			<WorkflowDetail taskId={taskId} host={host} />
 			{task.ticket_id ? <TicketDetail id={task.ticket_id} url={task.ticket_url} /> : null}
 			<Detail term="Owner">
 				<Person userId={owner} member={membersMap.get(owner)} />
@@ -127,8 +127,11 @@ function DirectoryDetail({ directory }: { directory: string }) {
 	)
 }
 
-/** The task's workflow. Its owner can switch it; everyone else reads it. */
-function WorkflowDetail({ taskId }: { taskId: string }) {
+/**
+ * The task's workflow. Its owner can switch it to any workflow the task's host can run; everyone
+ * else reads it.
+ */
+function WorkflowDetail({ taskId, host }: { taskId: string; host: HostView | null }) {
 	const { current, canChange, change } = useTaskWorkflow(taskId)
 	const anchor = useRef<HTMLButtonElement>(null)
 	const [open, setOpen] = useState(false)
@@ -153,18 +156,22 @@ function WorkflowDetail({ taskId }: { taskId: string }) {
 				<ChevronDown className="i sm" />
 			</button>
 			<Menu anchor={anchor} open={open} onClose={() => setOpen(false)} width={300}>
-				{workflowOptions(current).map((entry) => (
-					<MenuItem
-						key={entry.value}
-						label={entry.label}
-						detail={entry.description}
-						checked={entry.value === current}
-						onSelect={() => {
-							setOpen(false)
-							void change(entry.value)
-						}}
-					/>
-				))}
+				{workflowOptions(current).map((entry) => {
+					const blocker = entry.value === current ? null : hostWorkflowBlocker(host, entry.value)
+					return (
+						<MenuItem
+							key={entry.value}
+							label={entry.label}
+							detail={blocker ?? entry.description}
+							checked={entry.value === current}
+							disabled={blocker !== null}
+							onSelect={() => {
+								setOpen(false)
+								void change(entry.value)
+							}}
+						/>
+					)
+				})}
 			</Menu>
 		</Detail>
 	)
