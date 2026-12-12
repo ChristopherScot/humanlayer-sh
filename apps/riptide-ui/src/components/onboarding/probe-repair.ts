@@ -12,8 +12,14 @@ type ProbeFailureReason =
 export function getClaudeRepairCommand(
 	failureReason: ProbeFailureReason,
 	installationSource: string | null | undefined,
+	executablePath: string | null,
 ): string {
-	if (failureReason === 'authentication_required') return 'claude /login'
+	// These commands are entered into an interactive shell. Keep terminal control characters out of its input.
+	const claude =
+		executablePath?.startsWith('/') && !/\p{Cc}/u.test(executablePath)
+			? `'${executablePath.replaceAll("'", "'\\''")}'`
+			: 'claude'
+	if (failureReason === 'authentication_required') return `${claude} auth login`
 	if (failureReason === 'not_found') return 'curl -fsSL https://claude.ai/install.sh | bash'
 	if (failureReason === 'unsupported_version') {
 		if (installationSource === 'homebrew') return 'brew upgrade --cask claude-code'
@@ -21,9 +27,9 @@ export function getClaudeRepairCommand(
 			return 'npm install -g @anthropic-ai/claude-code@latest'
 		}
 		if (installationSource === 'bun') return 'bun add -g @anthropic-ai/claude-code@latest'
-		return 'claude update'
+		return `${claude} update`
 	}
-	return 'claude -p hi --model haiku'
+	return `${claude} -p hi --model haiku`
 }
 
 export function getProbeFailureSummary(agent: CodingAgent, failureReason: ProbeFailureReason): string {

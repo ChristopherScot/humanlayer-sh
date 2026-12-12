@@ -17,6 +17,7 @@ export function getRepairCommand(
 	agent: CodingAgent,
 	failureReason: AgentFailure['reason'],
 	installationSource: string | null | undefined,
+	executablePath: string | null,
 ): { command: string; canCopy?: boolean } | null {
 	if (agent === 'codex') {
 		if (selfHostedMacBuild) {
@@ -31,7 +32,7 @@ export function getRepairCommand(
 		failureReason === 'authentication_required' ||
 		failureReason === 'unsupported_version'
 	) {
-		return { command: getClaudeRepairCommand(failureReason, installationSource) }
+		return { command: getClaudeRepairCommand(failureReason, installationSource, executablePath) }
 	}
 	return null
 }
