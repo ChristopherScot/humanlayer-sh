@@ -1,4 +1,5 @@
 import type { Session } from '@humanlayer/db/tables/sessions'
+import { rpiLaunchAction } from '@humanlayer/schemas/effect/session/rpi-action'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -56,6 +57,26 @@ describe('NextStepCard', () => {
 				slashCommand: '/rpi:create-plan',
 				prompt: 'for the task',
 				workflowHandoff: true,
+			}),
+		})
+	})
+
+	it('opens a single-phase implementation draft after an outline is approved without a new suggestion', () => {
+		render(
+			<NextStepCard
+				session={{ ...session('a'), next_step_suggestions: [] }}
+				task={task}
+				host={host}
+				manualAction={rpiLaunchAction('/rpi:implement-outline')}
+			/>,
+		)
+		expect(screen.getByRole('group', { name: 'Next step' })).toHaveTextContent('Implement outline')
+		fireEvent.click(screen.getByRole('button', { name: /Open draft/ }))
+		expect(navigate).toHaveBeenCalledWith({
+			to: '/sessions/draft',
+			search: expect.objectContaining({
+				slashCommand: '/rpi:implement-outline',
+				prompt: 'Implement the next incomplete phase only. Run its checks, then stop for review.',
 			}),
 		})
 	})

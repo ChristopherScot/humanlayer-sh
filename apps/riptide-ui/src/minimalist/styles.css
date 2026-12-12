@@ -4837,8 +4837,12 @@
 	}
 }
 
-/* Shared settings sections are the standard components; pull them onto the minimalist ink palette and type. */
-.minimalist-ui .shared-settings[data-theme] {
+/* Portaled draft menus and dialogs inherit their typography and palette from the body. */
+body:has(.shared-handoff[data-theme]) {
+	font-family: system-ui, sans-serif;
+}
+body:has(.shared-handoff[data-theme='framer-light']),
+.minimalist-ui :is(.shared-settings, .shared-handoff)[data-theme] {
 	--terminal-bg: #ffffff;
 	--terminal-bg-alt: #f7f7f8;
 	--terminal-fg: #1a1c1f;
@@ -4848,9 +4852,10 @@
 	--terminal-accent-alt: #1a1c1f;
 	--terminal-border: #e8e8ea;
 	--terminal-selection: rgba(26, 28, 31, 0.08);
-	font-family: var(--font);
+	font-family: var(--font, system-ui, sans-serif);
 }
-.minimalist-ui.dark .shared-settings[data-theme] {
+body:has(.shared-handoff[data-theme='framer-dark']),
+.minimalist-ui.dark :is(.shared-settings, .shared-handoff)[data-theme] {
 	--terminal-bg: #181818;
 	--terminal-bg-alt: #232323;
 	--terminal-fg: #f5f5f5;

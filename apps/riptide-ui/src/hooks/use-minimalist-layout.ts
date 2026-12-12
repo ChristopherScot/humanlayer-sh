@@ -6,7 +6,8 @@ import { type TaskViewLayout, useTaskViewPreferencesStore } from '@/hooks/stores
 import { setWindowTheme } from '@/integrations/desktop/theme'
 
 export function supportsMinimalistLayout(pathname: string, search: Record<string, unknown> = {}): boolean {
-	if (pathname === '/tasks/new' || pathname === '/sessions/draft' || search.tab) return false
+	if (pathname === '/tasks/new' || search.tab) return false
+	if (pathname === '/sessions/draft') return search.workflowHandoff === true
 	// Document and diff links open the side panel here, and ?focus=workspace lands on the thread, which shows
 	// workspace setup in place. Comment links without a document keep the standard viewers.
 	if ((search.comment || search.commentId) && !search.artifactId) return false

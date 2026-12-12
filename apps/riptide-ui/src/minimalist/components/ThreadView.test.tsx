@@ -256,3 +256,29 @@ describe('offline host', () => {
 		expect(Composer.mock.lastCall?.[0].submitBlocked).toBeUndefined()
 	})
 })
+
+it('offers a fresh session for context pressure without prompting at 9 percent', () => {
+	const report = (tokens: number) =>
+		useSessionThread.mockReturnValue({
+			session: {
+				id: 'session',
+				task_id: 'task',
+				status: 'ready_for_input',
+				coding_agent: 'claude',
+				provider: 'anthropic',
+				model: 'claude-opus-4-6',
+				context_window_tokens: tokens,
+				labels: [{ name: 'rpi:structure', title: 'structure' }],
+			},
+			events: [],
+			pendingApprovals: [],
+			queued: [],
+			isReady: true,
+		})
+	report(90_000)
+	const view = render(<ThreadView sessionId="session" />)
+	expect(screen.queryByRole('button', { name: 'Continue in new session' })).toBeNull()
+	report(220_000)
+	view.rerender(<ThreadView sessionId="session" />)
+	expect(screen.getByRole('button', { name: 'Continue in new session' })).toBeVisible()
+})

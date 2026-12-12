@@ -1,5 +1,6 @@
-import { NextStepSuggestionSchema } from '@humanlayer/db/zodschemas/next-step'
 import { RPI_SKILLS } from '@humanlayer/ui/constants/rpi-skills'
+
+import { currentNextStep } from '@/utils/rpi-handoff'
 
 type NextStep = {
 	/** What the next session does, as a short imperative ("Write the plan"). */
@@ -44,18 +45,8 @@ const ACTIONS = {
  * may deliver the JSON column as a string, so both shapes parse.
  */
 export function parseNextStep(raw: unknown): NextStep | null {
-	let list: unknown = raw
-	if (typeof raw === 'string') {
-		try {
-			list = JSON.parse(raw)
-		} catch {
-			return null
-		}
-	}
-	if (!Array.isArray(list) || !list[0]) return null
-	const parsed = NextStepSuggestionSchema.safeParse(list[0])
-	if (!parsed.success || parsed.data.extraction.type !== 'next_step_found') return null
-	const step = parsed.data.extraction
+	const step = currentNextStep(raw)
+	if (!step) return null
 	const skill = RPI_SKILLS.find((entry) => entry.skillId === step.nextStepType)
 	const command = skill ? `/${skill.name}` : null
 	return {
