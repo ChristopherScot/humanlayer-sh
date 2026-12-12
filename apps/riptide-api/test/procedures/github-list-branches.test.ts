@@ -269,6 +269,14 @@ describe('integrations.github.pullRequests.listPullRequestBranches', async () =>
 			state: 'merged',
 		})
 		const list = () => call(listPullRequestBranches, { taskId }, { context: context() })
+		await db.insert(pullRequestSessions).values({
+			organization_id: organizationId,
+			task_id: taskId,
+			session_id: sessionId,
+			repo_full_name: repoFullName,
+			number,
+			tier: 'observed',
+		})
 		const before = await list()
 		expect(before.branches.some((branch) => branch.pullRequest?.number === number)).toBe(true)
 		expect(before.taskDiff).toBeNull()
@@ -278,6 +286,23 @@ describe('integrations.github.pullRequests.listPullRequestBranches', async () =>
 			code: 'NOT_FOUND',
 		})
 
+		await db
+			.update(pullRequestSessions)
+			.set({ tier: 'committed' })
+			.where(eq(pullRequestSessions.session_id, sessionId))
+		await recordPullRequest({ repoFullName, branch: 'feat/previous', taskId: await createTask() })
+		expect((await list()).taskDiff).toMatchObject({ repoFullName, number, installed: true })
+	})
+
+	test('includes a committed session link even when the task never checked out the PR branch', async () => {
+		const taskId = await createTask()
+		const sessionId = await createSession({ taskId })
+		const repoFullName = 'humanlayer/syncopate'
+		const number = await recordPullRequest({
+			repoFullName,
+			branch: 'feat/separate-worktree',
+			taskId: await createTask(),
+		})
 		await db.insert(pullRequestSessions).values({
 			organization_id: organizationId,
 			task_id: taskId,
@@ -286,8 +311,8 @@ describe('integrations.github.pullRequests.listPullRequestBranches', async () =>
 			number,
 			tier: 'committed',
 		})
-		await recordPullRequest({ repoFullName, branch: 'feat/previous', taskId: await createTask() })
-		expect((await list()).taskDiff).toMatchObject({ repoFullName, number, installed: true })
+		const result = await call(listPullRequestBranches, { taskId }, { context: context() })
+		expect(result.taskDiff).toMatchObject({ repoFullName, number, installed: true })
 	})
 
 	test('lists the current checkouts first, the one holding the working directory ahead of them', async () => {

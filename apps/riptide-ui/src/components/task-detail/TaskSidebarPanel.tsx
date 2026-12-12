@@ -18,6 +18,7 @@ import {
 import { useSync } from '@/components/providers/SyncProvider'
 import { RightPaneControllerRegistration } from '@/components/RightPaneControllerRegistration'
 import { RightSidebarToggleButton } from '@/components/sidebar-widget/RightSidebarToggleButton'
+import { hasReviewContent } from '@/components/sidebar-widget/sidebar-tab-state'
 import { getVisibleSidebarTabs } from '@/components/sidebar-widget/sidebar-tabs'
 import { SidebarWidget } from '@/components/sidebar-widget/SidebarWidget'
 import { SidebarWidgetHeaderStrip } from '@/components/sidebar-widget/SidebarWidgetHeaderStrip'
@@ -199,14 +200,15 @@ function TaskSidebarPanelForTask({
 		taskDiffReview.closeSidebar()
 		artifactPanel.handleSidebarTabChange('changes')
 	}
+	const reviewAvailable = hasReviewContent(taskDiffReview.files)
 	const visibleSidebarTabs = useMemo(
 		() =>
 			getVisibleSidebarTabs({
 				graph: workflowPhases.length > 0,
 				artifacts: artifactPanel.sidebarArtifacts.length > 0,
 				github: hasGithubTab,
-				changes: diffViewerEnabled && taskDiffReview.files.rows.length > 0,
-				diffs: diffViewerEnabled && taskDiffReview.files.rows.length > 0,
+				changes: diffViewerEnabled && reviewAvailable,
+				diffs: diffViewerEnabled && reviewAvailable,
 				workspace: isProjectWorkspace || workspaceHosts.length > 0,
 				'scratch-pad': scratchPadEnabled,
 				'auto-advance': true,
@@ -216,7 +218,7 @@ function TaskSidebarPanelForTask({
 			diffViewerEnabled,
 			hasGithubTab,
 			scratchPadEnabled,
-			taskDiffReview.files.rows.length,
+			reviewAvailable,
 			workflowPhases.length,
 			workspaceHosts.length,
 			isProjectWorkspace,
@@ -338,7 +340,7 @@ function TaskSidebarPanelForTask({
 								scratchPadEnabled={scratchPadEnabled}
 								onScratchPadCycleBackward={cycleSidebarBackward}
 								onScratchPadCycleForward={cycleSidebarForward}
-								hasChangedFiles={taskDiffReview.files.rows.length > 0}
+								hasChangedFiles={reviewAvailable}
 								workingDirectory={data.resolvedWorkingDirectory ?? undefined}
 								currentUserId={data.userId}
 								isArtifactOwner={artifactPanel.isArtifactOwner}

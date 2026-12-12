@@ -1,7 +1,8 @@
 import { organizationSettings } from '@humanlayer/db/tables/organization-settings'
 import { pullRequestSessions } from '@humanlayer/db/tables/pull-request-sessions'
+import { pullRequests, type PullRequest } from '@humanlayer/db/tables/pull-requests'
 import type { PullRequestBranch } from '@humanlayer/riptide-api-contract/api/integrations/github/pull-requests/list-branches'
-import { and, eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { Effect } from 'effect'
 
 import { findActiveInstallationRepositories } from '../../../../../effects/services/github/github.persistence'
@@ -17,6 +18,44 @@ import { collectPullRequestCandidates, loadScopeRepositories, type PullRequestSc
 /** Without an installation GitHub cannot say which branch is the default, so the usual names stand in. */
 const isConventionalDefaultBranch = (branch: string): boolean => branch === 'main' || branch === 'master'
 
+// A task can commit to a PR in a separate worktree without observing its branch.
+// A past checkout alone is not sufficient evidence to replace a task's local review.
+const taskReviewRecords = (organizationId: string, taskId: string, primary: readonly PullRequest[]) =>
+	Effect.gen(function* () {
+		const db = yield* PostgresDb
+		const rows = yield* db.query(
+			db.client
+				.select({ record: pullRequests })
+				.from(organizationSettings)
+				.leftJoin(
+					pullRequestSessions,
+					and(
+						eq(pullRequestSessions.organization_id, organizationSettings.organization_id),
+						eq(pullRequestSessions.task_id, taskId),
+						eq(pullRequestSessions.tier, 'committed'),
+					),
+				)
+				.leftJoin(
+					pullRequests,
+					and(
+						eq(pullRequests.organization_id, pullRequestSessions.organization_id),
+						eq(pullRequests.repo_full_name, pullRequestSessions.repo_full_name),
+						eq(pullRequests.number, pullRequestSessions.number),
+					),
+				)
+				.where(
+					and(
+						eq(organizationSettings.organization_id, organizationId),
+						eq(organizationSettings.github_integration_enabled, true),
+					),
+				)
+				.orderBy(desc(pullRequests.updated_at)),
+		)
+		// The left joins retain the settings row even for tasks with only primary links.
+		if (!rows.length) return []
+		return [...primary, ...rows.flatMap(({ record }) => (record && record.task_id !== taskId ? [record] : []))]
+	})
+
 export const listPullRequestBranches = (input: {
 	readonly organizationId: string
 	readonly userId: string
@@ -24,7 +63,14 @@ export const listPullRequestBranches = (input: {
 }) =>
 	Effect.gen(function* () {
 		const repositories = yield* loadScopeRepositories(input)
-		const candidates = collectPullRequestCandidates(repositories)
+		const linked =
+			'taskId' in input.scope
+				? yield* taskReviewRecords(input.organizationId, input.scope.taskId, repositories.records)
+				: []
+		const candidates = collectPullRequestCandidates({
+			...repositories,
+			records: linked.length ? linked : repositories.records,
+		})
 		const installedRepositories = yield* findActiveInstallationRepositories({
 			organizationId: input.organizationId,
 			repoFullNames: candidates.map((candidate) => candidate.repoFullName),
@@ -62,37 +108,6 @@ export const listPullRequestBranches = (input: {
 				),
 			} satisfies PullRequestBranch
 		})
-		if (!('taskId' in input.scope) || records.length === 0) return { branches, taskDiff: null }
-
-		// A branch can be reused across tasks. Use the links recorded for each PR number,
-		// including sessions credited alongside a different primary task.
-		const taskId = input.scope.taskId
-		const db = yield* PostgresDb
-		const links = yield* db.query(
-			db.client
-				.select({ repo: pullRequestSessions.repo_full_name, number: pullRequestSessions.number })
-				.from(organizationSettings)
-				.leftJoin(
-					pullRequestSessions,
-					and(
-						eq(pullRequestSessions.organization_id, organizationSettings.organization_id),
-						eq(pullRequestSessions.task_id, taskId),
-					),
-				)
-				.where(
-					and(
-						eq(organizationSettings.organization_id, input.organizationId),
-						eq(organizationSettings.github_integration_enabled, true),
-					),
-				),
-		)
-		// Even a primary task link requires the organization to have GitHub enabled.
-		if (!links.length) return { branches, taskDiff: null }
-		const linked = records.filter(
-			(record) =>
-				record.task_id === taskId ||
-				links.some((link) => link.repo === record.repo_full_name && link.number === record.number),
-		)
 		for (const { candidate, repository } of listed) {
 			const record = selectPullRequestForBranch(linked, candidate)
 			if (record)

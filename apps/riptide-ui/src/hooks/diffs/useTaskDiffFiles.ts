@@ -39,6 +39,14 @@ export interface TaskDiffFilesResult {
 	error: Error | null
 }
 
+export function pullRequestDiffMessage(files: TaskDiffFilesResult) {
+	return files.status === 'ready'
+		? 'Could not refresh the pull request. Showing the last loaded changes.'
+		: files.pullRequestUrl
+			? 'Could not load the pull request changes.'
+			: 'Could not check whether this task has a pull request.'
+}
+
 interface TaskDiffEligibilityStatusInput {
 	taskId: string | null | undefined
 	workspaceId: string | null

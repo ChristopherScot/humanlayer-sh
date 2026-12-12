@@ -8,83 +8,100 @@ import { useRiptideApi } from '@/orpc/client'
 
 import { projectPullRequestDiff } from './project-pull-request-diff'
 
-function canUseSnapshot(error: Error | null) {
-	if (!error) return true
+type ReviewSource =
+	| { kind: 'local' }
+	| { kind: 'unavailable'; url?: string; error: Error | null }
+	| {
+			kind: 'published'
+			url: string
+			repo: string
+			number: number
+			repoId: string
+			baseSha: string
+			headSha: string
+			files: PullRequestFile[]
+	  }
+
+function transient(error: unknown) {
 	if (error instanceof ORPCError) return error.status >= 500 || error.status === 429
 	return error instanceof TypeError
 }
 
 export function usePullRequestDiff(taskId: string) {
 	const api = useRiptideApi()
-	const { client, authScope } = api
 	const cache = useQueryClient()
-	const branches = useQuery({
-		...pullRequestBranchesQuery(api, taskId),
-		refetchInterval: 60_000,
-		refetchOnWindowFocus: 'always',
-	})
-	const target = branches.data?.taskDiff
-	const number = target?.number
-	const repo = target?.repoFullName ?? ''
-	const enabled = target?.installed === true && canUseSnapshot(branches.error)
-	const queryKey = ['pullRequestFiles', authScope, taskId, repo, number] as const
+	const branches = pullRequestBranchesQuery(api, taskId)
+	const queryKey = ['taskReviewSource', api.authScope, taskId] as const
 	const query = useQuery({
 		queryKey,
-		queryFn: async ({ signal }) => {
-			if (!number) throw new Error('Missing pull request')
-			const previous = cache.getQueryData<{
-				repoId: string
-				baseSha: string
-				headSha: string
-				files: PullRequestFile[]
-			}>(queryKey)
-			const result = await client.integrations.github.pullRequests.files(
-				{
-					taskId,
-					repoFullName: repo,
-					number,
-					knownRevision: previous ? previous.baseSha + ':' + previous.headSha : undefined,
-				},
-				{ signal, context: { silent: true } },
-			)
-			if (result.files) return { ...result, files: result.files }
-			if (previous) return previous.repoId === result.repoId ? previous : { ...previous, repoId: result.repoId }
-			throw new Error('Missing pull request snapshot')
+		queryFn: async ({ signal }): Promise<ReviewSource> => {
+			const prior = cache.getQueryData<ReviewSource>(queryKey)
+			let url: string | undefined
+			try {
+				const { taskDiff } = await cache.fetchQuery({ ...branches, staleTime: 0 })
+				if (!taskDiff) return { kind: 'local' }
+				url = taskDiff.url
+				if (!taskDiff.installed) return { kind: 'unavailable', url, error: null }
+				const { repoFullName: repo, number } = taskDiff
+				const previous =
+					prior?.kind === 'published' && prior.repo === repo && prior.number === number ? prior : undefined
+				const result = await api.client.integrations.github.pullRequests.files(
+					{
+						taskId,
+						repoFullName: repo,
+						number,
+						knownRevision: previous ? previous.baseSha + ':' + previous.headSha : undefined,
+					},
+					{ signal, context: { silent: true } },
+				)
+				const files = result.files ?? previous?.files
+				if (!files) throw new Error('Missing pull request snapshot')
+				return { kind: 'published', repo, number, url, ...result, files }
+			} catch (cause) {
+				// Only a transient failure for the same target may keep the previous snapshot.
+				// Returning an unavailable result replaces cached source on access loss.
+				if (transient(cause) && (!url || (prior?.kind === 'published' && prior.url === url))) throw cause
+				return {
+					kind: 'unavailable',
+					url,
+					error: cause instanceof Error ? cause : new Error('Pull request unavailable'),
+				}
+			}
 		},
-		enabled,
+		enabled: branches.enabled,
 		staleTime: 15_000,
 		refetchInterval: 60_000,
 		refetchOnWindowFocus: 'always',
-		retry: (attempt, error) => attempt < 1 && canUseSnapshot(error),
+		retry: 1,
 	})
-	const refreshBranches = branches.refetch
-	const refreshFiles = query.refetch
+	const refetch = query.refetch
 	const refresh = useCallback(() => {
-		void refreshBranches({ cancelRefetch: false })
-		if (enabled) void refreshFiles({ cancelRefetch: false })
-	}, [enabled, refreshBranches, refreshFiles])
+		void refetch({ cancelRefetch: false })
+	}, [refetch])
 	// TanStack listens for visibility changes. A desktop window can stay visible while unfocused.
 	useEffect(() => {
-		if (!branches.isEnabled) return
+		if (!branches.enabled) return
 		window.addEventListener('focus', refresh)
 		return () => window.removeEventListener('focus', refresh)
-	}, [branches.isEnabled, refresh])
+	}, [branches.enabled, refresh])
 
-	const snapshot = enabled && canUseSnapshot(query.error) ? query.data : undefined
+	const source = query.data
 	const data = useMemo(
-		() => (snapshot && number ? projectPullRequestDiff(taskId, repo, number, snapshot) : undefined),
-		[taskId, repo, number, snapshot],
+		() =>
+			source?.kind === 'published'
+				? projectPullRequestDiff(taskId, source.repo, source.number, source)
+				: undefined,
+		[taskId, source],
 	)
-	if (!target && branches.data && canUseSnapshot(branches.error)) return undefined
-	const error = branches.error ?? query.error
-	const unavailable = Boolean(error) || target?.installed === false
-	const status: 'ready' | 'unavailable' | 'loading' = data ? 'ready' : unavailable ? 'unavailable' : 'loading'
+	if (source?.kind === 'local') return undefined
+	const error = source?.kind === 'unavailable' ? source.error : query.error
+	const status: 'ready' | 'unavailable' | 'loading' = data ? 'ready' : query.isPending ? 'loading' : 'unavailable'
 	return {
 		data,
 		status,
 		error: data ? null : error,
-		retry: unavailable ? refresh : undefined,
-		url: target?.url,
-	} as const
+		retry: status === 'unavailable' || query.isError ? refresh : undefined,
+		url: source?.url,
+	}
 }
 export type PullRequestDiff = NonNullable<ReturnType<typeof usePullRequestDiff>>

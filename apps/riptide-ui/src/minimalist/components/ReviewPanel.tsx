@@ -12,9 +12,8 @@ import { FileDiff } from '@pierre/diffs/react'
 import { Check, ChevronRight, GitBranch, MessageSquare, X } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 
-import { PullRequestDiffNotice } from '@/components/diffs/PullRequestDiffNotice'
 import { useTaskDiffComparisons } from '@/hooks/diffs/useTaskDiffComparisons'
-import { useTaskDiffFiles } from '@/hooks/diffs/useTaskDiffFiles'
+import { pullRequestDiffMessage, useTaskDiffFiles } from '@/hooks/diffs/useTaskDiffFiles'
 import { useTaskDiffReviewedState } from '@/hooks/diffs/useTaskDiffReviewedState'
 import { useTaskDiffVersions } from '@/hooks/diffs/useTaskDiffVersions'
 import { type DiffComparison, taskDiffFileKey } from '@/hooks/stores/taskDiffReviewMarksStore'
@@ -203,11 +202,24 @@ export function ReviewPanel({
 		</div>
 	)
 
-	if (files.retryPullRequest && files.status === 'unavailable')
+	const notice = files.retryPullRequest ? (
+		<div className="empty pad" role="alert">
+			{pullRequestDiffMessage(files)}{' '}
+			<button type="button" className="btn" onClick={files.retryPullRequest}>
+				Try again
+			</button>
+			{files.pullRequestUrl ? (
+				<a href={files.pullRequestUrl + '/files'} target="_blank" rel="noreferrer">
+					View on GitHub
+				</a>
+			) : null}
+		</div>
+	) : null
+	if (notice && files.status === 'unavailable')
 		return (
 			<>
 				{header}
-				<PullRequestDiffNotice files={files} />
+				{notice}
 			</>
 		)
 
@@ -238,7 +250,7 @@ export function ReviewPanel({
 	return (
 		<>
 			{header}
-			<PullRequestDiffNotice files={files} />
+			{notice}
 			{files.rows.length === 0 ? (
 				<div className="empty pad">No changes yet. Files the agent edits in this task show up here.</div>
 			) : (
