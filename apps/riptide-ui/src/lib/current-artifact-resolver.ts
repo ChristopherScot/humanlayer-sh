@@ -1,3 +1,4 @@
+import { REVIEW_DOCUMENT_TYPES } from '@humanlayer/schemas/effect/session/phase-catalog'
 import {
 	parseApplyPatch,
 	parseToolInput,
@@ -14,14 +15,8 @@ export interface CurrentArtifactReference {
 	isDeleted?: boolean
 }
 
-export const SHAREABLE_CONVERSATION_ARTIFACT_TYPES = new Set([
-	'design-discussion',
-	'design-prd',
-	'design-tdd',
-	'design-system',
-	'design-program',
-	'structure-outline',
-])
+/** Documents a person reviews before anything is built, so the conversation offers to share them. */
+export const SHAREABLE_CONVERSATION_ARTIFACT_TYPES: ReadonlySet<string> = new Set(REVIEW_DOCUMENT_TYPES)
 
 function normalizeAbsolutePath(path: string): string | null {
 	const slashPath = path.replaceAll('\\', '/')

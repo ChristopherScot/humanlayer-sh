@@ -1,3 +1,4 @@
+import { phaseNames } from '@humanlayer/schemas/effect/session/phase-catalog'
 import { workflowPhases } from '@humanlayer/schemas/effect/session/workflow-progression'
 import {
 	isStructuredTaskWorkflow,
@@ -6,29 +7,15 @@ import {
 } from '@humanlayer/schemas/effect/taskconfiguration'
 import type { WorkflowPhase } from '@humanlayer/ui/components/workflow-graph'
 
-/** Short titles for the workflow graph, keyed by phase label. */
-const PHASE_TITLES = new Map([
-	['rpi:research-questions', 'questions'],
-	['rpi:research', 'research'],
-	['rpi:design', 'design'],
-	['rpi:design-prd', 'PRD'],
-	['rpi:design-tdd', 'TDD'],
-	['rpi:design-system', 'system design'],
-	['rpi:design-program', 'program design'],
-	['rpi:structure', 'outline'],
-	['rpi:plan', 'plan'],
-	['rpi:implementation', 'implement'],
-	['rpi:describe-pr', 'PR'],
-])
-
+/** The phase's short title, as the workflow graph shows it. */
 export function phaseTitle(label: string) {
-	return PHASE_TITLES.get(label) ?? label.replace(/^rpi:/, '')
+	return phaseNames(label).short
 }
 
-const WORKTREE_PHASE: WorkflowPhase = { name: 'rpi:worktree-setup', title: 'worktree' }
+const WORKTREE_PHASE: WorkflowPhase = { name: 'rpi:worktree-setup', title: phaseTitle('rpi:worktree-setup') }
 const SYNTHETIC_WORKTREE_PHASE: WorkflowPhase = {
 	name: 'worktree-setup',
-	title: 'worktree',
+	title: phaseTitle('rpi:worktree-setup'),
 	synthetic: true,
 }
 

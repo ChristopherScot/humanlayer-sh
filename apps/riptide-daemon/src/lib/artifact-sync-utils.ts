@@ -16,6 +16,11 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 
+import {
+	type DesignDocumentType,
+	isDesignDocumentType,
+	listsOpenQuestions,
+} from '@humanlayer/schemas/effect/session/phase-catalog'
 import { getMimeType, isTextFile } from '@humanlayer/session-sdk-artifacts'
 import matter from 'gray-matter'
 import { hash } from 'ohash'
@@ -47,9 +52,6 @@ export interface SyncResult {
 	documentType?: string
 }
 
-/** Document types that support design question resolution detection */
-export type DesignDocumentType = 'design-discussion' | 'design-prd' | 'design-tdd' | 'design-system' | 'design-program'
-
 /** Template paths for resolved design documents by type */
 const RESOLVED_TEMPLATE_PATHS: Record<DesignDocumentType, string> = {
 	'design-discussion': 'design_discussion_final_answer_resolved.md',
@@ -59,13 +61,10 @@ const RESOLVED_TEMPLATE_PATHS: Record<DesignDocumentType, string> = {
 	'design-program': 'program_design_final_answer_resolved.md',
 }
 
-const INTERACTIVE_QUESTION_DOCUMENT_TYPES = new Set(['design-prd', 'design-tdd', 'design-system', 'design-program'])
-
 function getResolvedTemplateInstruction(documentType?: string): string {
-	const templatePath =
-		documentType && documentType in RESOLVED_TEMPLATE_PATHS
-			? RESOLVED_TEMPLATE_PATHS[documentType as DesignDocumentType]
-			: RESOLVED_TEMPLATE_PATHS['design-discussion']
+	const templatePath = isDesignDocumentType(documentType)
+		? RESOLVED_TEMPLATE_PATHS[documentType]
+		: RESOLVED_TEMPLATE_PATHS['design-discussion']
 	return `No open design questions remain.
 - If the user's latest request was to create this document or answer its remaining open questions, read the completion template at \`{SKILLBASE}/references/${templatePath}\` and follow it after completing that request.
 - If the user requested an edit, correction, clarification, or further discussion of an existing document, respond to that request instead. Having zero open questions is not a reason to repeat the completion template.
@@ -74,7 +73,8 @@ function getResolvedTemplateInstruction(documentType?: string): string {
 
 export function buildDesignResolvedTemplateContext(designQuestionsResolved?: boolean, documentType?: string): string {
 	if (designQuestionsResolved !== true) return ''
-	if (documentType && INTERACTIVE_QUESTION_DOCUMENT_TYPES.has(documentType)) return ''
+	// A skill that asks its questions in conversation needs no pointer once they are answered.
+	if (isDesignDocumentType(documentType) && !listsOpenQuestions(documentType)) return ''
 	return `\n\n${getResolvedTemplateInstruction(documentType)}`
 }
 

@@ -1,3 +1,5 @@
+import type { PhaseLabel } from './phase-catalog'
+
 /**
  * RPI Skill definition - single source of truth for skill metadata
  */
@@ -7,9 +9,13 @@ export interface RpiSkill {
 	/** Skill ID without prefix (e.g., 'create-research-questions') */
 	skillId: string
 	/** Session label for this skill */
-	label: { name: string; title: string }
+	label: { name: PhaseLabel; title: string }
 	/** Button text for next step prompts */
 	buttonText: string
+	/** Title of a hand-off to this skill ("Write PRD"). Set on every skill a workflow hands off to. */
+	handoffTitle?: string
+	/** The next-step card's imperative for this skill ("Write the PRD"). Set with `handoffTitle`. */
+	nextStepAction?: string
 }
 
 export const RPI_SKILL_ALIASES = [
@@ -46,24 +52,32 @@ export const RPI_SKILLS: readonly RpiSkill[] = [
 		skillId: 'create-research-questions',
 		label: { name: 'rpi:research-questions', title: 'research-questions' },
 		buttonText: 'proceed to research questions',
+		handoffTitle: 'Write research questions',
+		nextStepAction: 'Write the research questions',
 	},
 	{
 		name: 'rpi:iterate-research-questions',
 		skillId: 'iterate-research-questions',
 		label: { name: 'rpi:research-questions', title: 'research-questions' },
 		buttonText: 'iterate research questions',
+		handoffTitle: 'Revise research questions',
+		nextStepAction: 'Revise the research questions',
 	},
 	{
 		name: 'rpi:create-research',
 		skillId: 'create-research',
 		label: { name: 'rpi:research', title: 'research' },
 		buttonText: 'proceed to research',
+		handoffTitle: 'Research the codebase',
+		nextStepAction: 'Research the codebase',
 	},
 	{
 		name: 'rpi:iterate-research',
 		skillId: 'iterate-research',
 		label: { name: 'rpi:research', title: 'research' },
 		buttonText: 'iterate research',
+		handoffTitle: 'Revise research',
+		nextStepAction: 'Revise the research',
 	},
 	// Design phase
 	//
@@ -76,12 +90,16 @@ export const RPI_SKILLS: readonly RpiSkill[] = [
 		skillId: 'create-design-discussion',
 		label: { name: 'rpi:design', title: 'design' },
 		buttonText: 'proceed to design',
+		handoffTitle: 'Discuss the design',
+		nextStepAction: 'Discuss the design',
 	},
 	{
 		name: 'rpi:iterate-design-discussion',
 		skillId: 'iterate-design-discussion',
 		label: { name: 'rpi:design', title: 'design' },
 		buttonText: 'iterate design',
+		handoffTitle: 'Revise design',
+		nextStepAction: 'Revise the design',
 	},
 	// PRD phase (optional product-focused design)
 	{
@@ -89,12 +107,16 @@ export const RPI_SKILLS: readonly RpiSkill[] = [
 		skillId: 'create-prd',
 		label: { name: 'rpi:design-prd', title: 'design-prd' },
 		buttonText: 'proceed to PRD',
+		handoffTitle: 'Write PRD',
+		nextStepAction: 'Write the PRD',
 	},
 	{
 		name: 'rpi:iterate-prd',
 		skillId: 'iterate-prd',
 		label: { name: 'rpi:design-prd', title: 'design-prd' },
 		buttonText: 'iterate PRD',
+		handoffTitle: 'Revise PRD',
+		nextStepAction: 'Revise the PRD',
 	},
 	// TDD phase (optional technical design bridging PRD to implementation)
 	{
@@ -102,12 +124,16 @@ export const RPI_SKILLS: readonly RpiSkill[] = [
 		skillId: 'create-tdd',
 		label: { name: 'rpi:design-tdd', title: 'design-tdd' },
 		buttonText: 'proceed to TDD',
+		handoffTitle: 'Write technical design',
+		nextStepAction: 'Write the technical design',
 	},
 	{
 		name: 'rpi:iterate-tdd',
 		skillId: 'iterate-tdd',
 		label: { name: 'rpi:design-tdd', title: 'design-tdd' },
 		buttonText: 'iterate TDD',
+		handoffTitle: 'Revise technical design',
+		nextStepAction: 'Revise the technical design',
 	},
 	// System and program design phases (technical design split into two reviewed steps)
 	{
@@ -115,24 +141,32 @@ export const RPI_SKILLS: readonly RpiSkill[] = [
 		skillId: 'create-system-design',
 		label: { name: 'rpi:design-system', title: 'design-system' },
 		buttonText: 'proceed to system design',
+		handoffTitle: 'Write system design',
+		nextStepAction: 'Write the system design',
 	},
 	{
 		name: 'rpi:iterate-system-design',
 		skillId: 'iterate-system-design',
 		label: { name: 'rpi:design-system', title: 'design-system' },
 		buttonText: 'iterate system design',
+		handoffTitle: 'Revise system design',
+		nextStepAction: 'Revise the system design',
 	},
 	{
 		name: 'rpi:create-program-design',
 		skillId: 'create-program-design',
 		label: { name: 'rpi:design-program', title: 'design-program' },
 		buttonText: 'proceed to program design',
+		handoffTitle: 'Write program design',
+		nextStepAction: 'Write the program design',
 	},
 	{
 		name: 'rpi:iterate-program-design',
 		skillId: 'iterate-program-design',
 		label: { name: 'rpi:design-program', title: 'design-program' },
 		buttonText: 'iterate program design',
+		handoffTitle: 'Revise program design',
+		nextStepAction: 'Revise the program design',
 	},
 	// Structure phase
 	{
@@ -140,12 +174,16 @@ export const RPI_SKILLS: readonly RpiSkill[] = [
 		skillId: 'create-structure-outline',
 		label: { name: 'rpi:structure', title: 'structure' },
 		buttonText: 'proceed to outline',
+		handoffTitle: 'Outline the changes',
+		nextStepAction: 'Outline the changes',
 	},
 	{
 		name: 'rpi:iterate-structure-outline',
 		skillId: 'iterate-structure-outline',
 		label: { name: 'rpi:structure', title: 'structure' },
 		buttonText: 'iterate outline',
+		handoffTitle: 'Revise outline',
+		nextStepAction: 'Revise the outline',
 	},
 	// Plan phase
 	{
@@ -153,12 +191,16 @@ export const RPI_SKILLS: readonly RpiSkill[] = [
 		skillId: 'create-plan',
 		label: { name: 'rpi:plan', title: 'plan' },
 		buttonText: 'write plan',
+		handoffTitle: 'Write plan',
+		nextStepAction: 'Write the plan',
 	},
 	{
 		name: 'rpi:iterate-plan',
 		skillId: 'iterate-plan',
 		label: { name: 'rpi:plan', title: 'plan' },
 		buttonText: 'iterate plan',
+		handoffTitle: 'Revise plan',
+		nextStepAction: 'Revise the plan',
 	},
 	// Implementation phase
 	{
@@ -172,24 +214,32 @@ export const RPI_SKILLS: readonly RpiSkill[] = [
 		skillId: 'setup-worktree',
 		label: { name: 'rpi:worktree-setup', title: 'worktree-setup' },
 		buttonText: 'setup worktree',
+		handoffTitle: 'Set up worktree',
+		nextStepAction: 'Set up the worktree',
 	},
 	{
 		name: 'rpi:implement-plan',
 		skillId: 'implement-plan',
 		label: { name: 'rpi:implementation', title: 'implementation' },
 		buttonText: 'implement',
+		handoffTitle: 'Implement plan',
+		nextStepAction: 'Implement the plan',
 	},
 	{
 		name: 'rpi:implement-outline',
 		skillId: 'implement-outline',
 		label: { name: 'rpi:implementation', title: 'implementation' },
 		buttonText: 'implement from outline',
+		handoffTitle: 'Implement outline',
+		nextStepAction: 'Implement the outline',
 	},
 	{
 		name: 'rpi:iterate-implementation',
 		skillId: 'iterate-implementation',
 		label: { name: 'rpi:implementation', title: 'implementation' },
 		buttonText: 'iterate implementation',
+		handoffTitle: 'Revise implementation',
+		nextStepAction: 'Revise the implementation',
 	},
 	// PR phase
 	{
@@ -197,6 +247,8 @@ export const RPI_SKILLS: readonly RpiSkill[] = [
 		skillId: 'describe-pr',
 		label: { name: 'rpi:describe-pr', title: 'describe-pr' },
 		buttonText: 'Prepare pull request',
+		handoffTitle: 'Prepare pull request',
+		nextStepAction: 'Prepare pull request',
 	},
 	{
 		name: 'rpi:ci-commit',
@@ -218,7 +270,9 @@ const aliases = new Map<string, string>(RPI_SKILL_ALIASES.map(({ name, insertTex
 
 export function rpiAction(name: string) {
 	const skill = byName.get(aliases.get(name) ?? name)
-	return skill ? { id: skill.skillId, name: skill.name, label: skill.label } : null
+	return skill
+		? { id: skill.skillId, name: skill.name, label: skill.label, handoffTitle: skill.handoffTitle ?? null }
+		: null
 }
 
 /** Only an explicit leading command selects a launch action. Mentions later in a prompt are ordinary text. */

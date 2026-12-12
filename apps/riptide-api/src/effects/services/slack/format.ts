@@ -1,3 +1,5 @@
+import { isReviewDocumentType } from '@humanlayer/schemas/effect/session/phase-catalog'
+
 import { markdownToMrkdwn } from './markdown-to-mrkdwn'
 import type {
 	AutomationMessage,
@@ -23,17 +25,7 @@ const MAX_COMMENT_PREVIEW_LENGTH = 100
 export function artifactTypeToSlackEventType(
 	artifactType: string | undefined,
 ): SlackArtifactAutomationEventType | null {
-	if (
-		artifactType === 'design-discussion' ||
-		artifactType === 'design-prd' ||
-		artifactType === 'design-tdd' ||
-		artifactType === 'design-system' ||
-		artifactType === 'design-program' ||
-		artifactType === 'structure-outline'
-	) {
-		return artifactType
-	}
-	return null
+	return isReviewDocumentType(artifactType) ? artifactType : null
 }
 
 /** Builds the root and reply forms of one artifact notification. */

@@ -21,7 +21,7 @@ export function getVisibleAutoAdvanceToggles(
 		return visible
 	}
 
-	if (workflowPhases(workflowType).some((phase) => phase.autoAdvance === 'plan')) {
+	if (workflowPhases(workflowType).some((phase) => phase.autoAdvance?.switch === 'plan')) {
 		// This legacy flag is shown as "auto-advance after plan" in product terms.
 		// For worktree_timing=later it means Plan -> Worktree; for now/never the
 		// backend resolves the same flag to Plan -> Implementation.

@@ -1,14 +1,8 @@
+import { REVIEW_DOCUMENT_TYPES } from '@humanlayer/schemas/effect/session/phase-catalog'
 import z from 'zod/v4'
 
-export const SlackAutomationEventTypeSchema = z.enum([
-	'design-discussion',
-	'design-prd',
-	'design-tdd',
-	'design-system',
-	'design-program',
-	'structure-outline',
-	'comment',
-])
+/** A review document was created, or someone commented. */
+export const SlackAutomationEventTypeSchema = z.enum([...REVIEW_DOCUMENT_TYPES, 'comment'])
 
 export const SlackAutomationSchema = z.object({
 	id: z.string(),

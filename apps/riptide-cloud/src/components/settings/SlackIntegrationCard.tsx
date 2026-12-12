@@ -57,15 +57,21 @@ import { type ResolvedMember, useOrgMembers } from '@/hooks/useOrgMembers'
 
 type SlackEventType = z.infer<typeof SlackAutomationEventTypeSchema>
 
-const slackEventTypes: { value: SlackEventType; label: string }[] = [
-	{ value: 'design-discussion', label: 'Design discussion created' },
-	{ value: 'design-prd', label: 'PRD created' },
-	{ value: 'design-tdd', label: 'TDD created' },
-	{ value: 'design-system', label: 'System design created' },
-	{ value: 'design-program', label: 'Program design created' },
-	{ value: 'structure-outline', label: 'Outline created' },
-	{ value: 'comment', label: 'Comment created' },
-]
+/** The compiler asks for a label whenever the contract gains an event type. */
+const SLACK_EVENT_LABELS: Record<SlackEventType, string> = {
+	'design-discussion': 'Design discussion created',
+	'design-prd': 'PRD created',
+	'design-tdd': 'TDD created',
+	'design-system': 'System design created',
+	'design-program': 'Program design created',
+	'structure-outline': 'Outline created',
+	comment: 'Comment created',
+}
+
+const slackEventTypes = SlackAutomationEventTypeSchema.options.map((value) => ({
+	value,
+	label: SLACK_EVENT_LABELS[value],
+}))
 
 const slackAutomationFormSchema = z.object({
 	name: z.string().trim().min(1, 'Name is required'),

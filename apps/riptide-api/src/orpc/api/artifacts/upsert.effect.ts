@@ -3,10 +3,12 @@ import { artifactOperationsLog } from '@humanlayer/db/tables/artifact-operations
 import { artifactVersions } from '@humanlayer/db/tables/artifact-versions'
 import { artifacts } from '@humanlayer/db/tables/artifacts'
 import { sessions } from '@humanlayer/db/tables/sessions'
+import { isDesignDocumentType } from '@humanlayer/schemas/effect/session/phase-catalog'
 import { and, eq, sql } from 'drizzle-orm'
 import { Clock, Effect } from 'effect'
 import { hash } from 'ohash'
 
+import { hasDesignPhaseLabel } from '../../../db/design-phase-session'
 import { mapPostgresErrorToResponse } from '../../../effects/services/postgres/error-mapping'
 import { getTransactionId, requireTaskEditPermission } from '../../../effects/services/postgres/helpers'
 import type { PostgresTransaction } from '../../../effects/services/postgres/postgres-db.service'
@@ -17,14 +19,6 @@ import { MAX_TEXT_CONTENT_BYTES } from '../../../lib/constants'
 import { normalizeSubpath } from '../../../lib/normalize-subpath'
 import logger from '../../../logger'
 import { effectOrpcBaseOrganizationRequired, requiresBillingEffectMiddleware } from '../../effect-base'
-
-const DESIGN_DOCUMENT_TYPES: readonly string[] = [
-	'design-discussion',
-	'design-prd',
-	'design-tdd',
-	'design-system',
-	'design-program',
-]
 
 export const upsertApiArtifactProcedure = effectOrpcBaseOrganizationRequired.artifacts.upsert
 	.use(requiresBillingEffectMiddleware)
@@ -195,7 +189,7 @@ export const upsertApiArtifactProcedure = effectOrpcBaseOrganizationRequired.art
 			created: upsertResult.created,
 			versionNumber: upsertResult.versionNumber,
 		}
-		if (!documentType || !DESIGN_DOCUMENT_TYPES.includes(documentType) || !sessionId) {
+		if (!isDesignDocumentType(documentType) || !sessionId) {
 			return publicUpsertResult
 		}
 
@@ -208,13 +202,7 @@ export const upsertApiArtifactProcedure = effectOrpcBaseOrganizationRequired.art
 						and(
 							eq(sessions.id, sessionId),
 							eq(sessions.organization_id, organizationId),
-							sql`(
-								${sessions.labels} @> '[{"name":"rpi:design"}]'::jsonb
-								OR ${sessions.labels} @> '[{"name":"rpi:design-prd"}]'::jsonb
-								OR ${sessions.labels} @> '[{"name":"rpi:design-tdd"}]'::jsonb
-								OR ${sessions.labels} @> '[{"name":"rpi:design-system"}]'::jsonb
-								OR ${sessions.labels} @> '[{"name":"rpi:design-program"}]'::jsonb
-							)`,
+							hasDesignPhaseLabel(sessions.labels),
 						),
 					)
 					.limit(1),

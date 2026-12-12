@@ -7,7 +7,7 @@ import {
 	buildKanbanColumns,
 	type KanbanSessionInput,
 	type KanbanTaskInput,
-	LABEL_TO_COLUMN,
+	labelColumn,
 } from './columnEngine'
 
 function label(name: string): SessionLabel {
@@ -26,14 +26,20 @@ function session(overrides: Partial<KanbanSessionInput> = {}): KanbanSessionInpu
 const resolveOwner = () => ({ initials: 'DW', avatarUrl: undefined })
 
 describe('assignColumn', () => {
-	test('maps every RPI_LABELS entry to its column per LABEL_TO_COLUMN', () => {
+	test('places a task by its phase label, and only todo in todo', () => {
 		for (const rpiLabel of RPI_LABELS) {
-			// Every known RPI label must have an explicit column mapping in source.
-			const expected = LABEL_TO_COLUMN[rpiLabel.name]
-			expect(expected, `missing LABEL_TO_COLUMN entry for ${rpiLabel.name}`).toBeDefined()
 			const column = assignColumn({}, [session({ labels: [rpiLabel], last_activity_at: 10n })])
-			expect(column, `label ${rpiLabel.name}`).toBe(expected)
+			expect(column, `label ${rpiLabel.name}`).toBe(labelColumn(rpiLabel.name))
+			expect(column === 'todo', `label ${rpiLabel.name}`).toBe(rpiLabel.name === 'rpi:todo')
 		}
+	})
+
+	test('puts each stage in its column', () => {
+		expect(labelColumn('rpi:design-system')).toBe('research-design')
+		expect(labelColumn('rpi:structure')).toBe('planning')
+		expect(labelColumn('rpi:worktree-setup')).toBe('implementation')
+		expect(labelColumn('rpi:review')).toBe('in-review')
+		expect(labelColumn('rpi:unknown-phase')).toBe('todo')
 	})
 
 	test('skips no-label sessions and falls through to the next labeled session', () => {

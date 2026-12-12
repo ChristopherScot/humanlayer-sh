@@ -1,4 +1,5 @@
 import type { TaskWorkflowType } from '../taskconfiguration/task-configuration'
+import { phaseDocumentType } from './phase-catalog'
 import { rpiAction } from './rpi-action'
 
 /**
@@ -24,10 +25,12 @@ export interface WorkflowPhaseDefinition {
 	readonly iterate: string | null
 	/** Builds from this phase's artifact. Set on phases implementation can start from. */
 	readonly implement?: string
-	/** The switch that lets the phase hand off on its own. */
-	readonly autoAdvance?: AutoAdvanceSwitch
-	/** Frontmatter `type` of the artifact whose write proves the phase finished. Without it, the agent's next-step suggestion does. */
-	readonly artifactType?: string
+	/**
+	 * Lets the phase hand off on its own: the switch that allows it, and what proves the phase
+	 * finished. `document`: a write of the phase's document (see `phase-catalog`). `next-step`: the
+	 * agent's next-step suggestion.
+	 */
+	readonly autoAdvance?: { readonly switch: AutoAdvanceSwitch; readonly finishedBy: 'document' | 'next-step' }
 }
 
 export interface WorkflowDefinition {
@@ -41,14 +44,12 @@ export interface WorkflowDefinition {
 const QUESTIONS: WorkflowPhaseDefinition = {
 	create: 'create-research-questions',
 	iterate: 'iterate-research-questions',
-	autoAdvance: 'questions',
-	artifactType: 'research-questions',
+	autoAdvance: { switch: 'questions', finishedBy: 'document' },
 }
 const RESEARCH: WorkflowPhaseDefinition = {
 	create: 'create-research',
 	iterate: 'iterate-research',
-	autoAdvance: 'research',
-	artifactType: 'research',
+	autoAdvance: { switch: 'research', finishedBy: 'document' },
 }
 const DESIGN: WorkflowPhaseDefinition = { create: 'create-design-discussion', iterate: 'iterate-design-discussion' }
 const PRD: WorkflowPhaseDefinition = { create: 'create-prd', iterate: 'iterate-prd' }
@@ -64,12 +65,12 @@ const PLAN: WorkflowPhaseDefinition = {
 	create: 'create-plan',
 	iterate: 'iterate-plan',
 	implement: 'implement-plan',
-	autoAdvance: 'plan',
+	autoAdvance: { switch: 'plan', finishedBy: 'next-step' },
 }
 const IMPLEMENT_OUTLINE: WorkflowPhaseDefinition = {
 	create: 'implement-outline',
 	iterate: 'iterate-implementation',
-	autoAdvance: 'implementation',
+	autoAdvance: { switch: 'implementation', finishedBy: 'next-step' },
 }
 const IMPLEMENT_PLAN: WorkflowPhaseDefinition = { ...IMPLEMENT_OUTLINE, create: 'implement-plan' }
 const PR: WorkflowPhaseDefinition = { create: 'describe-pr', iterate: null }
@@ -77,11 +78,16 @@ const PR: WorkflowPhaseDefinition = { create: 'describe-pr', iterate: null }
  * Not listed in any workflow: it comes before implementation when the task sets its worktree up
  * later, and leads to the skill that builds from the workflow's last implementable phase.
  */
-const WORKTREE_SETUP: WorkflowPhaseDefinition = { create: 'setup-worktree', iterate: null, autoAdvance: 'worktree' }
+const WORKTREE_SETUP: WorkflowPhaseDefinition = {
+	create: 'setup-worktree',
+	iterate: null,
+	autoAdvance: { switch: 'worktree', finishedBy: 'next-step' },
+}
 
 /**
  * Every workflow a task can use. A new workflow is one entry here, a place in
- * `PHASE_HOME_PRECEDENCE`, plus its skills.
+ * `PHASE_HOME_PRECEDENCE`, plus its skills. A new phase is also an entry in `phase-catalog` and its
+ * skills' entries in `RPI_SKILLS`, with their hand-off wordings.
  */
 export const WORKFLOWS: Readonly<Record<TaskWorkflowType, WorkflowDefinition>> = {
 	rpi: {
@@ -145,6 +151,9 @@ export interface WorkflowPhase extends WorkflowPhaseDefinition {
 function phaseLabel(phase: WorkflowPhaseDefinition) {
 	const label = rpiAction(`rpi:${phase.create}`)?.label.name
 	if (!label) throw new Error(`Workflow phase skill rpi:${phase.create} is not an RPI skill`)
+	if (phase.autoAdvance?.finishedBy === 'document' && !phaseDocumentType(label)) {
+		throw new Error(`Workflow phase ${label} finishes on its document but writes none`)
+	}
 	return label
 }
 
@@ -294,7 +303,12 @@ export function homeAutoAdvancePolicy(label: string) {
 }
 
 function phasePolicy(phase: WorkflowPhase | undefined) {
-	return phase?.autoAdvance ? { switch: phase.autoAdvance, artifactType: phase.artifactType ?? null } : null
+	if (!phase?.autoAdvance) return null
+	const { switch: autoAdvanceSwitch, finishedBy } = phase.autoAdvance
+	return {
+		switch: autoAdvanceSwitch,
+		artifactType: finishedBy === 'document' ? phaseDocumentType(phase.label) : null,
+	}
 }
 
 /** The label of the session a phase hands off to, or null at the end of the workflow. */

@@ -10,6 +10,7 @@ import { NO_STAGE_KEY } from '@humanlayer/riptide-api-contract/api/metrics/stage
  * window ranking so a stage keeps its color across weeks, ranges, and cards.
  */
 import { workflowDisplayName } from '@humanlayer/schemas/effect/session/workflow-progression'
+import type { TaskWorkflowType } from '@humanlayer/schemas/effect/taskconfiguration'
 import { RPI_LABELS } from '@humanlayer/ui/constants/rpi-skills'
 
 import { densifyBucketRows } from './bucketStacks'
@@ -156,14 +157,21 @@ export function pivotStageBuckets(
  * structured at the bottom and unstructured on top. Legacy 'rpi' sits with
  * the structured modes it predates.
  */
-export const MODE_ORDER: readonly string[] = [
+const MODE_STACK_ORDER = [
 	'prd_tdd',
 	'technical_design',
 	'outline_only',
 	'rpi',
 	'oneshot',
 	'freeform',
-]
+] as const satisfies readonly TaskWorkflowType[]
+
+/** Fails to compile until every workflow has a place in `MODE_STACK_ORDER`. */
+const everyModeOrdered: [Exclude<TaskWorkflowType, (typeof MODE_STACK_ORDER)[number]>] extends [never] ? true : never =
+	true
+void everyModeOrdered
+
+export const MODE_ORDER: readonly string[] = MODE_STACK_ORDER
 
 /** Synthetic, CSS-safe series key for a mode. */
 export function modeSeriesKey(mode: string): string {

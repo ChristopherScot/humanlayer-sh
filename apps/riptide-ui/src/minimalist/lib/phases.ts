@@ -1,27 +1,13 @@
-import { sessionName } from '@/minimalist/lib/session-name'
+import { isPhaseLabel, phaseNames } from '@humanlayer/schemas/effect/session/phase-catalog'
 
-const PHASE_NAMES = {
-	'rpi:research-questions': 'Questions',
-	'rpi:research': 'Research',
-	'rpi:design': 'Design',
-	'rpi:design-prd': 'PRD',
-	'rpi:design-tdd': 'TDD',
-	'rpi:design-system': 'System design',
-	'rpi:design-program': 'Program design',
-	'rpi:structure': 'Outline',
-	'rpi:plan': 'Plan',
-	'rpi:worktree-setup': 'Worktree',
-	'rpi:implementation': 'Implement',
-	'rpi:describe-pr': 'PR',
-	'rpi:review': 'Review',
-} as const
+import { sessionName } from '@/minimalist/lib/session-name'
 
 /** The RPI phase a session belongs to, from its labels; null for freeform sessions. */
 export function phaseOf(session: { labels?: unknown }): string | null {
 	if (!Array.isArray(session.labels)) return null
 	for (const label of session.labels) {
 		const name = (label as { name?: unknown }).name
-		if (typeof name === 'string' && name in PHASE_NAMES) return PHASE_NAMES[name as keyof typeof PHASE_NAMES]
+		if (isPhaseLabel(name)) return capitalize(phaseNames(name).short)
 	}
 	return null
 }
@@ -32,4 +18,8 @@ export function chapterName(
 	index: number,
 ): string {
 	return phaseOf(session) ?? sessionName(session, `Session ${index + 1}`)
+}
+
+function capitalize(name: string) {
+	return name.charAt(0).toUpperCase() + name.slice(1)
 }

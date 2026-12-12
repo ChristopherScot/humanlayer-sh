@@ -3,39 +3,15 @@
  * (research, plan, structure-outline, …) as written by the rpi skills.
  */
 
-import { Option, Schema } from 'effect'
+import { PHASE_DOCUMENTS } from '@humanlayer/schemas/effect/session/phase-catalog'
 
-const KNOWN_DOCUMENT_TYPES = [
-	'pr-description',
-	'plan',
-	'structure-outline',
-	'design-program',
-	'design-system',
-	'design-tdd',
-	'design-prd',
-	'design-discussion',
-	'research',
-	'research-questions',
-	'ticket',
-] as const
-const KnownDocumentType = Schema.Literals(KNOWN_DOCUMENT_TYPES)
+/** Known document types in reverse RPI workflow order (latest documents first), then tickets. */
+const KNOWN_DOCUMENTS = [...PHASE_DOCUMENTS].reverse().concat({ type: 'ticket', role: 'record', label: 'Ticket' })
 
-const KNOWN_DOCUMENT_TYPE_LABELS: Record<(typeof KNOWN_DOCUMENT_TYPES)[number], string> = {
-	'pr-description': 'PR Description',
-	plan: 'Plan',
-	'structure-outline': 'Outline',
-	'design-program': 'Program Design',
-	'design-system': 'System Design',
-	'design-tdd': 'TDD',
-	'design-prd': 'PRD',
-	'design-discussion': 'Design Discussion',
-	research: 'Research',
-	'research-questions': 'Research Questions',
-	ticket: 'Ticket',
-}
+/** Reverse RPI workflow order; unknown types sort after these, untyped artifacts last. */
+const DOCUMENT_TYPE_ORDER = KNOWN_DOCUMENTS.map((document) => document.type)
 
-/** Reverse RPI workflow order (latest documents first); unknown types sort after these, untyped artifacts last. */
-const DOCUMENT_TYPE_ORDER = KNOWN_DOCUMENT_TYPES
+const KNOWN_DOCUMENT_TYPE_LABELS = new Map(KNOWN_DOCUMENTS.map((document) => [document.type, document.label]))
 
 export const UNTYPED_DOCUMENT_LABEL = 'Other'
 
@@ -60,9 +36,8 @@ export function getArtifactDocumentType(frontmatter: unknown): string | null {
 
 export function documentTypeLabel(type: string | null): string {
 	if (!type) return UNTYPED_DOCUMENT_LABEL
-	const knownType = Option.getOrUndefined(Schema.decodeUnknownOption(KnownDocumentType)(type))
 	return (
-		(knownType === undefined ? undefined : KNOWN_DOCUMENT_TYPE_LABELS[knownType]) ??
+		KNOWN_DOCUMENT_TYPE_LABELS.get(type) ??
 		type
 			.split('-')
 			.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -94,10 +69,8 @@ export function groupArtifactsByDocumentType<T extends { frontmatterType?: strin
 
 	const types = [...byType.keys()].filter((type): type is string => type !== null)
 	types.sort((a, b) => {
-		const knownA = Option.getOrUndefined(Schema.decodeUnknownOption(KnownDocumentType)(a))
-		const knownB = Option.getOrUndefined(Schema.decodeUnknownOption(KnownDocumentType)(b))
-		const aIndex = knownA === undefined ? -1 : DOCUMENT_TYPE_ORDER.indexOf(knownA)
-		const bIndex = knownB === undefined ? -1 : DOCUMENT_TYPE_ORDER.indexOf(knownB)
+		const aIndex = DOCUMENT_TYPE_ORDER.indexOf(a)
+		const bIndex = DOCUMENT_TYPE_ORDER.indexOf(b)
 		if (aIndex !== -1 && bIndex !== -1) return aIndex - bIndex
 		if (aIndex !== -1) return -1
 		if (bIndex !== -1) return 1

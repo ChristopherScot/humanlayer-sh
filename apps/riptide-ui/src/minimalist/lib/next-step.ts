@@ -14,32 +14,6 @@ type NextStep = {
 	suggestedDirectory: string | null
 }
 
-const ACTIONS = {
-	'create-research-questions': 'Write the research questions',
-	'iterate-research-questions': 'Revise the research questions',
-	'create-research': 'Research the codebase',
-	'iterate-research': 'Revise the research',
-	'create-design-discussion': 'Discuss the design',
-	'iterate-design-discussion': 'Revise the design',
-	'create-prd': 'Write the PRD',
-	'iterate-prd': 'Revise the PRD',
-	'create-tdd': 'Write the technical design',
-	'iterate-tdd': 'Revise the technical design',
-	'create-system-design': 'Write the system design',
-	'iterate-system-design': 'Revise the system design',
-	'create-program-design': 'Write the program design',
-	'iterate-program-design': 'Revise the program design',
-	'create-structure-outline': 'Outline the changes',
-	'iterate-structure-outline': 'Revise the outline',
-	'create-plan': 'Write the plan',
-	'iterate-plan': 'Revise the plan',
-	'setup-worktree': 'Set up the worktree',
-	'implement-plan': 'Implement the plan',
-	'implement-outline': 'Implement the outline',
-	'iterate-implementation': 'Revise the implementation',
-	'describe-pr': 'Prepare pull request',
-}
-
 /**
  * The next step the agent suggested at the end of a session, or null. Electric
  * may deliver the JSON column as a string, so both shapes parse.
@@ -50,9 +24,7 @@ export function parseNextStep(raw: unknown): NextStep | null {
 	const skill = RPI_SKILLS.find((entry) => entry.skillId === step.nextStepType)
 	const command = skill ? `/${skill.name}` : null
 	return {
-		action:
-			(step.nextStepType in ACTIONS ? ACTIONS[step.nextStepType as keyof typeof ACTIONS] : null) ??
-			step.nextStepSummary,
+		action: skill?.nextStepAction ?? step.nextStepSummary,
 		command,
 		targetLabel: skill?.label.name ?? null,
 		prompt: firstMessage(step.nextStepPrompt, skill?.name ?? null),

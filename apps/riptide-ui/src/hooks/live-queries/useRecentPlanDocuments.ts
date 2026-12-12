@@ -1,3 +1,4 @@
+import { REVIEW_DOCUMENT_TYPES } from '@humanlayer/schemas/effect/session/phase-catalog'
 import { and, eq, useLiveQuery } from '@tanstack/react-db'
 import { Data } from 'effect'
 import * as Schema from 'effect/Schema'
@@ -5,14 +6,7 @@ import * as Schema from 'effect/Schema'
 import { useSync } from '@/components/providers/SyncProvider'
 import { getArtifactDocumentType } from '@/utils/artifact-document-type'
 
-const PlanDocumentType = Schema.Literals([
-	'design-discussion',
-	'design-prd',
-	'design-tdd',
-	'design-system',
-	'design-program',
-	'structure-outline',
-])
+const PlanDocumentType = Schema.Literals(REVIEW_DOCUMENT_TYPES)
 export type PlanDocumentType = Schema.Schema.Type<typeof PlanDocumentType>
 
 export const RecentPlanDocument = Schema.Struct({
