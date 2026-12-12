@@ -75,12 +75,22 @@ describe('workflow hand-offs', () => {
 	})
 
 	it('redirect the agent only where the workflow leaves the phase differently from its skill', () => {
-		expect(workflowRedirect('prd_tdd', 'research', 'later')).toBe('create-prd')
-		expect(workflowRedirect('outline_only', 'research', 'later')).toBeNull()
-		expect(workflowRedirect('rpi', 'research', 'later')).toBeNull()
-		expect(workflowRedirect('prd_tdd', 'design-prd', 'later')).toBeNull()
-		expect(workflowRedirect('outline_only', 'worktree-setup', 'later')).toBeNull()
-		expect(workflowRedirect('freeform', 'research', 'later')).toBeNull()
+		expect(workflowRedirect('prd_tdd', 'rpi:research', 'later')).toBe('create-prd')
+		expect(workflowRedirect('outline_only', 'rpi:research', 'later')).toBeNull()
+		expect(workflowRedirect('rpi', 'rpi:research', 'later')).toBeNull()
+		expect(workflowRedirect('prd_tdd', 'rpi:design-prd', 'later')).toBeNull()
+		expect(workflowRedirect('outline_only', 'rpi:worktree-setup', 'later')).toBeNull()
+		expect(workflowRedirect('freeform', 'rpi:research', 'later')).toBeNull()
+	})
+
+	it('redirect the agent where the task sets its worktree up differently from the skill template', () => {
+		expect(workflowRedirect('rpi', 'rpi:structure', 'later')).toBeNull()
+		expect(workflowRedirect('rpi', 'rpi:structure', 'now')).toBe('implement-outline')
+		expect(workflowRedirect('rpi', 'rpi:plan', 'never')).toBe('implement-plan')
+		expect(workflowRedirect('outline_only', 'rpi:plan', 'now')).toBe('implement-plan')
+		expect(workflowRedirect('freeform', 'rpi:structure', 'never')).toBe('implement-outline')
+		expect(workflowRedirect(null, 'rpi:structure', 'now')).toBe('implement-outline')
+		expect(workflowRedirect(null, 'rpi:structure', null)).toBeNull()
 	})
 
 	it('auto-advance a phase on its switch, wherever the task ran it', () => {

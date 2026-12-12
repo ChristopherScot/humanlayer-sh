@@ -263,15 +263,24 @@ export function rpiNextActions(workflow: string, phase: string, worktreeTiming: 
 }
 
 /**
- * The next action, when the task's workflow leaves a phase differently from what the phase's skill
- * suggests on its own. A skill's template was written for its phase's home workflow (see
- * `PHASE_HOME_PRECEDENCE`), so only a different hand-off needs telling.
+ * The worktree timing a skill's final-answer template assumes. A template picks another answer
+ * only when it can see the task differs: from the git directory, or from the daemon's hint.
  */
-export function workflowRedirect(workflow: string, phase: string, worktreeTiming: string | null) {
-	const home = homeWorkflow(`rpi:${phase}`)
-	if (!home || home === workflow) return null
-	const expected = expectedRpiNextAction(workflow, phase, worktreeTiming)
-	return expected && expected !== expectedRpiNextAction(home, phase, worktreeTiming) ? expected : null
+const TEMPLATE_WORKTREE_TIMING = 'later'
+
+/**
+ * The next action, when the task leaves a phase differently from what the phase's skill suggests
+ * on its own. A skill's template was written for its phase's home workflow (see
+ * `PHASE_HOME_PRECEDENCE`) with the worktree set up later, so only a different workflow or timing
+ * needs telling. A task without a known workflow runs the phase as its home does.
+ */
+export function workflowRedirect(workflow: string | null, label: string, worktreeTiming: string | null) {
+	const home = homeWorkflow(label)
+	if (!home) return null
+	const phase = label.slice('rpi:'.length)
+	const expected = expectedRpiNextAction(workflow ?? home, phase, worktreeTiming)
+	const suggested = expectedRpiNextAction(home, phase, TEMPLATE_WORKTREE_TIMING)
+	return expected && expected !== suggested ? expected : null
 }
 
 /** How a session with this label auto-advances in the workflow: its switch and completion evidence. */
