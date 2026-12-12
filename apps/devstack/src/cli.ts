@@ -47,7 +47,7 @@ type CliOptions = {
 
 type CliAdapters = {
 	executeCompose?: ComposeExecutor
-	statusWorkosClient?: WorkOSResourcesClient | null
+	workosClient?: WorkOSResourcesClient | null
 	selectStacksForDestruction?: (stacks: StackRecord[]) => Promise<string[]>
 	probeApiHealth?: ApiHealthProbe
 }
@@ -210,7 +210,7 @@ async function handleStatus(options: CliOptions, io: CliIO, adapters: CliAdapter
 		return 0
 	}
 	let stack = await selectStack(registry, options)
-	const workos = adapters.statusWorkosClient ?? null
+	const workos = adapters.workosClient ?? null
 	if (workos && stack.workos) {
 		stack = { ...stack, workos: await inspectWorkOSResources(workos, stack.id, stack.workos) }
 	}
@@ -257,6 +257,7 @@ async function handleDown(options: CliOptions, io: CliIO, adapters: CliAdapters)
 				repoRoot: options.repoRoot,
 				dryRun: options.dryRun,
 				force: options.force,
+				workosClient: adapters.workosClient,
 				onProgress: options.json ? undefined : (message) => io.stdout(`  ${message}\n`),
 			},
 			adapters.executeCompose ?? executeComposeCommand,
@@ -336,7 +337,7 @@ export async function runCli(
 		})
 
 	addCommonOptions(program.command('down'))
-		.description('Tear down the worktree-local stack (or --stack) and its containers')
+		.description('Remove the selected stack, its containers and the WorkOS registrations it created')
 		.option('--dry-run', 'preview teardown without removing anything')
 		.option('--force', 'remove containers even if compose reports errors')
 		.action(async (values: CommanderOptionValues) => {
@@ -382,6 +383,6 @@ if (import.meta.main) {
 			stdout: process.stdout.write.bind(process.stdout),
 			stderr: process.stderr.write.bind(process.stderr),
 		},
-		{ statusWorkosClient: workOSClientFromEnv() },
+		{ workosClient: workOSClientFromEnv() },
 	)
 }

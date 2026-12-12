@@ -1,6 +1,6 @@
 import type { WorkOSResourceKind } from '../../lib/manifest'
 
-type StoredResource = { id: string; value: string }
+type StoredResource = { id: string; value: string; default?: boolean }
 
 const CONFIG = {
 	redirect_uris: { kind: 'redirectUri', field: 'uri' },
@@ -28,7 +28,11 @@ export function createFakeWorkOSServer(options: { pageSize?: number; failCreateK
 			const page = values.slice(start, start + pageSize)
 			const after = start + pageSize < values.length ? String(start + pageSize) : null
 			return Response.json({
-				data: page.map((resource) => ({ id: resource.id, [config.field]: resource.value })),
+				data: page.map((resource) => ({
+					id: resource.id,
+					[config.field]: resource.value,
+					default: resource.default,
+				})),
 				list_metadata: { after },
 			})
 		}
@@ -37,11 +41,20 @@ export function createFakeWorkOSServer(options: { pageSize?: number; failCreateK
 			const body = (await request.json()) as Record<string, unknown>
 			const value = body[config.field]
 			if (typeof value !== 'string') return new Response('invalid', { status: 422 })
-			const resource = { id: `${config.kind}_${++sequence}`, value }
+			const resource = {
+				id: `${config.kind}_${++sequence}`,
+				value,
+				default: config.kind === 'redirectUri' ? false : undefined,
+			}
 			values.push(resource)
 			return Response.json({ id: resource.id, [config.field]: resource.value }, { status: 201 })
 		}
-		if (request.method === 'DELETE' && id) return new Response('API deletion is not supported', { status: 405 })
+		if (request.method === 'DELETE' && id) {
+			const index = values.findIndex((resource) => resource.id === id)
+			if (index < 0) return new Response(null, { status: 404 })
+			values.splice(index, 1)
+			return new Response(null, { status: 204 })
+		}
 		return new Response('method not allowed', { status: 405 })
 	}
 	return {

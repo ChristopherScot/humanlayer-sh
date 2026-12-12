@@ -2,17 +2,22 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { runCli } from '../cli'
 import { caddyConfigPath, caddyStatePath } from '../lib/caddy'
 import { createComposeTeardownCommands } from '../lib/compose'
 import { downStack, executeComposeCommand } from '../lib/down'
-import { readRegistry } from '../lib/registry'
+import { createWorkOSResourceState } from '../lib/manifest'
+import { readRegistry, writeRegistry } from '../lib/registry'
+import { reconcileWorkOSResources, WorkOSResourcesClient } from '../lib/workos-resources'
+import { planStackSync } from '../sync/stack-sync-plan'
+import { createFakeWorkOSServer } from './fixtures/workos-server'
 
 const temporaryDirectories: string[] = []
 
 afterEach(async () => {
+	vi.unstubAllEnvs()
 	await Promise.all(temporaryDirectories.splice(0).map((path) => rm(path, { recursive: true, force: true })))
 })
 
@@ -36,6 +41,7 @@ async function createPaths() {
 }
 
 async function initStack(repoRoot: string, registryPath: string, stackId: string) {
+	vi.stubEnv('WORKOS_API_KEY', undefined)
 	const output = captureIO()
 	expect(
 		await runCli(
@@ -46,6 +52,55 @@ async function initStack(repoRoot: string, registryPath: string, stackId: string
 	).toBe(0)
 	return (await readRegistry(registryPath)).stacks[stackId]!
 }
+
+it('previews WorkOS cleanup and retries partial deletion using the original registry', async () => {
+	const { repoRoot, registryPath } = await createPaths()
+	const stack = await initStack(repoRoot, registryPath, 'alpha')
+	const server = createFakeWorkOSServer()
+	let fail = false
+	const workosClient = new WorkOSResourcesClient({
+		apiKey: 'sandbox-key',
+		baseUrl: server.baseUrl,
+		fetch: (url, init) =>
+			fail && init?.method === 'DELETE' && String(url).includes('/cors_origins/')
+				? Promise.resolve(new Response('unavailable', { status: 503 }))
+				: server.fetch(url, init),
+	})
+	const workos = await reconcileWorkOSResources(workosClient, stack.id, createWorkOSResourceState(stack.id))
+	const registry = await readRegistry(registryPath)
+	await writeRegistry(registryPath, { ...registry, stacks: { alpha: { ...stack, workos } } })
+	const args = ['down', '--global-stacks', registryPath, '--repo-root', repoRoot]
+	const adapters = { workosClient, executeCompose: vi.fn() }
+	const dry = captureIO()
+	server.requests.length = 0
+	expect(await runCli([...args, '--dry-run'], dry.io, adapters)).toBe(0)
+	expect(dry.stdout.join('')).toContain(workos.appCorsOrigin)
+	expect(server.requests).toEqual([])
+	const missingKey = captureIO()
+	expect(await runCli(args, missingKey.io, { ...adapters, workosClient: null })).toBe(1)
+	expect(missingKey.stderr.join('')).toContain('WORKOS_API_KEY')
+	expect(adapters.executeCompose).not.toHaveBeenCalled()
+
+	fail = true
+	const failed = captureIO()
+	expect(await runCli(args, failed.io, adapters)).toBe(1)
+	expect(failed.stderr.join('')).toContain('503')
+	expect(server.resources.redirectUri.length).toBeLessThan(2)
+	const interrupted = await readRegistry(registryPath)
+	const remaining = interrupted.stacks.alpha!
+	expect(remaining.workos).toEqual({ ...workos, status: 'partial' })
+	const repair = planStackSync(
+		{ stackId: stack.id, registryPath, repoRoot, compose: false, seed: false },
+		{ registry: interrupted, workspaceStack: remaining, allocations: null, composeRunning: false },
+		{ workosConfigured: true, now: stack.createdAt, nativeIconIndex: 1, colorIndex: 0 },
+	)
+	expect(repair.actions[0]?.type).toBe('reconcile-workos')
+
+	fail = false
+	expect(await runCli(args, captureIO().io, adapters)).toBe(0)
+	expect(server.resources).toEqual({ redirectUri: [], corsOrigin: [] })
+	expect((await readRegistry(registryPath)).stacks).toEqual({})
+})
 
 describe.skipIf(Boolean(process.env.CI))('devstack down', () => {
 	it('previews teardown without --yes and leaves state unchanged for a dry run', async () => {
