@@ -72,7 +72,7 @@ describe('RPI handover drafts', () => {
 
 describe('hand-off titles', () => {
 	it.each(WORKFLOW_ACTIONS)('titles %s instead of falling back to its label', (id) => {
-		const action = { id, label: { name: `rpi:${id}`, title: 'label title' }, instructions: '' }
-		expect(handoffActionTitle(action as Parameters<typeof handoffActionTitle>[0])).not.toBe('label title')
+		const action = rpiLaunchAction(`/rpi:${id}`)!
+		expect(handoffActionTitle(action)).not.toBe(action.label.title)
 	})
 })

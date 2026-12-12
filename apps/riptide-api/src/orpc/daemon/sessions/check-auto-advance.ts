@@ -6,6 +6,7 @@ import { taskUserSettings } from '@humanlayer/db/tables/task-user-settings'
 import { tasks } from '@humanlayer/db/tables/tasks'
 import { userSettings } from '@humanlayer/db/tables/user-settings'
 import type { NextStepSuggestion } from '@humanlayer/db/zodschemas/next-step'
+import { phaseNames } from '@humanlayer/schemas/effect/session/phase-catalog'
 import {
 	rpiAction,
 	singlePhaseImplementationInstructions,
@@ -43,16 +44,6 @@ function autoAdvanceRules(workflow: string, labels: ReadonlyArray<{ name: string
 			: []
 	})
 }
-
-const launchTitles = new Map([
-	['research', 'Research'],
-	['design', 'Design Discussion'],
-	['design-prd', 'Product Requirements Doc'],
-	['design-system', 'System Design'],
-	['worktree-setup', 'Worktree Setup'],
-	['implementation', 'Implementation'],
-	['describe-pr', 'Describe PR'],
-])
 
 /**
  * Check if a session should auto-advance to the next phase.
@@ -210,7 +201,7 @@ export async function checkAutoAdvance(
 				dedupLabel: action.label.name,
 				launchLabel: action.label.name,
 				launchLabelTitle: action.label.title,
-				launchTitle: launchTitles.get(action.label.title) ?? action.label.title,
+				launchTitle: phaseNames(action.label.name).launch,
 				skill: action.name,
 				promptSuffix:
 					action.label.title === 'worktree-setup'

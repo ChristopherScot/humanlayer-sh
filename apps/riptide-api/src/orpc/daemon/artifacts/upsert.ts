@@ -3,10 +3,12 @@ import { artifactOperationsLog } from '@humanlayer/db/tables/artifact-operations
 import { artifactVersions } from '@humanlayer/db/tables/artifact-versions'
 import { artifacts } from '@humanlayer/db/tables/artifacts'
 import { sessions } from '@humanlayer/db/tables/sessions'
+import { listsOpenQuestions } from '@humanlayer/schemas/effect/session/phase-catalog'
 import { and, eq, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import { hash } from 'ohash'
 
+import { hasDesignPhaseLabel } from '../../../db/design-phase-session'
 import { getTxId } from '../../../db/get-tx-id'
 import { getTaskWithEffectivePermissions } from '../../../db/task-auth'
 import { OnboardingService } from '../../../effects/services/onboarding/onboarding.service'
@@ -17,8 +19,6 @@ import { normalizeSubpath } from '../../../lib/normalize-subpath'
 import { stripNullBytes } from '../../../lib/strip-null-bytes'
 import logger from '../../../logger'
 import { daemonBase, requiresDaemonBillingMiddleware } from '../../base'
-
-const DESIGN_QUESTION_RESOLUTION_DOCUMENT_TYPES: readonly string[] = ['design-discussion']
 
 export const upsertArtifactProcedure = daemonBase.artifacts.upsert
 	.use(requiresDaemonBillingMiddleware)
@@ -250,7 +250,8 @@ export const upsertArtifactProcedure = daemonBase.artifacts.upsert
 			}
 
 			const documentType = frontmatter?.type as string | undefined
-			if (!documentType || !DESIGN_QUESTION_RESOLUTION_DOCUMENT_TYPES.includes(documentType)) {
+			// Only a document that lists its open questions needs the daemon to say when none remain.
+			if (!listsOpenQuestions(documentType)) {
 				return output
 			}
 
@@ -265,13 +266,7 @@ export const upsertArtifactProcedure = daemonBase.artifacts.upsert
 					and(
 						eq(sessions.id, sessionId),
 						eq(sessions.organization_id, organizationId),
-						sql`(
-						${sessions.labels} @> '[{"name":"rpi:design"}]'::jsonb
-						OR ${sessions.labels} @> '[{"name":"rpi:design-prd"}]'::jsonb
-						OR ${sessions.labels} @> '[{"name":"rpi:design-tdd"}]'::jsonb
-						OR ${sessions.labels} @> '[{"name":"rpi:design-system"}]'::jsonb
-						OR ${sessions.labels} @> '[{"name":"rpi:design-program"}]'::jsonb
-					)`,
+						hasDesignPhaseLabel(sessions.labels),
 					),
 				)
 				.limit(1)

@@ -11,31 +11,8 @@ import { PHASE_LABEL_TO_ITERATE_SLASH_COMMAND, RPI_SKILLS } from '@humanlayer/ui
 
 import { isForkExcludedMessage } from './sidebar-transforms'
 
-const TITLES = new Map([
-	['create-research-questions', 'Write research questions'],
-	['iterate-research-questions', 'Revise research questions'],
-	['create-research', 'Research the codebase'],
-	['iterate-research', 'Revise research'],
-	['create-design-discussion', 'Discuss the design'],
-	['iterate-design-discussion', 'Revise design'],
-	['create-prd', 'Write PRD'],
-	['iterate-prd', 'Revise PRD'],
-	['create-tdd', 'Write technical design'],
-	['iterate-tdd', 'Revise technical design'],
-	['create-system-design', 'Write system design'],
-	['iterate-system-design', 'Revise system design'],
-	['create-program-design', 'Write program design'],
-	['iterate-program-design', 'Revise program design'],
-	['create-structure-outline', 'Outline the changes'],
-	['iterate-structure-outline', 'Revise outline'],
-	['create-plan', 'Write plan'],
-	['iterate-plan', 'Revise plan'],
-	['setup-worktree', 'Set up worktree'],
-	['implement-plan', 'Implement plan'],
-	['implement-outline', 'Implement outline'],
-	['iterate-implementation', 'Revise implementation'],
-	['describe-pr', 'Prepare pull request'],
-])
+/** Each RPI action's display title, as its skill words a hand-off to it. */
+const TITLES = new Map(RPI_SKILLS.flatMap((skill) => (skill.handoffTitle ? [[skill.skillId, skill.handoffTitle]] : [])))
 
 /** An RPI action as a hand-off starts it: the skill, its session label, and the instructions after the command. */
 export type RpiLaunchAction = NonNullable<ReturnType<typeof rpiLaunchAction>>

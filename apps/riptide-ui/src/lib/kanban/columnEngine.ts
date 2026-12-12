@@ -1,6 +1,6 @@
+import { phaseStage, type PhaseStage } from '@humanlayer/schemas/effect/session/phase-catalog'
 import type { KanbanCardModel as KanbanCard, KanbanColumns } from '@humanlayer/ui/components/kanban'
 import { RPI_LABELS, type SessionLabel } from '@humanlayer/ui/components/session-label-badge'
-import { Option, Schema } from 'effect'
 
 import { activityMinute } from '@/lib/activitySorting'
 import { aggregateTaskStatus } from '@/lib/taskStatus'
@@ -17,43 +17,18 @@ export const KANBAN_COLUMN_DEFS: ReadonlyArray<{ id: ColumnId; title: string }> 
 	{ id: 'in-review', title: 'In Review' },
 ]
 
-/**
- * Map from RPI label name to its kanban column.
- * Labels not listed here fall through to `todo`.
- */
-const COLUMN_LABEL_NAMES = [
-	'rpi:todo',
-	'rpi:research-questions',
-	'rpi:research',
-	'rpi:design-prd',
-	'rpi:design-tdd',
-	'rpi:design-system',
-	'rpi:design-program',
-	'rpi:design',
-	'rpi:structure',
-	'rpi:plan',
-	'rpi:worktree-setup',
-	'rpi:implementation',
-	'rpi:describe-pr',
-	'rpi:review',
-] as const
-const ColumnLabelName = Schema.Literals(COLUMN_LABEL_NAMES)
+/** The column for each stage of the work. */
+const STAGE_COLUMN: Record<PhaseStage, ColumnId> = {
+	'research-design': 'research-design',
+	planning: 'planning',
+	implementation: 'implementation',
+	review: 'in-review',
+}
 
-export const LABEL_TO_COLUMN: Record<(typeof COLUMN_LABEL_NAMES)[number], ColumnId> = {
-	'rpi:todo': 'todo',
-	'rpi:research-questions': 'research-design',
-	'rpi:research': 'research-design',
-	'rpi:design-prd': 'research-design',
-	'rpi:design-tdd': 'research-design',
-	'rpi:design-system': 'research-design',
-	'rpi:design-program': 'research-design',
-	'rpi:design': 'research-design',
-	'rpi:structure': 'planning',
-	'rpi:plan': 'planning',
-	'rpi:worktree-setup': 'implementation',
-	'rpi:implementation': 'implementation',
-	'rpi:describe-pr': 'in-review',
-	'rpi:review': 'in-review',
+/** The column for a session label. `rpi:todo` and labels this build does not know land in `todo`. */
+export function labelColumn(name: string): ColumnId {
+	const stage = phaseStage(name)
+	return stage ? STAGE_COLUMN[stage] : 'todo'
 }
 
 /** Session shape consumed by the engine. Plain schema data — no React, no queries. */
@@ -131,10 +106,8 @@ function assignColumnInternal(sessions: KanbanSessionInput[]): AssignResult | nu
 
 	const topLabel = highestRankedLabel(winner.labels)
 	if (topLabel === null) return null
-	const columnLabelName = Option.getOrUndefined(Schema.decodeUnknownOption(ColumnLabelName)(topLabel.name))
-
 	return {
-		columnId: columnLabelName === undefined ? 'todo' : LABEL_TO_COLUMN[columnLabelName],
+		columnId: labelColumn(topLabel.name),
 		activity: winner.last_activity_at ?? 0n,
 		label: topLabel,
 	}
