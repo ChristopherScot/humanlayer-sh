@@ -51,7 +51,7 @@ export function NextStepCard({
 			: null)
 	const { siblingSessionId } = useExistingSessionForNextStep(
 		task.id,
-		step?.targetLabel === 'rpi:implementation' ? null : (step?.targetLabel ?? null),
+		step?.targetLabel ?? null,
 		session.created_at,
 		session.id,
 	)

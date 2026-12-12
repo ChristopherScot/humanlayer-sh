@@ -46,7 +46,8 @@ describe('RPI handover drafts', () => {
 		expect(manualDraftAdvance('structure', 'outline_only', 'later')?.id).toBe('setup-worktree')
 		expect(iterationHandoff([], 'worktree-setup')).toBeNull()
 		expect(manualDraftAdvance('worktree-setup', 'outline_only', 'later')?.id).toBe('implement-outline')
-		expect(manualDraftAdvance('implementation', 'outline_only', 'now')).toBeNull()
+		expect(manualDraftAdvance('implementation', 'outline_only', 'now')?.id).toBe('describe-pr')
+		expect(manualDraftAdvance('describe-pr', 'outline_only', 'now')).toBeNull()
 	})
 
 	it('keeps the chosen scope and attaches the latest source messages and artifact directory', () => {

@@ -37,7 +37,7 @@ const ACTIONS = {
 	'implement-plan': 'Implement the plan',
 	'implement-outline': 'Implement the outline',
 	'iterate-implementation': 'Revise the implementation',
-	'describe-pr': 'Describe the pull request',
+	'describe-pr': 'Prepare pull request',
 }
 
 /**

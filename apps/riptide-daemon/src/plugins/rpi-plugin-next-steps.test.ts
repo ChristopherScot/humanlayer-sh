@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { extractExplicitRpiNextStep } from '@humanlayer/ai/extract-next-step/effect'
 import {
 	expectedRpiNextAction,
 	WORKFLOWS,
@@ -27,6 +28,17 @@ function suggestedNextSteps(skill: string) {
 // The daemon only redirects the agent where a task's workflow leaves a phase differently from the
 // first workflow that lists it, so each skill's template must suggest that workflow's hand-off.
 describe('RPI skill templates', () => {
+	test.each(['outline', 'plan'])('offers a PR after the final %s phase', (kind) => {
+		const template = readFileSync(
+			join(SKILLS, `implement-${kind}`, 'references', `implement_${kind}_final_answer.md`),
+			'utf8',
+		)
+		expect(extractExplicitRpiNextStep(template, 'describe-pr')?.extraction).toMatchObject({
+			type: 'next_step_found',
+			nextStepPrompt: '/rpi:describe-pr',
+		})
+	})
+
 	const seen = new Set<string>()
 	const cases = (Object.keys(WORKFLOWS) as TaskWorkflowType[]).flatMap((workflow) =>
 		workflowPhases(workflow).flatMap((phase) => {

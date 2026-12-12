@@ -1,7 +1,7 @@
 ### Status
 
 - PR: [#{number} - {title}]({pr_url})
-- Description saved: [.humanlayer/tasks/{task-dir}/pr-description.md](cloud permalink from hook)
+- Description saved: [{saved description path}](cloud permalink from hook)
 - Ticket: [{TICKET_ID}]({ticket_url}) (if applicable)
 
 ### Summary
@@ -19,8 +19,8 @@
 
 ### Next Steps
 
-The PR description has been updated at [pr_url]. Waiting 5 minutes, then checking for merge conflicts and watching CI checks until they pass.
+The PR description has been updated at [pr_url]. Checking for merge conflicts and watching CI checks until they pass.
 
 ---
 
-You can view the full document here: [pr-description.md](cloud permalink from hook)
+You can view the full document here: [{saved description filename}](cloud permalink from hook)
