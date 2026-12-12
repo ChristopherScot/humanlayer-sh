@@ -34,7 +34,7 @@ import { useKeybindingDisplays } from '@/hooks/useKeybindingDisplays'
 import { useSelectedArtifactCommentActions } from '@/hooks/useSelectedArtifactCommentActions'
 import { hotkeysCatalog } from '@/hotkeysCatalog'
 import type { ArtifactViewerMode } from '@/lib/artifact-viewer-mode'
-import { canContinueInNewSession } from '@/lib/context-warning'
+import { isIdlePastContextWarning } from '@/lib/context-warning'
 import { openWorkingDirectoryInEditor } from '@/lib/file-opener'
 import { isDesktop } from '@/lib/utils'
 import { copySessionDeepLink, copyTaskDeepLink } from '@/utils/sharing-links'
@@ -329,7 +329,7 @@ export function useSessionCommandPaletteActions({
 		label: 'Iterate in New Session',
 		icon: IterationCw,
 		shortcut: hotkeysCatalog.sessionDetail.shortcuts.iterate.display,
-		enabled: canManageSession && canIterate && canContinueInNewSession(session),
+		enabled: canManageSession && canIterate && isIdlePastContextWarning(session),
 		onSelect: handleIterateInNewSession,
 	})
 

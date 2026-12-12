@@ -62,6 +62,7 @@ import { useIsColocated } from '@/hooks/use-colocated'
 import { useHomeDirectory } from '@/hooks/use-home-directory'
 import { useHostAliases } from '@/hooks/use-host-aliases'
 import { useLaunchDaemon } from '@/hooks/use-launch-daemon'
+import { useStateWithCurrent } from '@/hooks/use-state-with-current'
 import { useEditableTasks } from '@/hooks/useEditableTasks'
 import { useFastModeToggleGuard } from '@/hooks/useFastModeToggleGuard'
 import { useFileMentionSuggestion } from '@/hooks/useFileMentionSuggestion'
@@ -398,8 +399,10 @@ export function DraftLauncher({
 		return options
 	}, [sortedTasks, specificTask])
 
-	// Task ID state - initialize from URL param or existing draft
-	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(existingDraft?.task_id ?? taskId ?? null)
+	// The task the draft opened with (its saved task, or the URL's), and the one selected now. The
+	// leave guard reads the selection through currentTaskId(), since Discard resets it in the same tick.
+	const openedTaskId = existingDraft?.task_id ?? taskId ?? null
+	const [selectedTaskId, setSelectedTaskId, currentTaskId] = useStateWithCurrent<string | null>(openedTaskId)
 
 	// Query the slug for the selected task (needed for file upload path)
 	const { data: selectedTaskSlugData } = useLiveQuery(
@@ -1013,17 +1016,16 @@ export function DraftLauncher({
 	// Save draft dialog state
 	const [saveDraftDialogOpen, setSaveDraftDialogOpen] = useState(false)
 
-	// The draft as it opened; the component remounts (via key) when any of these sources change.
-	const openedTaskId = existingDraft?.task_id ?? taskId ?? null
+	// Compares with the draft as it opened; the component remounts (via key) when those sources change.
 	const shouldPromptSave = useCallback((): 'auto-save' | 'prompt' | 'none' => {
 		const current = form.getValues()
 		const opened = form.formState.defaultValues
 		return unsavedDraftAction(
-			{ title: current.title, text: current.text, taskId: selectedTaskId },
+			{ title: current.title, text: current.text, taskId: currentTaskId() },
 			{ title: opened?.title ?? '', text: opened?.text ?? '', taskId: openedTaskId },
 			Boolean(draftId),
 		)
-	}, [form, selectedTaskId, draftId, openedTaskId])
+	}, [form, currentTaskId, draftId, openedTaskId])
 
 	// Return the current permissions mode state
 	const getPermissionsMode = useCallback((): PermissionsMode => permissionsMode, [permissionsMode])
@@ -1378,6 +1380,7 @@ export function DraftLauncher({
 	// Back to what the draft opened with, editor included, so leaving afterwards finds nothing to save.
 	const handleDiscard = () => {
 		form.reset()
+		setSelectedTaskId(openedTaskId)
 		setContent(initialContent)
 		// Reset controls to their persisted defaults.
 		setPermissionsMode(storedPermissionsMode)

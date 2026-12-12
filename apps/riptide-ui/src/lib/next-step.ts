@@ -3,7 +3,12 @@ import type { Task } from '@humanlayer/db/tables/tasks'
 import { RPI_SKILLS } from '@humanlayer/ui/constants/rpi-skills'
 
 import { useExistingSessionForNextStep } from '@/hooks/live-queries/useExistingSessionForNextStep'
-import { firstFoundNextStep, handoffActionTitle, manualDraftAdvance, workflowHandoffLabel } from '@/utils/rpi-handoff'
+import {
+	agentSuggestedNextStep,
+	handoffActionTitle,
+	workflowNextAction,
+	workflowHandoffLabel,
+} from '@/utils/rpi-handoff'
 
 export type NextStep = {
 	/**
@@ -50,7 +55,7 @@ const ACTIONS = {
 
 /** The next step the agent suggested at the end of a session, or null. */
 export function parseNextStep(raw: unknown): NextStep | null {
-	const step = firstFoundNextStep(raw)
+	const step = agentSuggestedNextStep(raw)
 	if (!step) return null
 	const skill = RPI_SKILLS.find((entry) => entry.skillId === step.nextStepType)
 	const command = skill ? `/${skill.name}` : null
@@ -103,7 +108,7 @@ export function resolveNextStep({ session, task, invokedLabel, hasPendingApprova
 	const suggested = parseNextStep(session.next_step_suggestions)
 	if (suggested) return suggested
 	if (session.status !== 'ready_for_input' || hasPendingApprovals) return null
-	const action = manualDraftAdvance(
+	const action = workflowNextAction(
 		workflowHandoffLabel(session.labels, invokedLabel),
 		task.workflow_type,
 		task.worktree_timing,

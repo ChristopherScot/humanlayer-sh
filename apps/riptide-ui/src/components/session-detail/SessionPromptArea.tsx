@@ -34,7 +34,7 @@ export function SessionPromptArea({ isConversationAbove = true }: { isConversati
 		<>
 			{canViewSession && <SessionQueuedMessages />}
 			<div className={cn('shrink-0', !hasQueuedMessages && !isBelowStatusBar && 'pt-4')}>
-				<ManualPhaseAdvance />
+				<WorkflowStep />
 				<ContinueSessionInput
 					collaborationOptions={collaborationOptions}
 					className={hasQueuedMessages ? 'rounded-t-none' : undefined}
@@ -44,7 +44,7 @@ export function SessionPromptArea({ isConversationAbove = true }: { isConversati
 	)
 }
 
-function ManualPhaseAdvance() {
+function WorkflowStep() {
 	const { session, autoAdvance, conversation, canSendPromptToHost } = useSessionDetail()
 	const task = autoAdvance.currentTask
 	if (!task || !canSendPromptToHost) return null

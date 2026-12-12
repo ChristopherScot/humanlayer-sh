@@ -140,7 +140,7 @@ export function handoffDraftSearch(input: {
  * The agent's suggested next step: the first suggestion, when the extractor found one. Electric may
  * deliver the JSON column as a string, so both shapes parse. Null for anything else.
  */
-export function firstFoundNextStep(raw: unknown) {
+export function agentSuggestedNextStep(raw: unknown) {
 	let values: unknown = raw
 	if (typeof raw === 'string') {
 		try {
@@ -159,7 +159,7 @@ export function firstFoundNextStep(raw: unknown) {
  * without suggesting one. Null for a session with no phase, for unstructured workflows, and at the
  * workflow's end.
  */
-export function manualDraftAdvance(
+export function workflowNextAction(
 	phaseLabel: string | null,
 	workflow: TaskWorkflowType,
 	worktreeTiming: string | null,

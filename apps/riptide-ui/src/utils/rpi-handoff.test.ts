@@ -7,7 +7,7 @@ import {
 	handoffNotes,
 	isHandoffExcerpt,
 	iterationHandoff,
-	manualDraftAdvance,
+	workflowNextAction,
 	nextStepDraftPrompt,
 } from './rpi-handoff'
 
@@ -42,12 +42,12 @@ describe('RPI handover drafts', () => {
 		)
 	})
 	it('offers outline implementation after the worktree is ready, even without an agent suggestion', () => {
-		expect(manualDraftAdvance('rpi:structure', 'outline_only', 'now')?.id).toBe('implement-outline')
-		expect(manualDraftAdvance('rpi:structure', 'outline_only', 'later')?.id).toBe('setup-worktree')
+		expect(workflowNextAction('rpi:structure', 'outline_only', 'now')?.id).toBe('implement-outline')
+		expect(workflowNextAction('rpi:structure', 'outline_only', 'later')?.id).toBe('setup-worktree')
 		expect(iterationHandoff([], 'rpi:worktree-setup')).toBeNull()
-		expect(manualDraftAdvance('rpi:worktree-setup', 'outline_only', 'later')?.id).toBe('implement-outline')
-		expect(manualDraftAdvance('rpi:implementation', 'outline_only', 'now')?.id).toBe('describe-pr')
-		expect(manualDraftAdvance('rpi:describe-pr', 'outline_only', 'now')).toBeNull()
+		expect(workflowNextAction('rpi:worktree-setup', 'outline_only', 'later')?.id).toBe('implement-outline')
+		expect(workflowNextAction('rpi:implementation', 'outline_only', 'now')?.id).toBe('describe-pr')
+		expect(workflowNextAction('rpi:describe-pr', 'outline_only', 'now')).toBeNull()
 	})
 
 	it('keeps the chosen scope and attaches the latest source messages and artifact directory', () => {

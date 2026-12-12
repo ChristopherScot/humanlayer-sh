@@ -28,8 +28,9 @@ import { useFocusStore } from '@/hooks/stores/focusStore'
 import { useSettingsStore } from '@/hooks/stores/settingsStore'
 import { useApprovalActions } from '@/hooks/useApprovalActions'
 import { hotkeysCatalog } from '@/hotkeysCatalog'
-import { canContinueInNewSession } from '@/lib/context-warning'
+import { isIdlePastContextWarning } from '@/lib/context-warning'
 import { openWorkingDirectoryInEditor } from '@/lib/file-opener'
+import { isTransitionalStatus } from '@/lib/session-transitional-status'
 import { isDesktop } from '@/lib/utils'
 import { copySessionDeepLink } from '@/utils/sharing-links'
 
@@ -544,9 +545,7 @@ export function useSessionHotkeys({
 			e.preventDefault()
 			const isRunning = session?.status === 'running'
 			const isNeedsApproval = session?.status === 'needs_approval'
-			const isTransitional = ['launching', 'interrupt_requested', 'waiting_for_agent', 'resuming'].includes(
-				session?.status ?? '',
-			)
+			const isTransitional = isTransitionalStatus(session?.status)
 
 			if (isRunning || isNeedsApproval) {
 				// Session is running - interrupt it
@@ -628,7 +627,7 @@ export function useSessionHotkeys({
 		},
 		{
 			scopes: [HOTKEY_SCOPES.SESSION_DETAIL, HOTKEY_SCOPES.ARTIFACT_PANEL],
-			enabled: canIterate && canContinueInNewSession(session),
+			enabled: canIterate && isIdlePastContextWarning(session),
 			enableOnFormTags: true,
 			enableOnContentEditable: true,
 		},
