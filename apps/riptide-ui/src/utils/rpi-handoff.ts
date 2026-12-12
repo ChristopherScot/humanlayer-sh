@@ -11,38 +11,12 @@ import { PHASE_LABEL_TO_ITERATE_SLASH_COMMAND, RPI_SKILLS } from '@humanlayer/ui
 
 import { isForkExcludedMessage } from './sidebar-transforms'
 
-const TITLES = new Map([
-	['create-research-questions', 'Write research questions'],
-	['iterate-research-questions', 'Revise research questions'],
-	['create-research', 'Research the codebase'],
-	['iterate-research', 'Revise research'],
-	['create-design-discussion', 'Discuss the design'],
-	['iterate-design-discussion', 'Revise design'],
-	['create-prd', 'Write PRD'],
-	['iterate-prd', 'Revise PRD'],
-	['create-tdd', 'Write technical design'],
-	['iterate-tdd', 'Revise technical design'],
-	['create-system-design', 'Write system design'],
-	['iterate-system-design', 'Revise system design'],
-	['create-program-design', 'Write program design'],
-	['iterate-program-design', 'Revise program design'],
-	['create-structure-outline', 'Outline the changes'],
-	['iterate-structure-outline', 'Revise outline'],
-	['create-plan', 'Write plan'],
-	['iterate-plan', 'Revise plan'],
-	['setup-worktree', 'Set up worktree'],
-	['implement-plan', 'Implement plan'],
-	['implement-outline', 'Implement outline'],
-	['iterate-implementation', 'Revise implementation'],
-	['describe-pr', 'Prepare pull request'],
-])
-
 export function handoffActionTitle(action: NonNullable<ReturnType<typeof rpiLaunchAction>>) {
 	if (action.id === 'implement-outline' || action.id === 'implement-plan') {
 		const phase = numberedImplementationPhase(action.instructions)
 		if (phase) return `Implement Phase ${phase}`
 	}
-	return TITLES.get(action.id) ?? action.label.title
+	return action.handoffTitle ?? action.label.title
 }
 
 const workflowPhases = new Set<string>(RPI_SKILLS.map((skill) => skill.label.name))

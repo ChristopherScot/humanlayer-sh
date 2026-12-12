@@ -1,5 +1,6 @@
 import type { slackNotificationAutomations } from '@humanlayer/db/tables/slack-notification-automations'
 import type { tasks } from '@humanlayer/db/tables/tasks'
+import type { ReviewDocumentType } from '@humanlayer/schemas/effect/session/phase-catalog'
 import type { Duration, Effect, Redacted } from 'effect'
 import * as Schema from 'effect/Schema'
 import * as SchemaTransformation from 'effect/SchemaTransformation'
@@ -60,14 +61,8 @@ export type SlackRateLimitTransportCause = { retryAfter?: Duration.Input }
 
 export type SlackUnknownTransportCause = { code?: string }
 
-export type SlackAutomationEventType =
-	| 'design-discussion'
-	| 'design-prd'
-	| 'design-tdd'
-	| 'design-system'
-	| 'design-program'
-	| 'structure-outline'
-	| 'comment'
+/** A review document was created, or someone commented. */
+export type SlackAutomationEventType = ReviewDocumentType | 'comment'
 
 export type SlackArtifactAutomationEventType = Exclude<SlackAutomationEventType, 'comment'>
 
