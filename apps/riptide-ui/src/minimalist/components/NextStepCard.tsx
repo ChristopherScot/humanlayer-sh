@@ -1,9 +1,8 @@
 import type { Session } from '@humanlayer/db/tables/sessions'
 import type { Task } from '@humanlayer/db/tables/tasks'
 import { useNavigate } from '@tanstack/react-router'
-import { useLocalStorage } from '@uidotdev/usehooks'
 import { ArrowRight, ChevronDown, ChevronRight } from 'lucide-react'
-import { useEffectEvent } from 'react'
+import { useEffectEvent, useState } from 'react'
 import { uuidv7 } from 'uuidv7'
 
 import { useMountEffect } from '@/hooks/useMountEffect'
@@ -19,8 +18,8 @@ import { handoffDraftSearch } from '@/utils/rpi-handoff'
 /**
  * The end of a phase: what the agent suggests next, and one button to start it
  * as a new session in the same task. Replaces the graph, the proceed button and
- * the phase tips. Hiding it folds it into a thin row for that session, which
- * stays folded until opened again; ⇧⌘⏎ still works while it is folded.
+ * the phase tips. Hiding it folds it into a thin row until the session is left
+ * or the step changes; ⇧⌘⏎ still works while it is folded.
  */
 export function NextStepCard({
 	session,
@@ -41,11 +40,10 @@ export function NextStepCard({
 	const action = useAction()
 	const { step, siblingSessionId } = useNextStep({ session, task, invokedLabel, hasPendingApprovals })
 	const hostOnline = host?.online ?? false
-	// Folding is per step, so folding the workflow's fallback doesn't also fold a later agent suggestion.
-	const [hidden, setHidden] = useLocalStorage<boolean>(
-		`hl-min-next-step-hidden-${session.id}-${step?.source ?? ''}-${step?.command ?? step?.action ?? ''}`,
-		false,
-	)
+	const stepKey = step ? `${session.id}-${step.source}-${step.command ?? step.action}` : null
+	const [hiddenStepKey, setHiddenStepKey] = useState<string | null>(null)
+	const hidden = stepKey !== null && hiddenStepKey === stepKey
+	const setHidden = (next: boolean) => setHiddenStepKey(next ? stepKey : null)
 
 	const proceed = async () => {
 		if (!step || action.pending) return
