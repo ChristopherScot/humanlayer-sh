@@ -27,6 +27,9 @@ export const Route = createFileRoute('/_app')({
 
 function AppLayout() {
 	const minimalist = useMinimalistLayout()
+	useMountEffect(() => {
+		clearLegacyLocalStorage()
+	})
 	if (minimalist)
 		return (
 			<MinimalistAppShell>
@@ -50,10 +53,6 @@ function StandardAppLayout() {
 	const isMobile = useIsMobile()
 	const sidebarCollapsed = useSidebarStore((state) => state.sidebarCollapsed)
 	const setSidebarCollapsed = useSidebarStore((state) => state.setSidebarCollapsed)
-
-	useMountEffect(() => {
-		clearLegacyLocalStorage()
-	})
 
 	// Clear focus state on navigation using useLayoutEffect so it runs
 	// synchronously after DOM mutations but before the browser paints,
