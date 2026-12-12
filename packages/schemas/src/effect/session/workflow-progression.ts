@@ -274,9 +274,10 @@ const TEMPLATE_WORKTREE_TIMING = 'later'
  * `PHASE_HOME_PRECEDENCE`) with the worktree set up later, so only a different workflow or timing
  * needs telling. A task without a known workflow runs the phase as its home does.
  */
-export function workflowRedirect(workflow: string | null, phase: string, worktreeTiming: string | null) {
-	const home = homeWorkflow(`rpi:${phase}`)
+export function workflowRedirect(workflow: string | null, label: string, worktreeTiming: string | null) {
+	const home = homeWorkflow(label)
 	if (!home) return null
+	const phase = label.slice('rpi:'.length)
 	const expected = expectedRpiNextAction(workflow ?? home, phase, worktreeTiming)
 	const suggested = expectedRpiNextAction(home, phase, TEMPLATE_WORKTREE_TIMING)
 	return expected && expected !== suggested ? expected : null

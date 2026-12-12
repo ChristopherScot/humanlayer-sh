@@ -1,20 +1,9 @@
 import type { HookCallback, HookInput, HookJSONOutput } from '@anthropic-ai/claude-agent-sdk'
-import { rpiAction } from '@humanlayer/schemas/effect/session/rpi-action'
+import { type rpiAction, rpiActionFromSkillTool } from '@humanlayer/schemas/effect/session/rpi-action'
 import { workflowRedirect } from '@humanlayer/schemas/effect/session/workflow-progression'
 import type { TaskWorkflowType, WorktreeTiming } from '@humanlayer/schemas/effect/taskconfiguration'
 
-/**
- * The skill a Claude Code or CodeLayer Skill tool call loaded. Both agents may name an RPI skill
- * without its plugin prefix, so a bare name counts as the RPI skill.
- */
-export function getWorkflowRoutingSkillName(toolName: string, toolInput: unknown): string | null {
-	if (toolName !== 'Skill' && toolName !== 'skill') return null
-	if (typeof toolInput !== 'object' || toolInput === null) return null
-	const input = toolInput as { name?: string; skill?: string }
-	const name = (input.skill || input.name)?.toLowerCase()
-	if (!name) return null
-	return name.includes(':') ? name : `rpi:${name}`
-}
+type RpiAction = NonNullable<ReturnType<typeof rpiAction>>
 
 /**
  * The sentence that names the next workflow step in hook context. The outline and plan skills pick
@@ -25,20 +14,19 @@ export function nextStepHint(action: string) {
 	return `The next workflow step is /rpi:${action}`
 }
 
-/** Hook context for a loaded skill, named with its plugin prefix (`rpi:create-plan`), or null. */
+/** Hook context for the RPI skill a tool call loaded, or null when the task needs no redirect. */
 export function getWorkflowRoutingContext(
 	workflowType: TaskWorkflowType | null,
 	worktreeTiming: WorktreeTiming | null,
-	skillName: string | null,
+	action: RpiAction | null,
 	isInWorktree = false,
 ): string | null {
-	const action = skillName ? rpiAction(skillName.toLowerCase()) : null
 	if (!action) return null
 
 	// A session already running inside a worktree has nothing to set up, so it routes
 	// straight to implementation regardless of the task's configured timing.
 	const timing = isInWorktree ? 'now' : worktreeTiming
-	const next = workflowRedirect(workflowType, action.label.name.slice('rpi:'.length), timing)
+	const next = workflowRedirect(workflowType, action.label.name, timing)
 	return next ? redirectContext(next) : null
 }
 
@@ -76,8 +64,8 @@ export function createWorkflowRoutingHook(
 		}
 
 		const toolName = (input as { tool_name?: string }).tool_name ?? ''
-		const skillName = getWorkflowRoutingSkillName(toolName, input.tool_input)
-		const additionalContext = getWorkflowRoutingContext(workflowType, worktreeTiming, skillName, isInWorktree)
+		const action = rpiActionFromSkillTool(toolName, input.tool_input)
+		const additionalContext = getWorkflowRoutingContext(workflowType, worktreeTiming, action, isInWorktree)
 
 		if (!additionalContext) {
 			return { continue: true }

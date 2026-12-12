@@ -12,6 +12,7 @@ import { readFile } from 'node:fs/promises'
 
 import type { ApprovalHook, DoneResult, PostToolUseHook, PostToolUseHookContext } from '@humanlayer/agentlayer-core'
 import type { Session } from '@humanlayer/db/tables/sessions'
+import { rpiActionFromSkillTool } from '@humanlayer/schemas/effect/session/rpi-action'
 import type { TaskWorkflowType, WorktreeTiming } from '@humanlayer/schemas/effect/taskconfiguration'
 import { isDefinedError } from '@orpc/client'
 import matter from 'gray-matter'
@@ -48,7 +49,7 @@ const toArrayBuffer = (buffer: Buffer): ArrayBuffer =>
 	buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer
 
 import { getArtifactCloudUrl } from '../claudecode/hooks/artifact-url'
-import { getWorkflowRoutingContext, getWorkflowRoutingSkillName } from '../claudecode/hooks/workflow-routing-hook'
+import { getWorkflowRoutingContext } from '../claudecode/hooks/workflow-routing-hook'
 import type { HookServices } from '../claudecode/types'
 import { getFilePath, isArtifactPath } from '../claudecode/whitelist'
 
@@ -158,8 +159,8 @@ export function createCodelayerWorkflowRoutingHook(
 	isInWorktree = false,
 ): PostToolUseHook {
 	return (ctx) => {
-		const skillName = getWorkflowRoutingSkillName(ctx.toolName, ctx.input)
-		const routingContext = getWorkflowRoutingContext(workflowType, worktreeTiming, skillName, isInWorktree)
+		const action = rpiActionFromSkillTool(ctx.toolName, ctx.input)
+		const routingContext = getWorkflowRoutingContext(workflowType, worktreeTiming, action, isInWorktree)
 
 		if (!routingContext) {
 			return ctx.done()
