@@ -11,6 +11,7 @@ import { makeProxyRuntimeConfig } from '../src/lib/effect/proxy-runtime-config.s
 import { createAppRuntime, makeAppLayer } from '../src/lib/effect/runtime'
 import type { DbClient } from '../src/lib/queries'
 import { createApp } from '../src/server'
+import { isolatedConfig } from './utils/isolated-config'
 
 export const durableStreamsOrigin = getExternalTestServicesConfig().durableStreamsOrigin
 
@@ -31,6 +32,7 @@ export async function startAuthenticatedProxy(db: DbClient, upstream: string) {
 						forceRefresh: Effect.void,
 					}),
 				),
+				Layer.provide(isolatedConfig()),
 			),
 		}),
 	)

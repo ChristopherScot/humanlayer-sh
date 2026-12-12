@@ -96,7 +96,9 @@ function RouteComponent() {
 	)
 
 	const fromSession = source.data?.[0]
-	const handoffSourceId = workflowHandoff && !draftId ? fromSession?.id : undefined
+	// A new hand-off (not a saved draft) seeds the launcher once from its source session; see the key below.
+	const seedsOnce = Boolean(workflowHandoff && !draftId)
+	const handoffSourceId = seedsOnce ? fromSession?.id : undefined
 	const lastUser = useLastHandoffMessage(eventsCollection, handoffSourceId, 'user')
 	const lastAssistant = useLastHandoffMessage(eventsCollection, handoffSourceId, 'assistant')
 
@@ -152,27 +154,26 @@ function RouteComponent() {
 		workspaceSetupState: workspaceQuery.data?.[0]?.workspace_setup_state ?? null,
 	})
 
-	const seedQueries = workingDirectory
-		? [taskQuery, lastUser, lastAssistant]
-		: [taskQuery, lastUser, lastAssistant, settingsQuery, workspaceQuery]
-	if (
-		(sourceSessionId && taskId && !source.isReady && !source.isError) ||
-		(handoffSourceId && seedQueries.some((query) => !query.isReady && !query.isError))
-	)
-		return <p role="status">Loading handoff…</p>
+	// Because a hand-off seeds once, wait for everything that seeds it: the source session's excerpts
+	// and every input the working-directory resolver reads.
+	const seedQueries = [taskQuery, settingsQuery, workspaceQuery, lastUser, lastAssistant]
+	const loadingSource = Boolean(sourceSessionId && taskId && !source.isReady && !source.isError)
+	if (loadingSource || (seedsOnce && seedQueries.some((query) => !query.isReady && !query.isError)))
+		return <p role="status">{workflowHandoff ? 'Loading handoff…' : 'Loading session settings…'}</p>
 
 	const draftPrompt = handoffSourceId
 		? handoffNotes({
 				prompt,
 				taskSlug: task?.slug,
-				userMessage: lastUser.data?.[0]?.content,
-				assistantUpdate: lastAssistant.data?.[0]?.content,
+				userMessage: lastUser.excerpt,
+				assistantUpdate: lastAssistant.excerpt,
 			})
 		: prompt
 
 	// Use key to reset form state when draft or search params change
 	// This avoids useEffect for initial value setup - when key changes, React resets component state
-	// A handoff seeds the editor once. Keep its identity independent of live source updates.
+	// A draft that isn't a hand-off includes the resolved directory, so it remounts when task data loads.
+	// A hand-off seeds the editor once, after the gate above, and keeps its identity through live updates.
 	const keyParts = [
 		existingDraft?.id ?? '',
 		taskId ?? '',
@@ -183,7 +184,7 @@ function RouteComponent() {
 		localAgent ?? '',
 		sourceSessionId ?? '',
 		title ?? '',
-		(workflowHandoff ? workingDirectory : resolvedWorkingDirectory) ?? '',
+		seedsOnce ? '' : resolvedWorkingDirectory,
 		permissionsMode ?? '',
 		model ?? '',
 		updateTaskDir ? 'updateTaskDir' : '',
@@ -215,12 +216,19 @@ function RouteComponent() {
 	return minimalist ? <MinimalistHandoff>{launcher}</MinimalistHandoff> : launcher
 }
 
+/** How many recent messages per role to look through for one that can be quoted. */
+const HANDOFF_EXCERPT_WINDOW = 12
+
+/**
+ * The newest message of `role` in the source session that can be quoted in hand-off notes. The
+ * excerpt filter runs in the browser, so the query fetches a bounded window and filters that.
+ */
 function useLastHandoffMessage(
 	eventsCollection: ReturnType<typeof useSync>['eventsCollection'],
 	handoffSourceId: string | undefined,
 	role: 'user' | 'assistant',
 ) {
-	return useLiveQuery(
+	const query = useLiveQuery(
 		(q) => {
 			if (!handoffSourceId) return undefined
 			return q
@@ -233,13 +241,14 @@ function useLastHandoffMessage(
 						isNull(events.parent_tool_use_id),
 					),
 				)
-				.fn.where(({ events }) => isHandoffExcerpt(role, events.content))
 				.orderBy(({ events }) => events.created_at, 'desc')
 				.orderBy(({ events }) => events.id, 'desc')
-				.limit(1)
+				.limit(HANDOFF_EXCERPT_WINDOW)
 		},
 		[eventsCollection, handoffSourceId, role],
 	)
+	const excerpt = query.data?.find((event) => isHandoffExcerpt(role, event.content))?.content ?? null
+	return { isReady: query.isReady, isError: query.isError, excerpt }
 }
 
 function MinimalistHandoff({ children }: { children: ReactNode }) {

@@ -12,7 +12,7 @@ import { captureException } from '@/integrations/sentry/sentry'
 import { AUTO_ADVANCE_FIELD_TO_SETTINGS_KEY, autoAdvanceTransition } from '@/lib/auto-advance-policy'
 import { ITERATE_DIALOG_SILENCED_KEY } from '@/lib/preferences'
 import { useRiptideApi } from '@/orpc/client'
-import { getLatestInvokedRpiPhase } from '@/utils/phase-tips'
+import { getLatestInvokedRpiLabel } from '@/utils/phase-tips'
 import { handoffDraftSearch, hasIterationPhase, iterationHandoff } from '@/utils/rpi-handoff'
 
 import type { SessionDetailSession } from './useSessionDetailData'
@@ -117,7 +117,7 @@ export function useSessionAutoAdvance({
 	// Iterate-in-new-session: compute the iterate slash command for the current workflow phase
 	const iterateSlashCommand = useMemo(() => {
 		if (!session?.task_id) return null
-		return iterationHandoff(session.labels, getLatestInvokedRpiPhase(events))
+		return iterationHandoff(session.labels, getLatestInvokedRpiLabel(events))
 	}, [session?.task_id, session?.labels, events])
 
 	const canIterate = Boolean(session?.task_id && (iterateSlashCommand || hasIterationPhase(session.labels)))

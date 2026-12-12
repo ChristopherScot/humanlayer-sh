@@ -1,3 +1,8 @@
+/* Defined outside the scope so portaled menus of a minimalist hand-off draft can use the same font. */
+:root {
+	--minimalist-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+}
+
 @scope (.minimalist-ui) to (.minimalist-shared) {
 	/* HumanLayer minimalist app. Tokens mirror Codex (Settings → Appearance): #FFFFFF / #1A1C1F light, #181818 / #FFFFFF dark. */
 	:scope {
@@ -35,7 +40,7 @@
 		--r-sm: 6px;
 		--r: 10px;
 		--r-lg: 14px;
-		--font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+		--font: var(--minimalist-font);
 		--mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
 	}
 	:scope.dark {
@@ -4839,7 +4844,7 @@
 
 /* Portaled draft menus and dialogs inherit their typography and palette from the body. */
 body:has(.shared-handoff[data-theme]) {
-	font-family: system-ui, sans-serif;
+	font-family: var(--minimalist-font);
 }
 body:has(.shared-handoff[data-theme='framer-light']),
 .minimalist-ui :is(.shared-settings, .shared-handoff)[data-theme] {

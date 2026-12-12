@@ -12,6 +12,7 @@ import { JWTValidator, JWTValidatorLive } from '../../src/auth/effect/jwt-valida
 import { makeProxyRuntimeConfig } from '../../src/lib/effect/proxy-runtime-config.service'
 import { createAppRuntime, makeAppLayer } from '../../src/lib/effect/runtime'
 import { createApp } from '../../src/server'
+import { isolatedConfig } from '../utils/isolated-config'
 
 const mockRows = [
 	{
@@ -141,6 +142,7 @@ describe('Hono app with injected Effect runtime', () => {
 										}),
 									),
 									Layer.provide(mockHttpClientJson(jwks)),
+									Layer.provide(isolatedConfig()),
 								),
 							}),
 						),
@@ -482,6 +484,7 @@ describe('Hono app with injected Effect runtime', () => {
 						}),
 					),
 					Layer.provide(mockHttpClientJson(jwks)),
+					Layer.provide(isolatedConfig()),
 				)
 				const runtime = createAppRuntime(
 					makeAppLayer({

@@ -4,18 +4,12 @@ import { useNavigate } from '@tanstack/react-router'
 import { ContinueSessionInput } from '@/components/ContinueSessionInput'
 import { useSessionDetail } from '@/components/session-detail/session-detail-context'
 import { SessionQueuedMessages } from '@/components/session-detail/SessionQueuedMessages'
-import { useExistingSessionForNextStep } from '@/hooks/live-queries/useExistingSessionForNextStep'
 import { useSharedResponseOptions } from '@/hooks/session-detail/use-response-editor-collaboration'
 import { useSessionQueuedMessages } from '@/hooks/useSessionQueuedMessages'
+import { useNextStep } from '@/lib/next-step'
 import { cn } from '@/lib/utils'
-import { getLatestInvokedRpiPhase } from '@/utils/phase-tips'
-import {
-	currentNextStep,
-	handoffActionTitle,
-	handoffDraftSearch,
-	manualDraftAdvance,
-	workflowHandoffPhase,
-} from '@/utils/rpi-handoff'
+import { getLatestInvokedRpiLabel } from '@/utils/phase-tips'
+import { handoffDraftSearch } from '@/utils/rpi-handoff'
 
 /**
  * The input area below the conversation stream: the queued-messages pane and
@@ -40,7 +34,7 @@ export function SessionPromptArea({ isConversationAbove = true }: { isConversati
 		<>
 			{canViewSession && <SessionQueuedMessages />}
 			<div className={cn('shrink-0', !hasQueuedMessages && !isBelowStatusBar && 'pt-4')}>
-				<ManualPhaseAdvance />
+				<WorkflowStep />
 				<ContinueSessionInput
 					collaborationOptions={collaborationOptions}
 					className={hasQueuedMessages ? 'rounded-t-none' : undefined}
@@ -50,37 +44,38 @@ export function SessionPromptArea({ isConversationAbove = true }: { isConversati
 	)
 }
 
-function ManualPhaseAdvance() {
+function WorkflowStep() {
 	const { session, autoAdvance, conversation, canSendPromptToHost } = useSessionDetail()
 	const task = autoAdvance.currentTask
-	if (
-		!task ||
-		!canSendPromptToHost ||
-		session.status !== 'ready_for_input' ||
-		currentNextStep(session.next_step_suggestions) ||
-		conversation.pendingApprovalEventIds.length
+	if (!task || !canSendPromptToHost) return null
+	return (
+		<WorkflowStepButton
+			session={session}
+			task={task}
+			invokedLabel={getLatestInvokedRpiLabel(conversation.events)}
+			hasPendingApprovals={conversation.pendingApprovalEventIds.length > 0}
+		/>
 	)
-		return null
-
-	const phase = workflowHandoffPhase(session.labels, getLatestInvokedRpiPhase(conversation.events))
-	const action = manualDraftAdvance(phase, task.workflow_type, task.worktree_timing)
-	if (!action) return null
-	return <ManualAdvanceButton session={session} taskId={task.id} action={action} />
 }
 
-function ManualAdvanceButton({
+/**
+ * The old UI shows the agent's suggestions elsewhere, so this offers only the workflow's next phase,
+ * the step the minimalist Next card shows when the agent made no suggestion.
+ */
+function WorkflowStepButton({
 	session,
-	taskId,
-	action,
+	task,
+	invokedLabel,
+	hasPendingApprovals,
 }: {
 	session: ReturnType<typeof useSessionDetail>['session']
-	taskId: string
-	action: NonNullable<ReturnType<typeof manualDraftAdvance>>
+	task: NonNullable<ReturnType<typeof useSessionDetail>['autoAdvance']['currentTask']>
+	invokedLabel: string | null
+	hasPendingApprovals: boolean
 }) {
 	const navigate = useNavigate()
-	const target = action.label.name === 'rpi:implementation' ? null : action.label.name
-	const sibling = useExistingSessionForNextStep(taskId, target, session.created_at, session.id)
-	if (target && (!sibling.isReady || sibling.siblingSessionId)) return null
+	const { step, siblingSessionId } = useNextStep({ session, task, invokedLabel, hasPendingApprovals })
+	if (step?.source !== 'workflow' || siblingSessionId) return null
 
 	return (
 		<div className="mb-2 flex items-center gap-3 px-4">
@@ -93,8 +88,8 @@ function ManualAdvanceButton({
 						to: '/sessions/draft',
 						search: handoffDraftSearch({
 							intent: 'advance',
-							action: `/${action.name}`,
-							taskId,
+							action: step.command,
+							taskId: task.id,
 							sourceSessionId: session.id,
 							hostId: session.host_id,
 							workingDirectory: session.working_directory,
@@ -103,7 +98,7 @@ function ManualAdvanceButton({
 					})
 				}
 			>
-				{handoffActionTitle(action)}
+				{step.action}
 			</Button>
 		</div>
 	)

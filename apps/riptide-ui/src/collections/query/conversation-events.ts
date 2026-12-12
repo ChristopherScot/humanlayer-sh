@@ -14,11 +14,6 @@ const queryConversationEventsCollectionBuilder = createBrowserQueryCollection({
 		return syncVersion === 2 ? client.sync.v2.conversationEvents : client.sync.conversationEvents
 	},
 	bigIntFields: ['created_at', 'updated_at'],
-	// Locally filtered transcript queries can request more than the API's single-page limit.
-	pagination: {
-		pageSize: 10_000,
-		stableSorts: [{ field: ['id'], direction: 'asc', nulls: 'last' }],
-	},
 	indexes: [
 		{ field: (row) => row.session_id, name: 'session_id', indexType: BasicIndex },
 		{ field: (row) => row.task_id, name: 'task_id', indexType: BasicIndex },

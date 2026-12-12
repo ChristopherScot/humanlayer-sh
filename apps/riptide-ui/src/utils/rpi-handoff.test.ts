@@ -7,14 +7,14 @@ import {
 	handoffNotes,
 	isHandoffExcerpt,
 	iterationHandoff,
-	manualDraftAdvance,
+	workflowNextAction,
 	nextStepDraftPrompt,
 } from './rpi-handoff'
 
 describe('RPI handover drafts', () => {
 	it('uses the invoked phase rather than the order of historical labels', () => {
 		const labels = [{ name: 'rpi:design' }, { name: 'rpi:structure' }]
-		expect(iterationHandoff(labels, 'structure')).toBe('/rpi:iterate-structure-outline')
+		expect(iterationHandoff(labels, 'rpi:structure')).toBe('/rpi:iterate-structure-outline')
 		expect(iterationHandoff(labels, null)).toBeNull()
 		expect(iterationHandoff([{ name: 'rpi:structure' }, { name: 'rpi:review' }], null)).toBe(
 			'/rpi:iterate-structure-outline',
@@ -42,12 +42,12 @@ describe('RPI handover drafts', () => {
 		)
 	})
 	it('offers outline implementation after the worktree is ready, even without an agent suggestion', () => {
-		expect(manualDraftAdvance('structure', 'outline_only', 'now')?.id).toBe('implement-outline')
-		expect(manualDraftAdvance('structure', 'outline_only', 'later')?.id).toBe('setup-worktree')
-		expect(iterationHandoff([], 'worktree-setup')).toBeNull()
-		expect(manualDraftAdvance('worktree-setup', 'outline_only', 'later')?.id).toBe('implement-outline')
-		expect(manualDraftAdvance('implementation', 'outline_only', 'now')?.id).toBe('describe-pr')
-		expect(manualDraftAdvance('describe-pr', 'outline_only', 'now')).toBeNull()
+		expect(workflowNextAction('rpi:structure', 'outline_only', 'now')?.id).toBe('implement-outline')
+		expect(workflowNextAction('rpi:structure', 'outline_only', 'later')?.id).toBe('setup-worktree')
+		expect(iterationHandoff([], 'rpi:worktree-setup')).toBeNull()
+		expect(workflowNextAction('rpi:worktree-setup', 'outline_only', 'later')?.id).toBe('implement-outline')
+		expect(workflowNextAction('rpi:implementation', 'outline_only', 'now')?.id).toBe('describe-pr')
+		expect(workflowNextAction('rpi:describe-pr', 'outline_only', 'now')).toBeNull()
 	})
 
 	it('keeps the chosen scope and attaches the latest source messages and artifact directory', () => {

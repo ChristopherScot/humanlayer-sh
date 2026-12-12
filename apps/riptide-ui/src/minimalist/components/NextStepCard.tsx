@@ -3,19 +3,18 @@ import type { Task } from '@humanlayer/db/tables/tasks'
 import { useNavigate } from '@tanstack/react-router'
 import { useLocalStorage } from '@uidotdev/usehooks'
 import { ArrowRight, ChevronDown, ChevronRight } from 'lucide-react'
-import { useEffectEvent, useMemo } from 'react'
+import { useEffectEvent } from 'react'
 import { uuidv7 } from 'uuidv7'
 
-import { useExistingSessionForNextStep } from '@/hooks/live-queries/useExistingSessionForNextStep'
 import { useMountEffect } from '@/hooks/useMountEffect'
+import { type NextStep, useNextStep } from '@/lib/next-step'
 import type { HostView } from '@/minimalist/lib/data'
 import { launchInTask } from '@/minimalist/lib/launch'
 import { sessionSettings } from '@/minimalist/lib/models'
-import { parseNextStep } from '@/minimalist/lib/next-step'
 import { phaseOf } from '@/minimalist/lib/phases'
 import { useAction } from '@/minimalist/lib/use-action'
 import { useRiptideApi } from '@/orpc/client'
-import { handoffActionTitle, handoffDraftSearch, type manualDraftAdvance } from '@/utils/rpi-handoff'
+import { handoffDraftSearch } from '@/utils/rpi-handoff'
 
 /**
  * The end of a phase: what the agent suggests next, and one button to start it
@@ -27,36 +26,26 @@ export function NextStepCard({
 	session,
 	task,
 	host,
-	manualAction,
+	invokedLabel,
+	hasPendingApprovals,
 }: {
 	session: Session
-	task: Pick<Task, 'id' | 'workspace_id'>
+	task: Pick<Task, 'id' | 'workspace_id' | 'workflow_type' | 'worktree_timing'>
 	host: HostView | null
-	manualAction?: ReturnType<typeof manualDraftAdvance>
+	/** The session label of the RPI skill the session invoked last. */
+	invokedLabel: string | null
+	hasPendingApprovals: boolean
 }) {
 	const { client: api } = useRiptideApi()
 	const navigate = useNavigate()
 	const action = useAction()
-	const suggestedStep = useMemo(() => parseNextStep(session.next_step_suggestions), [session.next_step_suggestions])
-	const step =
-		suggestedStep ??
-		(manualAction
-			? {
-					action: handoffActionTitle(manualAction),
-					command: `/${manualAction.name}`,
-					targetLabel: manualAction.label.name,
-					prompt: '',
-					suggestedDirectory: null,
-				}
-			: null)
-	const { siblingSessionId } = useExistingSessionForNextStep(
-		task.id,
-		step?.targetLabel ?? null,
-		session.created_at,
-		session.id,
-	)
+	const { step, siblingSessionId } = useNextStep({ session, task, invokedLabel, hasPendingApprovals })
 	const hostOnline = host?.online ?? false
-	const [hidden, setHidden] = useLocalStorage<boolean>(`hl-min-next-step-hidden-${session.id}`, false)
+	// Folding is per step, so folding the workflow's fallback doesn't also fold a later agent suggestion.
+	const [hidden, setHidden] = useLocalStorage<boolean>(
+		`hl-min-next-step-hidden-${session.id}-${step?.source ?? ''}-${step?.command ?? step?.action ?? ''}`,
+		false,
+	)
 
 	const proceed = async () => {
 		if (!step || action.pending) return
@@ -136,12 +125,7 @@ export function NextStepCard({
 						`The ${phase?.toLowerCase() ?? 'next'} session already started.`
 					) : hostOnline ? (
 						<>
-							{!suggestedStep && 'If this phase is complete, '}
-							{step.command
-								? suggestedStep
-									? 'Opens a draft in this task'
-									: 'open a draft'
-								: 'Starts a new session in this task'}
+							{nextStepLead(step)}
 							{step.command ? (
 								<>
 									{' '}
@@ -161,7 +145,7 @@ export function NextStepCard({
 				disabled={action.pending || (!existing && !hostOnline)}
 				onClick={() => void proceed()}
 			>
-				{existing ? `Open ${phase ?? 'session'}` : suggestedStep ? 'Continue' : 'Open draft'}
+				{existing ? `Open ${phase ?? 'session'}` : step.source === 'workflow' ? 'Open draft' : 'Continue'}
 				<span className="kbd inv">⇧⌘⏎</span>
 				<ArrowRight className="i sm" />
 			</button>
@@ -176,4 +160,10 @@ export function NextStepCard({
 			</button>
 		</div>
 	)
+}
+
+/** The card's description, before the command. A workflow step is only offered, so it says when to take it. */
+function nextStepLead(step: NextStep) {
+	if (step.source === 'workflow') return 'If this phase is complete, open a draft'
+	return step.command ? 'Opens a draft in this task' : 'Starts a new session in this task'
 }

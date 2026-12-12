@@ -62,6 +62,7 @@ import { useIsColocated } from '@/hooks/use-colocated'
 import { useHomeDirectory } from '@/hooks/use-home-directory'
 import { useHostAliases } from '@/hooks/use-host-aliases'
 import { useLaunchDaemon } from '@/hooks/use-launch-daemon'
+import { useStateWithCurrent } from '@/hooks/use-state-with-current'
 import { useEditableTasks } from '@/hooks/useEditableTasks'
 import { useFastModeToggleGuard } from '@/hooks/useFastModeToggleGuard'
 import { useFileMentionSuggestion } from '@/hooks/useFileMentionSuggestion'
@@ -77,6 +78,7 @@ import { validateDirectoryExists } from '@/integrations/desktop/filesystem'
 import { captureException } from '@/integrations/sentry/sentry'
 import { getCodelayerProviderForLaunch } from '@/lib/auto-advance'
 import { isAttachedSessionsOnly } from '@/lib/daemon-version'
+import { type DraftContent, unsavedDraftAction } from '@/lib/draft-unsaved-changes'
 import { resolveEffectiveDraftWorkingDirectory } from '@/lib/draft-working-directory'
 import { logger } from '@/lib/logger'
 import { resolvePermissionsModeForSelectedModel } from '@/lib/model-permissions'
@@ -397,8 +399,12 @@ export function DraftLauncher({
 		return options
 	}, [sortedTasks, specificTask])
 
-	// Task ID state - initialize from URL param or existing draft
-	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(existingDraft?.task_id ?? taskId ?? null)
+	// The task the draft opened with (its saved task, or the URL's), and the one selected now. It is
+	// state rather than a form field because the form's validation depends on it (a project-backed
+	// task requires a working directory). The leave guard reads it through currentTaskId(), since
+	// Discard resets it in the same tick.
+	const openedTaskId = existingDraft?.task_id ?? taskId ?? null
+	const [selectedTaskId, setSelectedTaskId, currentTaskId] = useStateWithCurrent<string | null>(openedTaskId)
 
 	// Query the slug for the selected task (needed for file upload path)
 	const { data: selectedTaskSlugData } = useLiveQuery(
@@ -1012,39 +1018,26 @@ export function DraftLauncher({
 	// Save draft dialog state
 	const [saveDraftDialogOpen, setSaveDraftDialogOpen] = useState(false)
 
-	// Determine if we should prompt user to save draft before navigating away
-	// Logic:
-	// - If editing existing draft (draftId set): auto-save, don't prompt
-	// - If taskId query param was set: prompt if task changed OR title/prompt non-empty
-	// - If taskId query param was NOT set: prompt if task selected OR title/prompt non-empty
-	const shouldPromptSave = useCallback((): 'auto-save' | 'prompt' | 'none' => {
+	// The draft's content as it opened and as it is now, and the way back to the first. Every field of
+	// DraftContent is read and reset here. The component remounts (via key) when the opened sources change.
+	const openedDraft = useCallback((): DraftContent => {
+		const opened = form.formState.defaultValues
+		return { title: opened?.title ?? '', text: opened?.text ?? '', taskId: openedTaskId }
+	}, [form, openedTaskId])
+	const currentDraft = useCallback((): DraftContent => {
 		const current = form.getValues()
-		const hasTitle = current.title.trim() !== ''
-		const hasPrompt = current.text.trim() !== ''
-		const hasTask = selectedTaskId !== null
+		return { title: current.title, text: current.text, taskId: currentTaskId() }
+	}, [form, currentTaskId])
+	const resetToOpenedDraft = useCallback(() => {
+		form.reset()
+		setSelectedTaskId(openedTaskId)
+		setContent(initialContent)
+	}, [form, setSelectedTaskId, openedTaskId, initialContent])
 
-		// Editing existing draft - auto-save without prompting
-		if (draftId) {
-			const hasAnyContent = hasTitle || hasPrompt || hasTask
-			return hasAnyContent ? 'auto-save' : 'none'
-		}
-
-		// taskId query param was set - check if user changed task or added content
-		if (taskId) {
-			const taskChanged = selectedTaskId !== taskId
-			if (taskChanged || hasTitle || hasPrompt) {
-				return 'prompt'
-			}
-			return 'none'
-		}
-
-		// No taskId query param - check if any content exists
-		if (hasTask || hasTitle || hasPrompt) {
-			return 'prompt'
-		}
-
-		return 'none'
-	}, [form, selectedTaskId, draftId, taskId])
+	const shouldPromptSave = useCallback(
+		(): 'auto-save' | 'prompt' | 'none' => unsavedDraftAction(currentDraft(), openedDraft(), Boolean(draftId)),
+		[currentDraft, openedDraft, draftId],
+	)
 
 	// Return the current permissions mode state
 	const getPermissionsMode = useCallback((): PermissionsMode => permissionsMode, [permissionsMode])
@@ -1396,9 +1389,9 @@ export function DraftLauncher({
 		handlePermissionModeChange(next)
 	}
 
+	// Back to what the draft opened with, editor included, so leaving afterwards finds nothing to save.
 	const handleDiscard = () => {
-		form.reset()
-		setContent(null)
+		resetToOpenedDraft()
 		// Reset controls to their persisted defaults.
 		setPermissionsMode(storedPermissionsMode)
 		form.setValue('codingAgent', getDefaultCodingAgent())
@@ -1408,6 +1401,8 @@ export function DraftLauncher({
 	}
 
 	const handleExit = () => {
+		// A hand-off draft returns to the session it came from. Replace the draft's history entry, so Back
+		// from that session doesn't reopen a draft the user just left.
 		if (workflowHandoff && sourceSession) {
 			void navigate({ to: '/sessions/$sessionId', params: { sessionId: sourceSession.id }, replace: true })
 			return

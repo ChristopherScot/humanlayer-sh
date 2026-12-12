@@ -97,6 +97,7 @@ import { resolvePermissionsModeForSelectedModel } from '@/lib/model-permissions'
 import { BUNDLED_MODEL_REGISTRY, type ModelRegistry } from '@/lib/model-registry'
 import { recordSendScrollDiagnostic } from '@/lib/send-scroll-diagnostics'
 import { type SessionStatusHost, sessionStatusLabel } from '@/lib/session-status-label'
+import { isTransitionalStatus } from '@/lib/session-transitional-status'
 import { navigateToSettings } from '@/lib/settings-navigation'
 import { getSessionErrorDisplayMessage, resolveSessionErrorReason } from '@/utils/session-error-messages'
 import { sanitizeMessageText } from '@/utils/text-sanitization'
@@ -739,9 +740,7 @@ export function ContinueSessionInputPure({
 	// Determine session state (matching wui ActiveSessionInput.tsx pattern)
 	const isWaitingForUsageLimit = sessionStatus === 'waiting_for_usage_limit'
 	const isRunning = sessionStatus === 'running' || isWaitingForUsageLimit
-	const isTransitional = ['launching', 'interrupt_requested', 'waiting_for_agent', 'resuming'].includes(
-		sessionStatus ?? '',
-	)
+	const isTransitional = isTransitionalStatus(sessionStatus)
 	const isNeedsApproval = sessionStatus === 'needs_approval'
 	const usageLimitNotice = useUsageLimitNotice({
 		hostUsageLimits,
