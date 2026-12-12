@@ -1,4 +1,5 @@
 import { HostMachineSchema, HostStatsSchema } from '@humanlayer/db/zodschemas/host-machine-stats'
+import type { TaskWorkflowType } from '@humanlayer/schemas/effect/taskconfiguration'
 import { CodingAgentUsageLimitsSchema } from '@humanlayer/schemas/zod/host/usage-limits'
 import { HostModelCatalogSchema } from '@humanlayer/schemas/zod/model-catalog'
 import z from 'zod/v4'
@@ -23,6 +24,16 @@ export const ATTACHED_SESSIONS_ONLY = 'attachedSessionsOnly'
  * is its own host, and they all send the same machine name.
  */
 export const AGENT_CAPABILITY_PREFIX = 'agent:'
+
+/**
+ * Sent as `workflow:<type>` for every workflow whose skills the daemon bundles. A daemon that sends
+ * none predates the list, and runs only the workflows every daemon had then.
+ */
+export const WORKFLOW_CAPABILITY_PREFIX = 'workflow:'
+
+export function workflowCapability(workflow: TaskWorkflowType) {
+	return `${WORKFLOW_CAPABILITY_PREFIX}${workflow}`
+}
 
 export const heartbeatInputSchema = z.object({
 	hostId: z.string(),

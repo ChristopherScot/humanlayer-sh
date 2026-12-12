@@ -11,6 +11,10 @@ import logger from '@/logger'
 import type { ManagedDaemonRuntimeConfig } from '@/managed-daemon-start'
 import type { ORPCClient } from '@/orpc/client'
 import { shouldRetryORPCRequest } from '@/orpc/retry-policy'
+import { bundledWorkflowCapabilities } from '@/plugins/bundled-workflows'
+
+/** The workflows this build's bundled skills can run; fixed for the life of the process. */
+const WORKFLOW_CAPABILITIES = bundledWorkflowCapabilities()
 
 // Keep well under the API's HOST_STALE_AFTER_MS (120s): a host is swept — running
 // sessions failed, approvals rejected — after missing 8 consecutive beats.
@@ -87,7 +91,7 @@ const sendHeartbeat = (target: HeartbeatTarget, update?: HeartbeatUpdate) =>
 						hostId: target.hostId,
 						hostName: hostname(),
 						daemonVersion: BUILD_VERSION ?? undefined,
-						capabilities: [...DAEMON_CAPABILITIES],
+						capabilities: [...DAEMON_CAPABILITIES, ...WORKFLOW_CAPABILITIES],
 						supportedModels: target.modelCatalog?.current(),
 						distribution: target.capabilities.distribution,
 						canSelfUpdate: target.capabilities.canSelfUpdate,

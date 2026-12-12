@@ -46,6 +46,11 @@ export interface HostLaunchTarget {
 	isLocal: boolean
 }
 
+/** How copy names a host: "this device" for the computer running this app, otherwise its label. */
+export function hostCopyName(target: Pick<HostLaunchTarget, 'isLocal' | 'hostLabel'>) {
+	return target.isLocal ? 'this device' : target.hostLabel
+}
+
 export function hostAcceptsLaunch(
 	{ state, registered }: Pick<HostLaunchTarget, 'state' | 'registered'>,
 	policy: UnavailableHostLaunchPolicy = UNAVAILABLE_HOST_LAUNCH_POLICY,
@@ -60,7 +65,7 @@ export function describeHostLaunchBlocker(
 ): string | null {
 	if (hostAcceptsLaunch(target, policy)) return null
 	if (target.state === 'removed') return 'Choose another host'
-	return `Wait for ${target.isLocal ? 'this device' : target.hostLabel} to come online`
+	return `Wait for ${hostCopyName(target)} to come online`
 }
 
 export interface HostStateCopyInput {

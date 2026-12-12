@@ -1,3 +1,4 @@
+import type { OnlineHost } from '@humanlayer/db/tables/online-hosts'
 import type { CreatedWithExperimentFlags } from '@humanlayer/riptide-api-contract/api/tasks/experiment-flags'
 import { CreatedWithExperimentFlagsSchema } from '@humanlayer/riptide-api-contract/api/tasks/experiment-flags'
 import { safeSubpathSchema } from '@humanlayer/riptide-api-contract/lib/filename-validation'
@@ -16,6 +17,7 @@ import type { Content, JSONContent } from '@tiptap/core'
 import * as z from 'zod'
 
 import { describeHostLaunchBlocker, type HostLaunchTarget } from '@/lib/host-state'
+import { workflowUnavailableReason } from '@/lib/host-workflows'
 import { truncateTaskSlug } from '@/lib/task-slug'
 import { getTextFromContent } from '@/utils/tiptap-content'
 
@@ -245,6 +247,7 @@ export function isLauncherV3Touched(values: LauncherV3FormValues, baseline: Laun
 export type LauncherV3LaunchBlocker =
 	| { code: 'no-host'; label: string }
 	| { code: 'host-unavailable'; label: string }
+	| { code: 'workflow-unavailable'; label: string }
 	| { code: 'no-directory'; label: string }
 	| { code: 'no-prompt'; label: string }
 	| { code: 'no-title'; label: string }
@@ -254,6 +257,18 @@ export type LauncherV3LaunchBlocker =
 export type LauncherV3LaunchReadiness =
 	| { canLaunch: true; blockedReason: null }
 	| { canLaunch: false; blockedReason: LauncherV3LaunchBlocker }
+
+/** The host a launch goes to, with what its daemon last reported (null before any report). */
+export type LauncherV3Host = HostLaunchTarget & { daemon: Pick<OnlineHost, 'capabilities'> | null }
+
+/** Why the host's daemon can't run the chosen workflow, so the launch waits for an update. */
+function getWorkflowLaunchBlocker(
+	workflowType: ResolvedTaskWorkflowType,
+	host: LauncherV3Host | null,
+): LauncherV3LaunchBlocker | null {
+	const reason = workflowUnavailableReason(host, workflowType)
+	return reason ? { code: 'workflow-unavailable', label: reason } : null
+}
 
 function getHostLaunchBlocker(
 	hostId: string | null | undefined,
@@ -279,9 +294,12 @@ function getFormLaunchBlocker(values: LauncherV3FormValues): LauncherV3LaunchBlo
 
 export function getLaunchReadiness(
 	values: LauncherV3FormValues,
-	host: HostLaunchTarget | null = null,
+	host: LauncherV3Host | null = null,
 ): LauncherV3LaunchReadiness {
-	const blockedReason = getHostLaunchBlocker(values.hostId, host) ?? getFormLaunchBlocker(values)
+	const blockedReason =
+		getHostLaunchBlocker(values.hostId, host) ??
+		getWorkflowLaunchBlocker(values.workflowType, host) ??
+		getFormLaunchBlocker(values)
 	return blockedReason ? { canLaunch: false, blockedReason } : { canLaunch: true, blockedReason: null }
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { daemonSupports } from './daemon-version'
+import { daemonSupports, hostRunsWorkflow } from './daemon-version'
 
 describe('daemonSupports', () => {
 	test.each([
@@ -42,5 +42,20 @@ describe('daemonSupports', () => {
 		expect(daemonSupports({ daemon_version: 'dev', distribution: 'desktop', capabilities }, 'providerLogin')).toBe(
 			expected,
 		)
+	})
+})
+
+describe('hostRunsWorkflow', () => {
+	test('a daemon that lists its workflows runs only those', () => {
+		const host = { capabilities: ['providerLogin', 'workflow:freeform', 'workflow:technical_design'] }
+		expect(hostRunsWorkflow(host, 'technical_design')).toBe(true)
+		expect(hostRunsWorkflow(host, 'prd_tdd')).toBe(false)
+	})
+
+	test('a daemon that lists none runs the workflows every daemon had', () => {
+		for (const capabilities of [null, ['providerLogin']]) {
+			expect(hostRunsWorkflow({ capabilities }, 'prd_tdd')).toBe(true)
+			expect(hostRunsWorkflow({ capabilities }, 'technical_design')).toBe(false)
+		}
 	})
 })
