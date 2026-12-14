@@ -3,6 +3,7 @@ const LEGACY_SESSION_SIDEBAR_COLLAPSED_KEY_PREFIX = 'riptide-sidebar-collapsed.'
 const LEGACY_TASK_SIDEBAR_COLLAPSED_KEY_PREFIX = 'riptide-task-detail-sidebar-collapsed.'
 const LEGACY_SESSION_SIDEBAR_TAB_KEY_PREFIX = 'riptide-sidebar-tab.'
 const LEGACY_SESSION_SIDEBAR_ARTIFACT_KEY_PREFIX = 'riptide-sidebar-artifact.'
+const LEGACY_MINIMALIST_NEXT_STEP_HIDDEN_KEY_PREFIX = 'hl-min-next-step-hidden-'
 const LEGACY_NEW_TASK_SHARE_WITH_ORG_KEY = 'new-task-share-with-org'
 
 export function clearLegacyLocalStorage(): void {
@@ -17,7 +18,8 @@ export function clearLegacyLocalStorage(): void {
 				key?.startsWith(LEGACY_SESSION_SIDEBAR_COLLAPSED_KEY_PREFIX) ||
 				key?.startsWith(LEGACY_TASK_SIDEBAR_COLLAPSED_KEY_PREFIX) ||
 				key?.startsWith(LEGACY_SESSION_SIDEBAR_TAB_KEY_PREFIX) ||
-				key?.startsWith(LEGACY_SESSION_SIDEBAR_ARTIFACT_KEY_PREFIX)
+				key?.startsWith(LEGACY_SESSION_SIDEBAR_ARTIFACT_KEY_PREFIX) ||
+				key?.startsWith(LEGACY_MINIMALIST_NEXT_STEP_HIDDEN_KEY_PREFIX)
 			) {
 				keysToRemove.push(key)
 			}
