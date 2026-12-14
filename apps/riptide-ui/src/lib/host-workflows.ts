@@ -23,6 +23,6 @@ export function workflowUnavailableReason(host: WorkflowHost | null, workflow: T
  * if it is already the choice it stays selected, still saying why.
  */
 export function workflowChoice(host: WorkflowHost | null, workflow: TaskWorkflowType, selected: boolean) {
-	const unavailable = workflowUnavailableReason(host, workflow)
-	return { unavailable, disabled: unavailable !== null && !selected }
+	const unavailableReason = workflowUnavailableReason(host, workflow)
+	return { unavailableReason, disabled: unavailableReason !== null && !selected }
 }

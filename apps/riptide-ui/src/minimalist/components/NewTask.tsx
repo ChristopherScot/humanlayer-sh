@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from 'react'
 import { uuidv7 } from 'uuidv7'
 
 import { selfHostedMacBuild } from '@/lib/config'
+import { workflowChoice, workflowUnavailableReason } from '@/lib/host-workflows'
 import { missingRepositorySources } from '@/lib/repository-sources'
 import { isTauri } from '@/lib/utils'
 import { Composer } from '@/minimalist/components/Composer'
@@ -61,7 +62,7 @@ import {
 	useSmallTaskAutoAdvance,
 	useTaskSize,
 } from '@/minimalist/lib/task-size'
-import { hostWorkflowChoice } from '@/minimalist/lib/task-workflow'
+import { workflowHost } from '@/minimalist/lib/task-workflow'
 import { githubFullName, type Ticket, type TicketProvider, ticketLabel } from '@/minimalist/lib/tickets'
 import { useUi } from '@/minimalist/lib/ui-state'
 import { useAttachments } from '@/minimalist/lib/use-attachments'
@@ -252,7 +253,7 @@ export function NewTask({
 	)
 		blocker = 'Choose a task with a workspace or directory'
 	else if (host && moved && directoryTask && !sessionDirectory) blocker = `Choose a directory on ${host.name}`
-	else blocker ??= hostWorkflowChoice(host, launchWorkflowType, true).unavailable
+	else blocker ??= workflowUnavailableReason(workflowHost(host), launchWorkflowType)
 
 	const launch = async () => {
 		if (
@@ -635,8 +636,8 @@ function TaskSizePicker({
 			</button>
 			<Menu anchor={anchor} open={open} onClose={() => setOpen(false)} placement="above-end" width={300}>
 				{TASK_SIZES.map((option) => {
-					const { unavailable, disabled } = hostWorkflowChoice(
-						host,
+					const { unavailableReason, disabled } = workflowChoice(
+						workflowHost(host),
 						option.workflow.workflowType,
 						option.value === size,
 					)
@@ -644,7 +645,7 @@ function TaskSizePicker({
 						<MenuItem
 							key={option.value}
 							label={option.label}
-							detail={unavailable ?? option.description}
+							detail={unavailableReason ?? option.description}
 							checked={option.value === size}
 							disabled={disabled}
 							onSelect={() => {

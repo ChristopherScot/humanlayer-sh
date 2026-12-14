@@ -81,7 +81,7 @@ export function LauncherWorkflowControlWired({
 				</DropdownMenuLabel>
 				<DropdownMenuRadioGroup value={selectedChoice} onValueChange={select}>
 					{options.map((option) => {
-						const { unavailable, disabled } = workflowChoice(
+						const { unavailableReason, disabled } = workflowChoice(
 							host,
 							option.workflow.workflowType,
 							option.value === selectedChoice,
@@ -96,7 +96,7 @@ export function LauncherWorkflowControlWired({
 								<span className="flex min-w-0 flex-col">
 									<span>{option.label}</span>
 									<span className="text-xs font-normal text-muted-foreground">
-										{unavailable ?? option.description}
+										{unavailableReason ?? option.description}
 									</span>
 								</span>
 							</DropdownMenuRadioItem>

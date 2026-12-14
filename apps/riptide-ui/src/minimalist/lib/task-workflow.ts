@@ -1,9 +1,9 @@
 import type { Task } from '@humanlayer/db/tables/tasks'
 import { WORKFLOWS } from '@humanlayer/schemas/effect/session/workflow-progression'
-import type { ResolvedTaskWorkflowType, TaskWorkflowType } from '@humanlayer/schemas/effect/taskconfiguration'
+import type { ResolvedTaskWorkflowType } from '@humanlayer/schemas/effect/taskconfiguration'
 
 import { useBrowserAuth } from '@/hooks/use-browser-auth'
-import { workflowChoice } from '@/lib/host-workflows'
+import type { WorkflowHost } from '@/lib/host-workflows'
 import { useTaskAutoAdvance } from '@/minimalist/lib/auto-advance'
 import { type HostView, useTask } from '@/minimalist/lib/data'
 import { TECHNICAL_DESIGN_DESCRIPTION } from '@/minimalist/lib/task-size'
@@ -39,9 +39,9 @@ const ONESHOT: WorkflowOption = {
 	description: 'Implement from the ticket, then prepare a pull request',
 }
 
-/** The workflow as a menu offers it on the host (see `workflowChoice`). */
-export function hostWorkflowChoice(host: HostView | null, workflow: TaskWorkflowType, selected: boolean) {
-	return workflowChoice(host && { daemon: host.host, isLocal: host.local, hostLabel: host.name }, workflow, selected)
+/** The host as the workflow checks in `@/lib/host-workflows` take it. */
+export function workflowHost(host: HostView | null): WorkflowHost | null {
+	return host && { daemon: host.host, isLocal: host.local, hostLabel: host.name }
 }
 
 /** Older tasks say `rpi`; the launcher now calls the same guided workflow `outline_only`. */

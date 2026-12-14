@@ -1,4 +1,3 @@
-import type { OnlineHost } from '@humanlayer/db/tables/online-hosts'
 import type { CreatedWithExperimentFlags } from '@humanlayer/riptide-api-contract/api/tasks/experiment-flags'
 import { CreatedWithExperimentFlagsSchema } from '@humanlayer/riptide-api-contract/api/tasks/experiment-flags'
 import { safeSubpathSchema } from '@humanlayer/riptide-api-contract/lib/filename-validation'
@@ -17,7 +16,7 @@ import type { Content, JSONContent } from '@tiptap/core'
 import * as z from 'zod'
 
 import { describeHostLaunchBlocker, type HostLaunchTarget } from '@/lib/host-state'
-import { workflowUnavailableReason } from '@/lib/host-workflows'
+import { type WorkflowHost, workflowUnavailableReason } from '@/lib/host-workflows'
 import { truncateTaskSlug } from '@/lib/task-slug'
 import { getTextFromContent } from '@/utils/tiptap-content'
 
@@ -259,7 +258,7 @@ export type LauncherV3LaunchReadiness =
 	| { canLaunch: false; blockedReason: LauncherV3LaunchBlocker }
 
 /** The host a launch goes to, with what its daemon last reported (null before any report). */
-export type LauncherV3Host = HostLaunchTarget & { daemon: Pick<OnlineHost, 'capabilities'> | null }
+export type LauncherV3Host = HostLaunchTarget & Pick<WorkflowHost, 'daemon'>
 
 /** Why the host's daemon can't run the chosen workflow, so the launch waits for an update. */
 function getWorkflowLaunchBlocker(

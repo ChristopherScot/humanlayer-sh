@@ -47,6 +47,7 @@ export function useLauncherSelectedHost(control: Control<LauncherV3FormValues>):
 			row?.host_name ??
 			(isLocal ? 'This device' : hostId.substring(0, 6)),
 		isLocal,
+		// Null exactly when `registered` is false; the host checks block that launch, so the workflow check can skip it.
 		daemon: row ? { capabilities: row.capabilities } : null,
 	}
 }

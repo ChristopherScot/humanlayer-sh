@@ -23,19 +23,19 @@ describe('workflowUnavailableReason', () => {
 describe('workflowChoice', () => {
 	test("a workflow the host can't run can't be picked", () => {
 		expect(workflowChoice(oldDaemon, 'technical_design', false)).toEqual({
-			unavailable: 'Update the daemon on Build box to use this workflow',
+			unavailableReason: 'Update the daemon on Build box to use this workflow',
 			disabled: true,
 		})
 	})
 
 	test('the current choice stays selected and says why it cannot run', () => {
 		expect(workflowChoice(oldDaemon, 'technical_design', true)).toEqual({
-			unavailable: 'Update the daemon on Build box to use this workflow',
+			unavailableReason: 'Update the daemon on Build box to use this workflow',
 			disabled: false,
 		})
 	})
 
 	test('a workflow the host runs is offered as usual', () => {
-		expect(workflowChoice(oldDaemon, 'prd_tdd', false)).toEqual({ unavailable: null, disabled: false })
+		expect(workflowChoice(oldDaemon, 'prd_tdd', false)).toEqual({ unavailableReason: null, disabled: false })
 	})
 })

@@ -6,10 +6,11 @@ import { type ReactNode, useRef, useState } from 'react'
 
 import { useSync } from '@/components/providers/SyncProvider'
 import { type OrgMember, useOrgMembers } from '@/hooks/useOrgMembers'
+import { workflowChoice } from '@/lib/host-workflows'
 import { type HostView, taskBranch, useHost, useProjects, useTask } from '@/minimalist/lib/data'
 import { formatAgo, shortPath, toMs } from '@/minimalist/lib/format'
 import { personName, taskPeople } from '@/minimalist/lib/people'
-import { hostWorkflowChoice, useTaskWorkflow, workflowOption, workflowOptions } from '@/minimalist/lib/task-workflow'
+import { useTaskWorkflow, workflowHost, workflowOption, workflowOptions } from '@/minimalist/lib/task-workflow'
 import { useCopy } from '@/minimalist/lib/use-copy'
 import { useRiptideApi } from '@/orpc/client'
 
@@ -157,12 +158,16 @@ function WorkflowDetail({ taskId, host }: { taskId: string; host: HostView | nul
 			</button>
 			<Menu anchor={anchor} open={open} onClose={() => setOpen(false)} width={300}>
 				{workflowOptions(current).map((entry) => {
-					const { unavailable, disabled } = hostWorkflowChoice(host, entry.value, entry.value === current)
+					const { unavailableReason, disabled } = workflowChoice(
+						workflowHost(host),
+						entry.value,
+						entry.value === current,
+					)
 					return (
 						<MenuItem
 							key={entry.value}
 							label={entry.label}
-							detail={unavailable ?? entry.description}
+							detail={unavailableReason ?? entry.description}
 							checked={entry.value === current}
 							disabled={disabled}
 							onSelect={() => {
