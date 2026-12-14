@@ -1,9 +1,7 @@
 import type { HookCallback, HookInput, HookJSONOutput } from '@anthropic-ai/claude-agent-sdk'
-import { type rpiAction, rpiActionFromSkillTool } from '@humanlayer/schemas/effect/session/rpi-action'
+import { type RpiAction, rpiActionFromSkillTool } from '@humanlayer/schemas/effect/session/rpi-action'
 import { workflowRedirect } from '@humanlayer/schemas/effect/session/workflow-progression'
 import type { TaskWorkflowType, WorktreeTiming } from '@humanlayer/schemas/effect/taskconfiguration'
-
-type RpiAction = NonNullable<ReturnType<typeof rpiAction>>
 
 /**
  * The sentence that names the next workflow step in hook context. The outline and plan skills pick

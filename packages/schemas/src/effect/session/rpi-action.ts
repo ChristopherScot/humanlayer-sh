@@ -221,6 +221,9 @@ export function rpiAction(name: string) {
 	return skill ? { id: skill.skillId, name: skill.name, label: skill.label } : null
 }
 
+/** An RPI skill as an action: what a prompt or tool call selects. */
+export type RpiAction = NonNullable<ReturnType<typeof rpiAction>>
+
 /** Only an explicit leading command selects a launch action. Mentions later in a prompt are ordinary text. */
 export function rpiLaunchAction(text: string) {
 	const match = /^\s*(?:\/(rpi:[a-z-]+)|use the (rpi:[a-z-]+) skill)(?=\s|$)/i.exec(text)
