@@ -1,59 +1,57 @@
+import type { PhaseLabel } from '@humanlayer/schemas/effect/session/phase-catalog'
 import { cn } from '@humanlayer/ui/lib/utils'
 import { Badge } from './badge'
 
 export type SessionLabel = { name: string; title: string }
 
-// Map label names to terminal color variables
-export function getLabelColor(name: string | undefined | null): string {
-	if (typeof name !== 'string') {
-		return 'var(--terminal-fg)'
-	}
+const FIRST_DESIGN_DOCUMENT_COLOR =
+	'color-mix(in srgb, var(--terminal-label-purple, var(--terminal-accent-alt)) 85%, var(--terminal-fg))'
+const SECOND_DESIGN_DOCUMENT_COLOR =
+	'color-mix(in srgb, var(--terminal-label-purple, var(--terminal-accent-alt)) 70%, var(--terminal-fg))'
+
+const FALLBACK_COLOR = 'var(--terminal-fg)'
+
+/** Terminal colour for each phase label. The compiler asks for one whenever a phase is added. */
+const LABEL_COLORS: Record<PhaseLabel | 'rpi:todo', string> = {
 	// Todo phase - muted foreground (backlog)
-	if (name.startsWith('rpi:todo')) {
-		return 'var(--terminal-fg-dim)'
-	}
+	'rpi:todo': 'var(--terminal-fg-dim)',
 	// Research questions - blue (scoping)
-	if (name.startsWith('rpi:research-questions')) {
-		return 'var(--terminal-label-blue, var(--terminal-accent))'
-	}
+	'rpi:research-questions': 'var(--terminal-label-blue, var(--terminal-accent))',
 	// Research phase - green (validated findings)
-	if (name.startsWith('rpi:research')) {
-		return 'var(--terminal-label-green, var(--terminal-success))'
-	}
-	// Design PRD and system design phases - lightened purple (the first design document)
-	if (name.startsWith('rpi:design-prd') || name.startsWith('rpi:design-system')) {
-		return 'color-mix(in srgb, var(--terminal-label-purple, var(--terminal-accent-alt)) 85%, var(--terminal-fg))'
-	}
-	// Design TDD and program design phases - lighter purple (technical detail)
-	if (name.startsWith('rpi:design-tdd') || name.startsWith('rpi:design-program')) {
-		return 'color-mix(in srgb, var(--terminal-label-purple, var(--terminal-accent-alt)) 70%, var(--terminal-fg))'
-	}
+	'rpi:research': 'var(--terminal-label-green, var(--terminal-success))',
 	// Design phase - purple (creative decisions)
-	if (name.startsWith('rpi:design')) {
-		return 'var(--terminal-label-purple, var(--terminal-accent-alt))'
-	}
+	'rpi:design': 'var(--terminal-label-purple, var(--terminal-accent-alt))',
+	// Design PRD and system design phases - lightened purple (the first design document)
+	'rpi:design-prd': FIRST_DESIGN_DOCUMENT_COLOR,
+	'rpi:design-system': FIRST_DESIGN_DOCUMENT_COLOR,
+	// Design TDD and program design phases - lighter purple (technical detail)
+	'rpi:design-tdd': SECOND_DESIGN_DOCUMENT_COLOR,
+	'rpi:design-program': SECOND_DESIGN_DOCUMENT_COLOR,
 	// Structure phase - pink (organizing)
-	if (name.startsWith('rpi:structure')) {
-		return 'var(--terminal-label-pink, var(--terminal-warning))'
-	}
+	'rpi:structure': 'var(--terminal-label-pink, var(--terminal-warning))',
 	// Plan phase - a pink/purple bridge into implementation
-	if (name.startsWith('rpi:plan')) {
-		return 'color-mix(in srgb, var(--terminal-label-pink, var(--terminal-color-13)) 65%, var(--terminal-label-purple, var(--terminal-color-13)))'
-	}
+	'rpi:plan':
+		'color-mix(in srgb, var(--terminal-label-pink, var(--terminal-color-13)) 65%, var(--terminal-label-purple, var(--terminal-color-13)))',
 	// Worktree setup - muted gray (infrastructure)
-	if (name.startsWith('rpi:worktree-setup')) {
-		return 'var(--terminal-fg-dim)'
-	}
+	'rpi:worktree-setup': 'var(--terminal-fg-dim)',
 	// Implementation phase - green (building)
-	if (name.startsWith('rpi:implementation')) {
-		return 'var(--terminal-label-green, var(--terminal-success))'
-	}
+	'rpi:implementation': 'var(--terminal-label-green, var(--terminal-success))',
 	// Describe PR phase - bright blue (finalization)
-	if (name.startsWith('rpi:describe-pr')) {
-		return 'var(--terminal-label-blue, var(--terminal-color-12))'
-	}
-	// Fallback for unknown labels
-	return 'var(--terminal-fg)'
+	'rpi:describe-pr': 'var(--terminal-label-blue, var(--terminal-color-12))',
+	// Review - plain foreground
+	'rpi:review': FALLBACK_COLOR,
+}
+
+/** Longest first, so `rpi:research-questions` wins over `rpi:research`. */
+const LABEL_COLOR_PREFIXES = Object.keys(LABEL_COLORS).sort((a, b) => b.length - a.length) as Array<
+	keyof typeof LABEL_COLORS
+>
+
+/** The terminal colour for a session label, matched by its phase label prefix. */
+export function getLabelColor(name: string | undefined | null): string {
+	if (typeof name !== 'string') return FALLBACK_COLOR
+	const prefix = LABEL_COLOR_PREFIXES.find((candidate) => name.startsWith(candidate))
+	return prefix ? LABEL_COLORS[prefix] : FALLBACK_COLOR
 }
 
 export interface SessionLabelBadgeProps {

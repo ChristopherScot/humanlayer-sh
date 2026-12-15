@@ -1,3 +1,4 @@
+import { phaseNames } from '@humanlayer/schemas/effect/session/phase-catalog'
 import {
 	AUTO_ADVANCE_SWITCHES,
 	type AutoAdvanceSwitch,
@@ -10,21 +11,6 @@ type AutoAdvanceField = (typeof AUTO_ADVANCE_SWITCHES)[AutoAdvanceSwitch]['colum
 type AutoAdvanceSettingsKey = {
 	[S in AutoAdvanceSwitch as (typeof AUTO_ADVANCE_SWITCHES)[S]['column']]: (typeof AUTO_ADVANCE_SWITCHES)[S]['setting']
 }
-
-/** What each phase is called when a session hands off to it, keyed by the phase's label. */
-const NEXT_STEP_NAMES = new Map([
-	['rpi:research', 'research'],
-	['rpi:design', 'design'],
-	['rpi:design-prd', 'PRD'],
-	['rpi:design-tdd', 'TDD'],
-	['rpi:design-system', 'system design'],
-	['rpi:design-program', 'program design'],
-	['rpi:structure', 'structure outline'],
-	['rpi:plan', 'plan'],
-	['rpi:worktree-setup', 'worktree setup'],
-	['rpi:implementation', 'implementation'],
-	['rpi:describe-pr', 'PR description'],
-])
 
 export const AUTO_ADVANCE_FIELD_TO_SETTINGS_KEY = Object.fromEntries(
 	Object.values(AUTO_ADVANCE_SWITCHES).map(({ column, setting }) => [column, setting]),
@@ -53,7 +39,7 @@ export function autoAdvanceTransition(input: {
 		return {
 			field: policy ? AUTO_ADVANCE_SWITCHES[policy.switch].column : null,
 			targetLabel,
-			nextStepName: targetLabel ? (NEXT_STEP_NAMES.get(targetLabel) ?? targetLabel.replace(/^rpi:/, '')) : null,
+			nextStepName: targetLabel ? phaseNames(targetLabel).advanceTarget : null,
 		}
 	}
 	return null

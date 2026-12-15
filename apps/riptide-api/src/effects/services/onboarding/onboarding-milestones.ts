@@ -1,6 +1,7 @@
 import { artifactVersions } from '@humanlayer/db/tables/artifact-versions'
 import { artifacts } from '@humanlayer/db/tables/artifacts'
 import { userSettings } from '@humanlayer/db/tables/user-settings'
+import { isDesignDocumentType } from '@humanlayer/schemas/effect/session/phase-catalog'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 
@@ -32,28 +33,14 @@ export function isDesignDiscussionArtifact(input: PlanningArtifactIdentity): boo
 }
 
 /**
- * Frontmatter types for the artifacts a teammate reviews and comments on: a
- * design discussion, a PRD, a TDD, or a system or program design. The inbound-comment milestones (received /
- * resolved) fire for any of these, not just design discussions.
- */
-const DESIGN_REVIEW_FRONTMATTER_TYPES: ReadonlySet<string> = new Set([
-	DESIGN_DISCUSSION_FRONTMATTER_TYPE,
-	'design-prd',
-	'design-tdd',
-	'design-system',
-	'design-program',
-])
-
-/**
- * Whether the artifact identified by `frontmatterType` / `fileName` is a
- * design-review artifact (design discussion, PRD, TDD, system or program design). Frontmatter type is
- * the primary signal (the RPI skills write `type: design-discussion` /
- * `design-prd` / `design-tdd` / `design-system` / `design-program`); the filename is a cheap fallback for artifacts
- * written without frontmatter. Strict superset of `isDesignDiscussionArtifact`,
- * so every artifact that qualified before still qualifies.
+ * Whether the artifact identified by `frontmatterType` / `fileName` is a design document a
+ * teammate reviews and comments on (see `phase-catalog`). The inbound-comment milestones (received /
+ * resolved) fire for any of these, not just design discussions. Frontmatter type is the primary
+ * signal; the filename is a cheap fallback for artifacts written without frontmatter. Strict
+ * superset of `isDesignDiscussionArtifact`, so every artifact that qualified before still qualifies.
  */
 export function isDesignReviewArtifact(input: PlanningArtifactIdentity): boolean {
-	if (input.frontmatterType && DESIGN_REVIEW_FRONTMATTER_TYPES.has(input.frontmatterType)) return true
+	if (isDesignDocumentType(input.frontmatterType)) return true
 	const fileName = input.fileName?.toLowerCase() ?? ''
 	return fileName.includes('design-discussion') || fileName.includes('prd') || fileName.includes('tdd')
 }

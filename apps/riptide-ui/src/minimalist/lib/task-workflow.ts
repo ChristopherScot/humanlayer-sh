@@ -3,8 +3,9 @@ import { WORKFLOWS } from '@humanlayer/schemas/effect/session/workflow-progressi
 import type { ResolvedTaskWorkflowType } from '@humanlayer/schemas/effect/taskconfiguration'
 
 import { useBrowserAuth } from '@/hooks/use-browser-auth'
+import type { WorkflowHost } from '@/lib/host-workflows'
 import { useTaskAutoAdvance } from '@/minimalist/lib/auto-advance'
-import { useTask } from '@/minimalist/lib/data'
+import { type HostView, useTask } from '@/minimalist/lib/data'
 import { TECHNICAL_DESIGN_DESCRIPTION } from '@/minimalist/lib/task-size'
 import { useUi } from '@/minimalist/lib/ui-state'
 import { projectTaskAutoAdvanceFlags } from '@/modules/launcher-v3/launcher-v3-workflow'
@@ -36,6 +37,11 @@ const ONESHOT: WorkflowOption = {
 	value: 'oneshot',
 	label: WORKFLOWS.oneshot.displayName,
 	description: 'Implement from the ticket, then prepare a pull request',
+}
+
+/** The host as the workflow checks in `@/lib/host-workflows` take it. */
+export function workflowHost(host: HostView | null): WorkflowHost | null {
+	return host && { daemon: host.host, isLocal: host.local, hostLabel: host.name }
 }
 
 /** Older tasks say `rpi`; the launcher now calls the same guided workflow `outline_only`. */

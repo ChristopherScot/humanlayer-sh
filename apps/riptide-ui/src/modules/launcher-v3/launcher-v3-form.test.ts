@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'vitest'
 
-import type { HostLaunchTarget } from '@/lib/host-state'
-
-import { createLauncherV3DefaultValues, getLaunchReadiness, refreshHostLaunchBlocker } from './launcher-v3-form'
+import {
+	createLauncherV3DefaultValues,
+	getLaunchReadiness,
+	type LauncherV3Host,
+	refreshHostLaunchBlocker,
+} from './launcher-v3-form'
 
 const readyValues = createLauncherV3DefaultValues({
 	hostId: 'host-1',
@@ -13,8 +16,15 @@ const readyValues = createLauncherV3DefaultValues({
 	model: 'opus',
 })
 
-function host(overrides: Partial<HostLaunchTarget>): HostLaunchTarget {
-	return { state: 'online', registered: true, hostLabel: 'Build box', isLocal: false, ...overrides }
+function host(overrides: Partial<LauncherV3Host>): LauncherV3Host {
+	return {
+		state: 'online',
+		registered: true,
+		hostLabel: 'Build box',
+		isLocal: false,
+		daemon: { capabilities: null },
+		...overrides,
+	}
 }
 
 describe('getLaunchReadiness host checks', () => {
@@ -62,5 +72,27 @@ describe('refreshHostLaunchBlocker', () => {
 		const noPrompt = { code: 'no-prompt', label: 'Describe the task or attach a ticket' } as const
 		expect(refreshHostLaunchBlocker(noPrompt, 'host-1', host({}))).toEqual(noPrompt)
 		expect(refreshHostLaunchBlocker(null, 'host-1', unregisteredDevice)).toBeNull()
+	})
+})
+
+describe('getLaunchReadiness workflow checks', () => {
+	const technicalDesign = { ...readyValues, workflowType: 'technical_design' as const }
+
+	test("a host whose daemon can't run the workflow blocks the launch", () => {
+		const blocked = getLaunchReadiness(technicalDesign, host({ daemon: { capabilities: ['workflow:freeform'] } }))
+		expect(blocked.blockedReason?.code).toBe('workflow-unavailable')
+	})
+
+	test('a host no daemon has reported from is left to the host checks', () => {
+		const unknown = getLaunchReadiness(technicalDesign, host({ registered: false, daemon: null }))
+		expect(unknown.blockedReason?.code).not.toBe('workflow-unavailable')
+	})
+
+	test('a host whose daemon reports the workflow can take the launch', () => {
+		const ready = getLaunchReadiness(
+			technicalDesign,
+			host({ daemon: { capabilities: ['workflow:technical_design'] } }),
+		)
+		expect(ready.blockedReason?.code).not.toBe('workflow-unavailable')
 	})
 })

@@ -14,23 +14,23 @@ function createContext(overrides: Partial<PostToolUseHookContext> = {}): PostToo
 }
 
 describe('createCodelayerWorkflowRoutingHook', () => {
-	test('appends setup-worktree context for outline_only with later worktree timing', async () => {
+	test('leaves the outline to its template when the worktree is set up later', async () => {
 		const ctx = createContext()
 		const hook = createCodelayerWorkflowRoutingHook('outline_only', 'later')
 
 		await hook(ctx)
 
-		expect(ctx.done).toHaveBeenCalledWith(expect.stringContaining('created outline'))
-		expect(ctx.done).toHaveBeenCalledWith(expect.stringContaining('/rpi:setup-worktree'))
+		expect(ctx.done).toHaveBeenCalledWith()
 	})
 
 	test('reads CodeLayer skill name from name input field', async () => {
 		const ctx = createContext({ input: { name: 'rpi:create-structure-outline' } })
-		const hook = createCodelayerWorkflowRoutingHook('outline_only', 'later')
+		const hook = createCodelayerWorkflowRoutingHook('outline_only', 'never')
 
 		await hook(ctx)
 
-		expect(ctx.done).toHaveBeenCalledWith(expect.stringContaining('/rpi:setup-worktree'))
+		expect(ctx.done).toHaveBeenCalledWith(expect.stringContaining('created outline'))
+		expect(ctx.done).toHaveBeenCalledWith(expect.stringContaining('/rpi:implement-outline'))
 	})
 
 	test('appends implement-outline context for outline_only with never worktree timing', async () => {
