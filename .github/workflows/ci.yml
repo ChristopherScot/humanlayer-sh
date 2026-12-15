@@ -58,7 +58,8 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     needs: typecheck
-    if: always()
+    # Report a typecheck failure, but not a run cancelled because a newer one superseded it.
+    if: ${{ !cancelled() }}
     steps:
       - name: Confirm combined checks passed
         env:
