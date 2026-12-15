@@ -9,6 +9,13 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
+# A newer run for the same pull request supersedes the older one, so cancel the older one rather than
+# let it hold runners: an account gets at most five GitHub-hosted macOS jobs at once. Every other run
+# has a group of its own, so each commit to main keeps its full check.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # Bun dependency caching intentionally omitted: repeated 1.4.2 runner trials
 # measured 4-6s uncached vs 13-15s restore/install/post-cache. Cargo and Docker
 # caches remain independent.
