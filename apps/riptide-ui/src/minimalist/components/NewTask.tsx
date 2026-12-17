@@ -235,14 +235,17 @@ export function NewTask({
 		enabled: Boolean(sourceInput.projectId && sourceInput.hostId),
 	})
 	// A project repository with no checkout on this host is cloned by the host on first launch.
-	const copy = workingCopy({
-		inTask: Boolean(existingTaskId),
-		project: existingTaskId ? Boolean(existing.task?.workspace_id) : effectiveTarget?.kind === 'project',
-		clonesFirst: missingRepositorySources(sources.data?.sources).length > 0,
-		hostName: host?.name ?? 'The host',
-		movedFrom: host && taskHost && host !== taskHost ? taskHost.name : null,
-		directoryWorktrees: worktreePlan,
-	})
+	const hasLocation = existingTaskId ? !directoryTask || Boolean(sessionDirectory) : Boolean(workspace)
+	const copy = hasLocation
+		? workingCopy({
+				inTask: Boolean(existingTaskId),
+				project: existingTaskId ? Boolean(existing.task?.workspace_id) : effectiveTarget?.kind === 'project',
+				clonesFirst: missingRepositorySources(sources.data?.sources).length > 0,
+				hostName: host?.name ?? 'The host',
+				movedFrom: host && taskHost && host !== taskHost ? taskHost.name : null,
+				directoryWorktrees: worktreePlan,
+			})
+		: null
 	const copyTitle =
 		directoryWorktree?.kind === 'unavailable' && directoryWorktree.reason
 			? `${copy?.title}. ${directoryWorktree.reason}`

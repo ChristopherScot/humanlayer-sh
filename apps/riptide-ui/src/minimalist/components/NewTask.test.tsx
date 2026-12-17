@@ -302,6 +302,7 @@ describe('picking where a new task runs', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Pick vm' }))
 		expect(screen.getByRole('textbox')).toHaveValue('Check the build')
 		expect(screen.getByRole('button', { name: 'Choose a project or directory' })).toBeInTheDocument()
+		expect(screen.queryByText('In this directory')).not.toBeInTheDocument()
 		expect(screen.getByRole('button', { name: 'Start task' })).toBeDisabled()
 		expect(useSlashCommands).toHaveBeenLastCalledWith({ hostId: 'vm', workspacePath: null, agent: 'claude' })
 	})
