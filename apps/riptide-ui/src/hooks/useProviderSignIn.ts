@@ -10,8 +10,9 @@ import { type ProviderLoginRow, useProviderLogin } from '@/hooks/useProviderLogi
 function toProviderSignInRequest(
 	row: ProviderLoginRow | undefined,
 	host: ProviderSignInHost,
+	cancellingId: string | undefined,
 ): ProviderSignInRequest | null {
-	const requestIsStranded = row?.status === 'requested' && host.state !== 'ready'
+	const requestIsStranded = row?.status === 'requested' && host.state !== 'ready' && row.id !== cancellingId
 	if (!row || requestIsStranded) return null
 	return {
 		id: row.id,
@@ -40,8 +41,12 @@ export function isSignInActive(request: ProviderSignInRequest | null): boolean {
 /** The latest sign-in for one provider on one host; `onSignedIn` fires when one started while mounted succeeds. */
 export function useProviderSignIn(hostId: string | null, provider: ProviderSignInProvider, onSignedIn?: () => void) {
 	const { host, latest, start, cancel, submitCode, isStarting } = useProviderLogin(hostId)
-	const row = latest.get(provider)
-	const current = toProviderSignInRequest(row, host)
+	// A disconnect can briefly hide the row after cancel. Keep the original deadline
+	// until sync supplies its outcome or a newer request for this host and provider.
+	const [cancelling, setCancelling] = useState<ProviderLoginRow>()
+	const pending = cancelling?.host_id === hostId && cancelling.provider === provider ? cancelling : undefined
+	const row = latest.get(provider) ?? pending
+	const current = toProviderSignInRequest(row, host, pending?.id)
 	// The daemon may be offline when approval expires and never publish a terminal status.
 	const deadline = isSignInActive(current) && row?.expires_at ? Number(row.expires_at) : null
 	const [now, setNow] = useState(Date.now)
@@ -51,13 +56,19 @@ export function useProviderSignIn(hostId: string | null, provider: ProviderSignI
 		return () => clearTimeout(timer)
 	}, [deadline, now])
 	const request = deadline !== null && deadline <= now ? null : current
+	useEffect(() => {
+		if (cancelling && (request?.id !== cancelling.id || !isSignInActive(request))) setCancelling(undefined)
+	}, [cancelling, request])
 	useOnSignedIn(request, onSignedIn)
 	return {
 		host,
 		request,
 		updatedAt: row?.updated_at,
 		start: () => start(provider),
-		cancel,
+		cancel: (id: string) => {
+			if (row?.id === id && isSignInActive(request)) setCancelling(row)
+			cancel(id)
+		},
 		submitCode,
 		isStarting,
 	}

@@ -241,7 +241,8 @@ it.each(['cancelled', 'failed', 'succeeded'] as const)(
 		fireEvent.click(screen.getByRole('button', { name: 'Run' }))
 		expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
 		const terminal = await screen.findByRole('button', { name: /auth login && exit/ })
-		host.latest.set('claude', { id: 'late', status: 'awaiting_approval' })
+		const late = { id: 'late', status: 'requested', expires_at: BigInt(Date.now() + 60_000) }
+		host.latest.set('claude', late)
 		const cancel = Promise.withResolvers<{ transactionId: number }>()
 		host.cancel.mockReturnValueOnce(cancel.promise)
 		refresh()
@@ -249,9 +250,15 @@ it.each(['cancelled', 'failed', 'succeeded'] as const)(
 		fireEvent.click(terminal)
 		expect(host.cancel).toHaveBeenCalledExactlyOnceWith({ requestId: 'late' })
 		await act(async () => cancel.resolve({ transactionId: 2 }))
+		host.online = false
+		refresh()
+		host.latest.clear()
+		refresh()
+		expect(screen.getByText('Signing in…')).toBeInTheDocument()
 		expect(probeCodingAgent).not.toHaveBeenCalled()
 		expect(screen.queryByText(/Choose a directory/)).not.toBeInTheDocument()
-		host.latest.set('claude', { id: 'late', status: outcome })
+		host.online = true
+		host.latest.set('claude', { ...late, status: outcome })
 		refresh()
 		expect(await screen.findByText('Ready')).toBeInTheDocument()
 		expect(screen.getByRole('button', { name: 'Choose a directory for your task with Claude Code' })).toBeEnabled()
