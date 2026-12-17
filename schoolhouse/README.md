@@ -24,7 +24,35 @@ Tailscale Serve forwards those routes to a loopback Caddy proxy. Caddy checks th
 
 **WorkOS settings.** Use the public client ID belonging to this installation. Configure invite-only sign-in and Magic Auth. Register the task UI origin on port 8447 as a web redirect, the cloud URL on port 8443 with `/auth/callback` as the default redirect for invites, and both HTTPS origins as allowed web origins. The desktop redirect is `humanlayer-schoolhouse://oauth/callback`, and its allowed web origin is `tauri://localhost`. macOS uses these last two values to return sign-in to the installed app. Set `WORKOS_REQUIRED_EMAIL_DOMAIN=schoolhouse.world` on the API and Electric proxy for the verified-email restriction.
 
-**What lives on the server Mac.** The root `.env` holds instance configuration. The pilot’s Caddyfile, API launcher, compiled `ui/` and `cloud/` sites, and API/proxy logs live under `.git/local-tools/tailnet/`. The loopback Compose overrides and local tooling live one directory above. The two launchd jobs are `world.schoolhouse.humanlayer-pilot-api` and `world.schoolhouse.humanlayer-pilot-proxy`, with plists in `~/Library/LaunchAgents/`. The fork carries the source and the build script for the desktop app and CLI. Recreating the server also requires provisioning these services, private configuration and data.
+**What lives on the server Mac.** The pilot uses two checkouts of the fork.
+
+- **The operator’s working checkout** holds the instance configuration in its root `.env`. Under its `.git/local-tools/tailnet/` are the pilot’s Caddyfile, API launcher, deploy script, compiled `ui/` and `cloud/` sites, and the API and Caddy logs. The loopback Compose overrides, local tooling and sync log live one directory above. The overrides also set the pilot’s containers to restart with Docker. That covers a reboot only if Docker Desktop starts at login. MinIO runs as an unsupervised process, so after a crash or reboot it must be started by hand.
+- **A second checkout that follows the fork’s `main`** holds the code the pilot’s API and sync services run from source. Those services never run code from the working checkout, because a restart would put its branch and uncommitted edits live. They do read the working checkout’s `.env`, so an edit to it goes live at the next restart. The API starts through a small entry file in this checkout that binds it to loopback. The file is excluded from Git, so a deploy doesn’t update it and a fresh checkout must restore it.
+
+Three launchd jobs serve the pilot: `world.schoolhouse.humanlayer-pilot-api`, `world.schoolhouse.humanlayer-pilot-sync` and `world.schoolhouse.humanlayer-pilot-proxy` (Caddy), with plists in `~/Library/LaunchAgents/`. Other `world.schoolhouse.*` jobs on the Mac, such as the desktop app, are not part of the server.
+
+**Optional override: run the working checkout against the pilot.** Two more jobs, off by default, let you try a change on the server Mac before it merges:
+- `world.schoolhouse.humanlayer-local-api` is a second API.
+- `world.schoolhouse.humanlayer-loopback-daemon` is a daemon for the server Mac, and the only client set up to use that API.
+
+Both run the working checkout’s code. Caddy doesn’t route to the API, deploys don’t touch either job, and launchd neither starts them at login nor restarts them after they exit.
+
+Keep these in mind while the override runs:
+- **It writes real data.** The API reads and writes the pilot database, so anything the branch writes is real pilot data.
+- **No new migrations.** Don’t run a branch that needs migrations the pilot database doesn’t have.
+- **Mixed versions.** The daemon still syncs through the pilot’s sync service, which runs `main`. If the branch has moved far from `main`, expect the version-mismatch symptoms described under deploys.
+
+Start the API first, then the daemon. Stop them in the reverse order, so the daemon can sign off through the API:
+
+```sh
+launchctl kickstart "gui/$UID/world.schoolhouse.humanlayer-local-api"
+launchctl kickstart "gui/$UID/world.schoolhouse.humanlayer-loopback-daemon"
+# when finished
+launchctl kill TERM "gui/$UID/world.schoolhouse.humanlayer-loopback-daemon"
+launchctl kill TERM "gui/$UID/world.schoolhouse.humanlayer-local-api"
+```
+
+The fork carries the source and the build script for the desktop app and CLI. Recreating the server also requires provisioning these services, private configuration and data.
 
 From a Schoolhouse tailnet client, check the running pilot with:
 
@@ -85,7 +113,18 @@ If another HumanLayer CLI is installed, put `~/.local/bin` first in your login s
    (cd apps/riptide-ui && bun --bun vitest run test/components/MarkdownRendererFull.task-artifacts.test.tsx)
    ```
 
-4. **Deploy the component that changed.** For CLI changes, rebuild and replace the installed executable. For API changes, restart the pilot API job after testing and check `:8444/health`. Sync-validator changes require restarting the Electric proxy process as well. For browser UI changes, build the affected Vite app with the pilot’s public WorkOS ID and service origins, stage its output, then replace the corresponding Caddy-served `ui/` or `cloud/` build. Keep the prior build for rollback. Shared UI or bundled daemon changes also need a new desktop bundle for desktop users.
+4. **Merge, then deploy the fork’s `main`.** The pilot’s code comes only from `main`. Its configuration comes from the working checkout’s `.env` and private launch files. In the working checkout, run `.git/local-tools/tailnet/deploy.sh`.
+   - **Before it touches the database or restarts anything:** the script refuses to run if the pilot’s checkout has local changes. It brings that checkout up to `main` and builds both web apps. It rejects any build that doesn’t point at the pilot.
+   - **Going live:** only then does it apply database migrations and restart the API and sync jobs. Once they answer, it swaps in the new web apps.
+   - **The desktop app:** shared UI or bundled daemon changes need a new desktop bundle. Add `--desktop` to also rebuild and reinstall it on the server Mac. That quits the app there and stops its sessions. Every other engineer’s Mac still needs the manual install described above.
+
+   Deploy the API and web apps together. A web app built from a different commit than the API can fail in ways that look like data bugs, such as a task diff that shows far more than the pull request. For the same reason, if the script stops partway, fix the cause and run it again: the pilot’s checkout is already on the new commit, and launchd restarts a crashed job from it.
+
+   The previous web builds stay beside the live ones for one deploy. Swapping them back would leave the web apps on a different commit from the API and the migrated database. To roll back, revert on `main` and deploy again. A revert doesn’t undo migrations. If the change included one the old code can’t run against, write a migration that reverses it and ship that instead.
+
+   If you restart a job by hand, use `launchctl kickstart -k`, not a plain `SIGTERM`. On `SIGTERM` the API waits for open connections to close, connected daemons never close theirs, and the API stops answering without exiting. The forced restart is why `launchctl list` shows `-9` as these jobs’ last exit status.
+
+   For CLI changes, rebuild and replace the installed executable.
 5. **Verify through the user’s entry point.** For sign-in, use an invited account and check the organization, then confirm the host can start a session. For an artifact change, open a synced document from its owning task. For a split-diff change, type a draft on each side in the Mac app and discard it.
 
 ### Moving the service to GCP
