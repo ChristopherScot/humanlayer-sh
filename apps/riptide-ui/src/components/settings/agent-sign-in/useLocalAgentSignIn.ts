@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { agentPanelStatus } from '@/components/onboarding/agent-setup/agent-status'
 import type { AgentCheck } from '@/components/onboarding/agent-setup/useAgentProbes'
@@ -52,10 +52,21 @@ export function useLocalAgentSignIn(localHostId: string | null, probe: AgentChec
 	const superseded = signedInAt !== null && updatedAt !== undefined && signedInAt >= updatedAt
 	const showMessages = inApp && !terminalOpen && (active || (request?.error && !superseded))
 
-	const onRepair = async (path: string | null) => {
-		// If browser approval arrived while the terminal was open, stop that driver
-		// before verifying. If approval won the race, useProviderSignIn owns the check.
-		if (terminalOpen && request && isSignInActive(request) && !(await signIn.cancel(request.id))) return
+	// A late browser approval can still write the same credentials. Wait for its synced
+	// outcome before checking the terminal login. Browser success has its own check.
+	const afterCancel = useRef<{ id: string; path: string | null } | null>(null)
+	useEffect(() => {
+		const pending = afterCancel.current
+		if (!pending || isSignInActive(request)) return
+		afterCancel.current = null
+		if (!request || (request.id === pending.id && request.status !== 'succeeded')) check(pending.path)
+	}, [request, check])
+	const onRepair = (path: string | null) => {
+		if (terminalOpen && request && isSignInActive(request)) {
+			afterCancel.current = { id: request.id, path }
+			signIn.cancel(request.id)
+			return
+		}
 		check(path)
 	}
 	return {

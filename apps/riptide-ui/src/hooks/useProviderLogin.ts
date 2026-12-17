@@ -76,11 +76,8 @@ export function useProviderLogin(hostId: string | null) {
 		try {
 			const result = await client.providerLogin.cancel({ requestId })
 			await confirmTx.providerLoginRequests(result.transactionId)
-			// Cancel can race with approval. A completed sign-in is unchanged by the API.
-			return providerLoginRequestsCollection.get(requestId)?.status === 'cancelled'
 		} catch (error) {
 			toast.error('Could not cancel the sign-in', { description: (error as Error).message })
-			return false
 		}
 	}
 	const submitCode = async (requestId: string, code: string) => {

@@ -24,17 +24,22 @@ vi.mock('@/lib/config', () => ({
 vi.mock('@/hooks/useUserInfo', () => ({ useUserInfo: () => ({ dbOrganizationId: 'org' }) }))
 vi.mock('@/hooks/use-colocated', () => ({ useLocalHostId: () => 'mac' }))
 vi.mock('@/hooks/live-queries/use-is-host-online', () => ({ useIsHostOnline: () => ({ isOnline: host.online }) }))
-vi.mock('@/hooks/useProviderLogin', () => ({
-	useProviderLogin: (hostId: string | null) => ({
-		host: { state: hostId && host.online ? 'ready' : 'offline' },
-		latest: hostId ? host.latest : new Map(),
-		start: host.start,
-		cancel: host.cancel,
-		isStarting: false,
+vi.mock('@/orpc/client', () => ({
+	useRiptideApi: () => ({ client: { providerLogin: { create: host.start, cancel: host.cancel } } }),
+}))
+vi.mock('@/components/providers/SyncProvider', () => ({
+	useSync: () => ({ providerLoginRequestsCollection: host.latest }),
+	useSyncInternal: () => ({ confirmTx: { providerLoginRequests: async () => {} } }),
+}))
+vi.mock('@tanstack/react-db', () => ({
+	useLiveQuery: (_query: unknown, [hostId, collection]: unknown[]) => ({
+		data: !hostId
+			? []
+			: collection === host.latest
+				? Array.from(host.latest, ([provider, row]) => ({ ...row, host_id: hostId, provider }))
+				: [{ hostName: 'Mac', status: host.online ? 'online' : 'offline' }],
 	}),
 }))
-vi.mock('@/components/providers/SyncProvider', () => ({ useSync: () => ({}) }))
-vi.mock('@tanstack/react-db', () => ({ useLiveQuery: () => ({ data: [{ hostName: 'Mac', status: 'online' }] }) }))
 vi.mock('@/integrations/desktop/diagnostics', () => ({ probeCodingAgent: vi.fn() }))
 vi.mock('@/integrations/desktop/directory-picker', () => ({ pickExistingDirectory: vi.fn() }))
 vi.mock('@/integrations/tauri/claude-diagnostics', () => ({
@@ -72,6 +77,7 @@ beforeEach(() => {
 	host.online = true
 	host.selfHosted = true
 	host.latest.clear()
+	host.start.mockResolvedValue({ transactionId: 1 })
 	useSettingsStore.setState({
 		localDaemonEnabled: true,
 		claudeInAppSignInEnabled: false,
@@ -185,7 +191,7 @@ it('waits for browser approval before checking only the selected agent, even whe
 	const refresh = setup('/')
 	expect(await screen.findByText(/Could not check CLI access/)).toBeInTheDocument()
 	fireEvent.click(screen.getByRole('button', { name: 'Sign in to Claude' }))
-	expect(host.start).toHaveBeenCalledWith('claude')
+	expect(host.start).toHaveBeenCalledWith({ hostId: 'mac', provider: 'claude' })
 	host.latest.set('claude', {
 		id: 'request',
 		status: 'awaiting_approval',
@@ -212,7 +218,7 @@ it('waits for browser approval before checking only the selected agent, even whe
 	expect(probeCodingAgent).toHaveBeenCalledExactlyOnceWith({ agent: 'claude', preferredPath: null })
 })
 
-it.each(['cancelled', 'succeeded'] as const)(
+it.each(['cancelled', 'failed', 'succeeded'] as const)(
 	'checks the final credentials once when a late approval is %s during terminal sign-in',
 	async (outcome) => {
 		useSettingsStore.setState({ claudeInAppSignInEnabled: true })
@@ -236,17 +242,17 @@ it.each(['cancelled', 'succeeded'] as const)(
 		expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
 		const terminal = await screen.findByRole('button', { name: /auth login && exit/ })
 		host.latest.set('claude', { id: 'late', status: 'awaiting_approval' })
-		const cancel = Promise.withResolvers<boolean>()
+		const cancel = Promise.withResolvers<{ transactionId: number }>()
 		host.cancel.mockReturnValueOnce(cancel.promise)
 		refresh()
 		expect(terminal).toBeInTheDocument()
 		fireEvent.click(terminal)
-		expect(host.cancel).toHaveBeenCalledExactlyOnceWith('late')
+		expect(host.cancel).toHaveBeenCalledExactlyOnceWith({ requestId: 'late' })
+		await act(async () => cancel.resolve({ transactionId: 2 }))
 		expect(probeCodingAgent).not.toHaveBeenCalled()
 		expect(screen.queryByText(/Choose a directory/)).not.toBeInTheDocument()
 		host.latest.set('claude', { id: 'late', status: outcome })
 		refresh()
-		await act(async () => cancel.resolve(outcome === 'cancelled'))
 		expect(await screen.findByText('Ready')).toBeInTheDocument()
 		expect(screen.getByRole('button', { name: 'Choose a directory for your task with Claude Code' })).toBeEnabled()
 		expect(screen.queryByText('Approval expired')).not.toBeInTheDocument()
