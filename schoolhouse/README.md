@@ -24,7 +24,7 @@ Tailscale Serve forwards those routes to a loopback Caddy proxy. Caddy checks th
 
 **WorkOS settings.** Use the public client ID belonging to this installation. Configure invite-only sign-in and Magic Auth. Register the task UI origin on port 8447 as a web redirect, the cloud URL on port 8443 with `/auth/callback` as the default redirect for invites, and both HTTPS origins as allowed web origins. The desktop redirect is `humanlayer-schoolhouse://oauth/callback`, and its allowed web origin is `tauri://localhost`. macOS uses these last two values to return sign-in to the installed app. Set `WORKOS_REQUIRED_EMAIL_DOMAIN=schoolhouse.world` on the API and Electric proxy for the verified-email restriction.
 
-**What lives on the server Mac.** The root `.env` holds instance configuration. The pilot’s Caddyfile, API launcher, compiled `ui/` and `cloud/` sites, and API/proxy logs live under `.git/local-tools/tailnet/`. The loopback Compose overrides and local tooling live one directory above. The two launchd jobs are `world.schoolhouse.humanlayer-pilot-api` and `world.schoolhouse.humanlayer-pilot-proxy`, with plists in `~/Library/LaunchAgents/`. The fork carries the source and the build script for the desktop app and CLI. Recreating the server also requires provisioning these services, private configuration and data.
+**What lives on the server Mac.** The root `.env` holds instance configuration. The pilot’s Caddyfile, API launcher, compiled `ui/` and `cloud/` sites, and API and proxy logs live under `.git/local-tools/tailnet/`. The loopback Compose overrides, local tooling and sync log live one directory above. The API and sync services run from source in a separate checkout that follows the fork’s `main`, never from a working checkout: a restart would put that checkout’s branch and uncommitted edits live. The three launchd jobs are `world.schoolhouse.humanlayer-pilot-api`, `world.schoolhouse.humanlayer-pilot-sync` and `world.schoolhouse.humanlayer-pilot-proxy` (Caddy), with plists in `~/Library/LaunchAgents/`. The fork carries the source and the build script for the desktop app and CLI. Recreating the server also requires provisioning these services, private configuration and data.
 
 From a Schoolhouse tailnet client, check the running pilot with:
 
@@ -85,7 +85,14 @@ If another HumanLayer CLI is installed, put `~/.local/bin` first in your login s
    (cd apps/riptide-ui && bun --bun vitest run test/components/MarkdownRendererFull.task-artifacts.test.tsx)
    ```
 
-4. **Deploy the component that changed.** For CLI changes, rebuild and replace the installed executable. For API changes, restart the pilot API job after testing and check `:8444/health`. Sync-validator changes require restarting the Electric proxy process as well. For browser UI changes, build the affected Vite app with the pilot’s public WorkOS ID and service origins, stage its output, then replace the corresponding Caddy-served `ui/` or `cloud/` build. Keep the prior build for rollback. Shared UI or bundled daemon changes also need a new desktop bundle for desktop users.
+4. **Merge, then deploy the fork’s `main`.** The pilot runs only what is on `main`. The operator’s deploy script, kept with the pilot’s private launch scripts, moves the server pieces together:
+   1. Update the pilot’s checkout to `main` and install the pinned dependencies.
+   2. Apply new database migrations to the pilot database.
+   3. Build both web apps with the pilot’s public WorkOS client ID and service origins. Stop if a build doesn’t point at the pilot’s API or still points at a development stack.
+   4. Restart the API and sync jobs, and wait for `:8444/health` and the sync port.
+   5. Swap in the new `ui/` and `cloud/` builds, keeping the previous ones for rollback.
+
+   Deploy the API and web apps together. A web app built from a different commit than the API can fail in ways that look like data bugs, such as a task diff that shows far more than the pull request. Restart the jobs with `launchctl kickstart -k`, not a plain `SIGTERM`: on `SIGTERM` the API waits for open connections to close, connected daemons never close theirs, and the API stops answering without exiting. Shared UI or bundled daemon changes also need a new desktop bundle (see above). Installing it quits the app and stops sessions running on that Mac. For CLI changes, rebuild and replace the installed executable.
 5. **Verify through the user’s entry point.** For sign-in, use an invited account and check the organization, then confirm the host can start a session. For an artifact change, open a synced document from its owning task. For a split-diff change, type a draft on each side in the Mac app and discard it.
 
 ### Moving the service to GCP
