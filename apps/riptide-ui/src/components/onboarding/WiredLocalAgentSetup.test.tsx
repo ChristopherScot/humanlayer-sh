@@ -225,12 +225,14 @@ it.each(['cancelled', 'failed', 'succeeded'] as const)(
 		vi.mocked(checkLocalAgentSignIn).mockImplementation(async (agent) =>
 			agent === 'claude' ? { status: 'sign_in_required', path: ready.path } : { status: 'signed_in' },
 		)
-		host.latest.set('claude', {
+		const earlier = {
 			id: 'request',
+			created_at: BigInt(ready.checkedAt - 1000),
 			status: 'failed',
 			error: 'Approval expired',
 			updated_at: BigInt(ready.checkedAt - 1),
-		})
+		}
+		host.latest.set('claude', earlier)
 		vi.mocked(probeCodingAgent).mockResolvedValueOnce(ready)
 		const refresh = setup('/')
 		expect(await screen.findByText('Sign-in required')).toBeInTheDocument()
@@ -241,7 +243,12 @@ it.each(['cancelled', 'failed', 'succeeded'] as const)(
 		fireEvent.click(screen.getByRole('button', { name: 'Run' }))
 		expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
 		const terminal = await screen.findByRole('button', { name: /auth login && exit/ })
-		const late = { id: 'late', status: 'requested', expires_at: BigInt(Date.now() + 60_000) }
+		const late = {
+			id: 'late',
+			status: 'requested',
+			created_at: BigInt(Date.now()),
+			expires_at: BigInt(Date.now() + 60_000),
+		}
 		host.latest.set('claude', late)
 		const cancel = Promise.withResolvers<{ transactionId: number }>()
 		host.cancel.mockReturnValueOnce(cancel.promise)
@@ -253,6 +260,9 @@ it.each(['cancelled', 'failed', 'succeeded'] as const)(
 		host.online = false
 		refresh()
 		host.latest.clear()
+		refresh()
+		expect(screen.getByText('Signing in…')).toBeInTheDocument()
+		host.latest.set('claude', earlier)
 		refresh()
 		expect(screen.getByText('Signing in…')).toBeInTheDocument()
 		expect(probeCodingAgent).not.toHaveBeenCalled()

@@ -45,7 +45,9 @@ export function useProviderSignIn(hostId: string | null, provider: ProviderSignI
 	// until sync supplies its outcome or a newer request for this host and provider.
 	const [cancelling, setCancelling] = useState<ProviderLoginRow>()
 	const pending = cancelling?.host_id === hostId && cancelling.provider === provider ? cancelling : undefined
-	const row = latest.get(provider) ?? pending
+	const synced = latest.get(provider)
+	const row =
+		pending && (!synced || (synced.id !== pending.id && synced.created_at < pending.created_at)) ? pending : synced
 	const current = toProviderSignInRequest(row, host, pending?.id)
 	// The daemon may be offline when approval expires and never publish a terminal status.
 	const deadline = isSignInActive(current) && row?.expires_at ? Number(row.expires_at) : null
