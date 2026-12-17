@@ -1,3 +1,5 @@
+import { openBrowser } from '@humanlayer/session-sdk-auth'
+
 import type { EnvironmentConfig, EnvironmentName } from '../lib/macros'
 import { createUnauthenticatedApiORPCClient } from '../orpc/client'
 import {
@@ -83,11 +85,16 @@ export async function refreshWorkOSToken(apiOrigin: string, refreshToken: string
  * Run the interactive WorkOS device authorization flow.
  * WorkOS shows an org picker in the browser for multi-org users.
  */
-export async function performDeviceAuth(envConfig: EnvironmentConfig): Promise<WorkOSSession> {
+export async function performDeviceAuth(
+	envConfig: EnvironmentConfig,
+	options: { openBrowser?: boolean } = {},
+): Promise<WorkOSSession> {
 	const codes = await requestDeviceCodes(envConfig.workosClientId)
 
+	const launch = options.openBrowser && codes.verification_uri_complete.startsWith('https://')
+	if (launch) openBrowser(codes.verification_uri_complete)
 	console.log()
-	console.log('  Open this URL to authenticate:')
+	console.log(launch ? '  If the browser does not open, use this link' : '  Open this link to sign in')
 	console.log()
 	console.log(`    ${codes.verification_uri_complete}`)
 	console.log()

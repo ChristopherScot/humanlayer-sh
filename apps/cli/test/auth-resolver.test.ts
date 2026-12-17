@@ -2,10 +2,15 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { openBrowser } from '@humanlayer/session-sdk-auth'
 import { describe, expect, it, vi } from 'vitest'
 
-import { refreshWorkOSToken, resolveWorkOSTokenWithDeps } from '../src/auth'
+import { performDeviceAuth, refreshWorkOSToken, resolveWorkOSTokenWithDeps } from '../src/auth'
 import { clearSession, loadSession, saveSession, withSessionLock, type WorkOSSession } from '../src/auth/storage'
+import { pollForToken, requestDeviceCodes } from '../src/auth/workos-device-auth'
+
+vi.mock('@humanlayer/session-sdk-auth', () => ({ openBrowser: vi.fn() }))
+vi.mock('../src/auth/workos-device-auth', () => ({ requestDeviceCodes: vi.fn(), pollForToken: vi.fn() }))
 
 const envConfig = { apiOrigin: 'http://api.test', syncOrigin: 'http://sync.test', workosClientId: 'client_test' }
 
@@ -23,6 +28,30 @@ function session(overrides: Partial<WorkOSSession> = {}): WorkOSSession {
 		...overrides,
 	}
 }
+
+it('opens only the requested device verification link, keeping the manual login fallback', async () => {
+	const verification = 'https://example.test/device'
+	const link = verification + '?user_code=EXAMPLE'
+	vi.mocked(requestDeviceCodes).mockResolvedValue({
+		verification_uri: verification,
+		verification_uri_complete: link,
+		device_code: 'private-device-code',
+		user_code: 'EXAMPLE',
+		interval: 1,
+		expires_in: 60,
+	})
+	vi.mocked(pollForToken).mockResolvedValue({
+		...session(),
+		user: { id: 'user-1', email: 'user@example.test' },
+		organization_id: 'org-1',
+	})
+	using output = vi.spyOn(console, 'log').mockImplementation(() => {})
+	await performDeviceAuth(envConfig)
+	expect(openBrowser).not.toHaveBeenCalled()
+	await performDeviceAuth(envConfig, { openBrowser: true })
+	expect(openBrowser).toHaveBeenCalledExactlyOnceWith(link)
+	expect(output).toHaveBeenCalledWith(expect.stringContaining(link))
+})
 
 describe('resolveWorkOSToken', () => {
 	it('returns a non-expired stored token', async () => {

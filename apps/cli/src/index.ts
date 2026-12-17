@@ -43,11 +43,12 @@ function getEnv(): EnvironmentName {
 program
 	.command('login')
 	.alias('auth')
-	.description('Authenticate with WorkOS browser login, falling back to device authorization')
-	.action(() => {
+	.description('Sign in with a WorkOS device code')
+	.option('--open-browser', 'Open the sign-in page in your browser')
+	.action((options: { openBrowser?: boolean }) => {
 		const envName = getEnv()
 		const envConfig = resolveEnvironmentConfig(envName)
-		return loginCommand(envName, envConfig)
+		return loginCommand(envName, envConfig, options)
 	})
 
 program

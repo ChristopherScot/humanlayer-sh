@@ -41,7 +41,8 @@ export function isSignInActive(request: ProviderSignInRequest | null): boolean {
 /** The latest sign-in for one provider on one host; `onSignedIn` fires when one started while mounted succeeds. */
 export function useProviderSignIn(hostId: string | null, provider: ProviderSignInProvider, onSignedIn?: () => void) {
 	const { host, latest, start, cancel, submitCode, isStarting } = useProviderLogin(hostId)
-	const request = toProviderSignInRequest(latest.get(provider), host)
+	const row = latest.get(provider)
+	const request = toProviderSignInRequest(row, host)
 	useOnSignedIn(request, onSignedIn)
-	return { host, request, start: () => start(provider), cancel, submitCode, isStarting }
+	return { host, request, updatedAt: row?.updated_at, start: () => start(provider), cancel, submitCode, isStarting }
 }

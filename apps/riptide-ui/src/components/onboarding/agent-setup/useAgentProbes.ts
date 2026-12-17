@@ -4,15 +4,26 @@ import { useRef } from 'react'
 import { useAgentConnectionsStore } from '@/hooks/stores/agentConnectionsStore'
 import { useMountEffect } from '@/hooks/useMountEffect'
 import { type CodingAgent, probeCodingAgent } from '@/integrations/desktop/diagnostics'
+import { selfHostedMacBuild } from '@/lib/config'
 
-export function useAgentProbes(onAgentReady: () => void) {
+async function checkClaude(path: string | null) {
+	const savedPath = selfHostedMacBuild ? useAgentConnectionsStore.getState().lastVerifiedClaudePath : null
+	const preferredPath = path ?? savedPath
+	const result = await probeCodingAgent({ agent: 'claude', preferredPath })
+	// A previously verified install may have moved. Keep an explicitly entered path exact.
+	if (savedPath && !path && result.status === 'failed' && result.failure.reason === 'not_found')
+		return probeCodingAgent({ agent: 'claude', preferredPath: null })
+	return result
+}
+
+export function useAgentProbes(onAgentReady?: () => void) {
 	const connections = useAgentConnectionsStore((state) => state.agentConnections)
 	const recordProbeResult = useAgentConnectionsStore((state) => state.recordProbeResult)
 	const mountedProbeStarted = useRef(false)
 
 	const claudeProbe = useMutation({
 		mutationKey: ['coding-agent-probe', 'claude'] as const,
-		mutationFn: (path: string | null) => probeCodingAgent({ agent: 'claude', preferredPath: path }),
+		mutationFn: checkClaude,
 		networkMode: 'always',
 		retry: false,
 		onSuccess: recordProbeResult,
@@ -33,13 +44,14 @@ export function useAgentProbes(onAgentReady: () => void) {
 		if (probe.isPending) return
 		probe.mutate(path, {
 			onSuccess: (result) => {
-				if (result.status === 'ready') onAgentReady()
+				if (result.status === 'ready') onAgentReady?.()
 			},
 		})
 	}
 
 	useMountEffect(() => {
-		if (mountedProbeStarted.current) return
+		// A probe sends a real model request. The self-hosted setup only checks agents the user chooses.
+		if (selfHostedMacBuild || mountedProbeStarted.current) return
 		mountedProbeStarted.current = true
 		for (const entry of connections) {
 			if (entry.status === 'not_checked') checkAgent(entry.agent, null)

@@ -40,6 +40,8 @@ export interface TerminalSessionOptions {
 	initialInput?: string
 	/** Embedded terminals keep scrollback in memory only, instead of the persisted terminal store */
 	embedded?: boolean
+	/** Discard a one-shot command instead of detaching and reusing its shell. */
+	disposeOnUnmount?: boolean
 	/** Read once on mount; key the calling component to apply a new theme or font */
 	theme: ITheme
 	fontSize?: number
@@ -59,6 +61,7 @@ export function useTerminalSession({
 	workingDirectory,
 	initialInput,
 	embedded = false,
+	disposeOnUnmount = false,
 	theme,
 	fontSize = 13,
 	fontFamily = DEFAULT_FONT_FAMILY,
@@ -116,11 +119,12 @@ export function useTerminalSession({
 				terminalRef.current?.write(data)
 			} else if (message.event === 'exit') {
 				// Clean up dead PTY session (mirrors restart teardown)
+				channelGenerationRef.current += 1
 				if (ptyIdRef.current) {
 					void killPty(ptyIdRef.current)
-					useTerminalRuntimeStore.getState().clearPty(storageKey)
 					ptyIdRef.current = null
 				}
+				useTerminalRuntimeStore.getState().clearPty(storageKey)
 				// Clear saved terminal state so reopening spawns a fresh shell
 				scrollbackStore(embedded).clearTerminalState(storageKey)
 				ptyExitedRef.current = true
@@ -144,13 +148,13 @@ export function useTerminalSession({
 
 		createPty(workingDirectory, onPtyEvent)
 			.then(async (id) => {
+				if (createGeneration !== channelGenerationRef.current) {
+					if (id) await killPty(id)
+					return
+				}
 				if (!id) {
 					useTerminalRuntimeStore.getState().clearPty(storageKey)
 					callbacksRef.current.onOpenError({ kind: 'unavailable' })
-					return
-				}
-				if (createGeneration !== channelGenerationRef.current) {
-					await killPty(id)
 					return
 				}
 
@@ -163,22 +167,24 @@ export function useTerminalSession({
 					lastSizeRef.current = { cols: terminal.cols, rows: terminal.rows }
 					await resizePty(id, terminal.cols, terminal.rows)
 				}
+				if (createGeneration !== channelGenerationRef.current) return
 				if (initialInput) {
 					await writePty(id, new TextEncoder().encode(initialInput))
 				}
 
 				// Focus terminal after PTY is created and resized
 				setTimeout(() => {
-					terminalRef.current?.focus()
+					if (createGeneration === channelGenerationRef.current) terminalRef.current?.focus()
 				}, 50)
 			})
 			.catch((error) => {
+				if (createGeneration !== channelGenerationRef.current) return
 				const message = error instanceof Error ? error.message : String(error)
 				useTerminalRuntimeStore.getState().clearPty(storageKey)
 				callbacksRef.current.onOpenError({ kind: 'failed', message })
 			})
 			.finally(() => {
-				setIsConnecting(false)
+				if (createGeneration === channelGenerationRef.current) setIsConnecting(false)
 			})
 	}, [workingDirectory, storageKey, createPtyEventListener, initialInput])
 
@@ -208,6 +214,7 @@ export function useTerminalSession({
 					}, 50)
 				})
 				.catch(() => {
+					if (attachGeneration !== channelGenerationRef.current) return
 					// PTY no longer exists — clear mapping and create fresh
 					useTerminalRuntimeStore.getState().clearPty(storageKey)
 					createPtySession()
@@ -225,7 +232,7 @@ export function useTerminalSession({
 		if (!terminal) return
 
 		const oldPtyId = ptyIdRef.current
-		channelGenerationRef.current += 1
+		const restartGeneration = ++channelGenerationRef.current
 		ptyIdRef.current = null
 		useTerminalRuntimeStore.getState().clearPty(storageKey)
 		scrollbackStore(embedded).clearTerminalState(storageKey)
@@ -237,6 +244,7 @@ export function useTerminalSession({
 			await killPty(oldPtyId)
 		}
 
+		if (restartGeneration !== channelGenerationRef.current || terminalRef.current !== terminal) return
 		createPtySession()
 	}, [storageKey, createPtySession, embedded])
 
@@ -326,7 +334,12 @@ export function useTerminalSession({
 			cancelled = true
 			if (resizeDebounce) clearTimeout(resizeDebounce)
 			resizeObserver.disconnect()
-			if (!ptyExitedRef.current) {
+			if (disposeOnUnmount) {
+				channelGenerationRef.current += 1
+				if (ptyIdRef.current) void killPty(ptyIdRef.current)
+				useTerminalRuntimeStore.getState().clearPty(storageKey)
+				ptyIdRef.current = null
+			} else if (!ptyExitedRef.current) {
 				try {
 					const buffer = serializeAddon.serialize({ scrollback: 500 })
 					if (buffer) {

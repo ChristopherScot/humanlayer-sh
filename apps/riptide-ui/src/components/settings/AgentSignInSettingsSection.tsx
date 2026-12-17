@@ -1,6 +1,6 @@
 import { Button } from '@humanlayer/ui/components/button'
-import { Link } from '@tanstack/react-router'
 
+import { WiredLocalAgentSetup } from '@/components/onboarding/WiredLocalAgentSetup'
 import { useSettingsStore } from '@/hooks/stores/settingsStore'
 import { useDismissOnboardingAction } from '@/hooks/useDismissOnboardingAction'
 import { selfHostedMacBuild } from '@/lib/config'
@@ -14,16 +14,17 @@ export function AgentSignInSettingsSection() {
 	const dismissOnboarding = useDismissOnboardingAction()
 	return (
 		<div className="space-y-8">
-			<p className="text-sm leading-6 text-muted-foreground">
-				Each host signs in to Claude and ChatGPT on its own and keeps the credentials. Sessions on a host use
-				that host&apos;s sign-in.
-			</p>
-			{selfHostedMacBuild && isTauri() && (
-				<Link className="underline" to="/settings/agent-sign-in" search={{ localSetup: true }}>
-					Use agents on this Mac
-				</Link>
+			{selfHostedMacBuild && isTauri() ? (
+				<WiredLocalAgentSetup />
+			) : (
+				<>
+					<p className="text-sm leading-6 text-muted-foreground">
+						Each host signs in to Claude and ChatGPT on its own and keeps the credentials. Sessions on a
+						host use that host&apos;s sign-in.
+					</p>
+					<WiredThisComputerSignIn />
+				</>
 			)}
-			<WiredThisComputerSignIn />
 			<WiredOtherHostsSignIn />
 			{dismissedAt !== null && (
 				<div className="flex items-center justify-between gap-4 bg-foreground/[0.035] px-4 py-3">

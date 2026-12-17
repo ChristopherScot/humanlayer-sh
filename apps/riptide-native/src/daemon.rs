@@ -661,9 +661,7 @@ impl DaemonManager {
         verified_claude_path: Option<&str>,
         is_retry: bool,
     ) -> Result<DaemonLaunchResult, String> {
-        if let Some(path) = verified_claude_path {
-            validate_executable(path)?;
-        }
+        let verified_claude_path = launch_claude_path(verified_claude_path)?;
         if *self.is_shutting_down.lock().unwrap() {
             return Err("Cannot start daemon while shutting down".to_string());
         }
@@ -1505,7 +1503,24 @@ impl DaemonManager {
     }
 }
 
-fn validate_executable(path: &str) -> Result<(), String> {
+fn launch_claude_path(saved: Option<&str>) -> Result<Option<&str>, String> {
+    let Some(path) = saved else { return Ok(None) };
+    // A saved Claude install can move between launches. Never pass an invalid override
+    // to the daemon or let it block Codex and in-app sign-in on the self-hosted Mac.
+    match validate_executable(path) {
+        Ok(()) => Ok(Some(path)),
+        Err(_)
+            if option_env!("RIPTIDE_NATIVE_SELF_HOSTED") == Some("1")
+                && std::path::Path::new(path).is_absolute() =>
+        {
+            log::warn!("Ignoring a saved Claude executable that is no longer available");
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+pub(crate) fn validate_executable(path: &str) -> Result<(), String> {
     let path = std::path::Path::new(path);
     if !path.is_absolute() || !path.is_file() {
         return Err(format!(
@@ -1539,7 +1554,7 @@ mod tests {
 
     #[test]
     fn rejects_relative_verified_claude_paths() {
-        assert!(validate_executable("bin/claude").is_err());
+        assert!(launch_claude_path(Some("bin/claude")).is_err());
     }
 
     #[test]
@@ -1554,11 +1569,16 @@ mod tests {
         let path = directory.join("claude");
         fs::write(&path, "#!/bin/sh\n").unwrap();
         assert!(validate_executable(path.to_str().unwrap()).is_err());
+        if option_env!("RIPTIDE_NATIVE_SELF_HOSTED") == Some("1") {
+            assert_eq!(launch_claude_path(path.to_str()).unwrap(), None);
+        } else {
+            assert!(launch_claude_path(path.to_str()).is_err());
+        }
 
         let mut permissions = fs::metadata(&path).unwrap().permissions();
         permissions.set_mode(0o755);
         fs::set_permissions(&path, permissions).unwrap();
-        assert!(validate_executable(path.to_str().unwrap()).is_ok());
+        assert_eq!(launch_claude_path(path.to_str()).unwrap(), path.to_str());
         fs::remove_dir_all(directory).unwrap();
     }
 

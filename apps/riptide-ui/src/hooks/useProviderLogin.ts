@@ -1,5 +1,6 @@
 import type { ProviderLoginProvider } from '@humanlayer/db/tables/provider-login-requests'
-import { eq, useLiveQuery } from '@tanstack/react-db'
+import { and, eq, useLiveQuery } from '@tanstack/react-db'
+import { useAuth } from '@workos-inc/authkit-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -23,16 +24,17 @@ function hostReadiness(
 
 /** Sign-in requests for one host, keyed by provider, plus the actions that drive them. */
 export function useProviderLogin(hostId: string | null) {
+	const { user } = useAuth()
 	const { client } = useRiptideApi()
 	const { providerLoginRequestsCollection, onlineHostsCollection } = useSync()
 	const { confirmTx } = useSyncInternal()
 
 	const hosts = useLiveQuery(
 		(q) => {
-			if (!hostId) return undefined
+			if (!hostId || !user?.id) return undefined
 			return q
 				.from({ hosts: onlineHostsCollection })
-				.where(({ hosts }) => eq(hosts.host_id, hostId))
+				.where(({ hosts }) => and(eq(hosts.host_id, hostId), eq(hosts.user_id, user.id)))
 				.select(({ hosts }) => ({
 					status: hosts.status,
 					daemon_version: hosts.daemon_version,
@@ -40,7 +42,7 @@ export function useProviderLogin(hostId: string | null) {
 					capabilities: hosts.capabilities,
 				}))
 		},
-		[hostId, onlineHostsCollection],
+		[hostId, onlineHostsCollection, user?.id],
 	)
 	const host = hostReadiness(hosts.data?.[0])
 

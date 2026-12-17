@@ -6,9 +6,9 @@ The pilot server runs on a Mac and serves the web app over Tailscale. Engineers 
 
 1. Connect Tailscale with the engineer’s Schoolhouse identity. Get the pilot Mac’s HTTPS origin from the operator. In the commands below, substitute its actual name for `pilot.example.ts.net`.
 2. Invite the engineer under **Settings → Members**. Have them accept the WorkOS invitation with the invited address, then open the web app on port **8447**. An accepted invite gives them organization membership. They still need a host under their own account to start sessions.
-3. Install the Schoolhouse desktop app and sign in. Choose **Use agents on this Mac** from the new-task screen or **Settings → Agent sign-in**. Once the Mac is online, select **Claude Code** or **Codex**. If prompted, complete provider sign-in. If Claude Code is missing, use **Run** to install it, then select it again.
-4. When the check passes, choose a repository folder and start your task. Keep the app open for local tasks. The Mac needs the repository's normal build tools.
-5. For skills that run commands such as `humanlayer --dev api tasks list`, expand **Sign in for skills that use the HumanLayer CLI** and select **Run**. Complete the browser login with the same account and organization. This verifies CLI API access separately from provider sign-in. The app bundles the matching CLI and puts it on the daemon's command search path.
+3. Install the Schoolhouse desktop app and sign in. Open **Settings → Agent sign-in** to manage sign-ins, or choose **Use agents on this Mac** on the new-task screen to set up a task. **Signed in** means the app found credentials on this Mac. Select **Check** to ask that agent for a short response. If prompted, sign in to Claude or ChatGPT. If Claude Code is missing, use **Run** to install it. HumanLayer checks the agent again when sign-in or installation finishes.
+4. **Ready** means the agent responded. Once the Mac is online, choose a repository directory in that agent’s row in task setup and start the task. Keep the app open for local tasks. The Mac needs the repository's normal build tools.
+5. Only skills that run commands such as `humanlayer --dev api tasks list` need the separate **HumanLayer CLI** sign-in. If the CLI isn't connected, select **Sign in to the CLI** and complete the browser login with the same account and organization as the app. HumanLayer checks both against the API. The app bundles the matching CLI and puts it on the daemon's command search path.
 
 ## How the server fits together
 
