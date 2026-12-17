@@ -1,4 +1,5 @@
-import { writeFile } from 'node:fs/promises'
+import { writeFileSync } from 'node:fs'
+import { readFile, writeFile } from 'node:fs/promises'
 
 import type { ModelInfo } from '@anthropic-ai/claude-agent-sdk'
 import * as BunServices from '@effect/platform-bun/BunServices'
@@ -7,7 +8,7 @@ import { Clock, Deferred, Effect, Fiber, Layer, Option, Ref } from 'effect'
 import * as ConfigProvider from 'effect/ConfigProvider'
 import { HttpClient, HttpClientResponse } from 'effect/http'
 import { TestClock } from 'effect/testing'
-import { expect } from 'vitest'
+import { afterEach, beforeEach, expect, vi } from 'vitest'
 
 import { makeHostModelCatalogSourceLive } from '../../src/effects/services/host-model-catalog/host-model-catalog.layer'
 import { HostModelCatalogSource } from '../../src/effects/services/host-model-catalog/host-model-catalog.service'
@@ -64,7 +65,8 @@ const jsonHttpClient = (status: number, body: unknown) =>
 
 const ONE_HOUR_MS = 3_600_000
 
-const codexAuthFile = (path: string) =>
+/** A ChatGPT login in the AgentLayer auth file CodeLayer sessions use, expiring `expiresInMs` from now. */
+const codexAuthFile = (path: string, expiresInMs = ONE_HOUR_MS) =>
 	Clock.currentTimeMillis.pipe(
 		Effect.flatMap((now) =>
 			Effect.promise(() =>
@@ -72,16 +74,28 @@ const codexAuthFile = (path: string) =>
 					path,
 					JSON.stringify({
 						codex: {
-							type: 'oauth',
-							access: 'test-access',
-							refresh: 'test-refresh',
-							expires: now + ONE_HOUR_MS,
+							kind: 'oauth',
+							accessToken: 'test-access',
+							refreshToken: 'test-refresh',
+							expiresAt: now + expiresInMs,
 						},
 					}),
 				),
 			),
 		),
 	)
+
+// Every test reads an empty AgentLayer auth file unless it writes its own, so none can reach this machine's
+// real login. A missing file would make the store copy one in from ~/.humanlayer/agent-sdk.
+beforeEach(() => {
+	const path = `/tmp/host-model-catalog-empty-${crypto.randomUUID()}.json`
+	writeFileSync(path, '{}')
+	vi.stubEnv('AGENTLAYER_AUTH_PATH', path)
+})
+
+afterEach(() => {
+	vi.unstubAllEnvs()
+})
 
 describe('probeClaudeModels', () => {
 	it.effect('returns the catalog rows and closes the query', () =>
@@ -127,11 +141,12 @@ describe('probeClaudeModels', () => {
 })
 
 describe('probeCodexModels', () => {
-	const withAuthFile = <A, E, R>(effect: (authPath: string) => Effect.Effect<A, E, R>) =>
+	const withAuthFile = <A, E, R>(effect: (authPath: string) => Effect.Effect<A, E, R>, expiresInMs?: number) =>
 		Effect.gen(function* () {
 			const authPath = `/tmp/host-model-catalog-${crypto.randomUUID()}.json`
-			yield* codexAuthFile(authPath)
-			return yield* effect(authPath).pipe(Effect.provide(configLayer({ FOLD_AUTH_PATH: authPath })))
+			yield* codexAuthFile(authPath, expiresInMs)
+			vi.stubEnv('AGENTLAYER_AUTH_PATH', authPath)
+			return yield* effect(authPath).pipe(Effect.provide(configLayer({})))
 		})
 
 	it.effect('decodes the backend rows into catalog entries', () =>
@@ -195,14 +210,54 @@ describe('probeCodexModels', () => {
 		).pipe(Effect.provide(BunServices.layer)),
 	)
 
+	// OpenAI accepts each refresh token once. A refresh saved anywhere else leaves sessions with a spent one.
+	it.effect('saves a refreshed login to the file sessions read', () =>
+		withAuthFile(
+			(authPath) =>
+				probeCodexModels().pipe(
+					Effect.flatMap(() => Effect.promise(() => readFile(authPath, 'utf8'))),
+					Effect.map((text) =>
+						expect(JSON.parse(text).codex).toMatchObject({
+							kind: 'oauth',
+							accessToken: 'refreshed-access',
+							refreshToken: 'refreshed-refresh',
+						}),
+					),
+					Effect.provide(
+						Layer.succeed(
+							HttpClient.HttpClient,
+							HttpClient.make((request) =>
+								Effect.succeed(
+									HttpClientResponse.fromWeb(
+										request,
+										new Response(
+											JSON.stringify(
+												request.url.includes('/oauth/token')
+													? {
+															access_token: 'refreshed-access',
+															refresh_token: 'refreshed-refresh',
+															expires_in: 3600,
+														}
+													: { models: [] },
+											),
+											{ status: 200, headers: { 'content-type': 'application/json' } },
+										),
+									),
+								),
+							),
+						),
+					),
+				),
+			-1,
+		).pipe(Effect.provide(BunServices.layer)),
+	)
+
 	it.effect('reports not logged in when there is no stored credential', () =>
 		probeCodexModels().pipe(
 			Effect.flip,
 			Effect.map((error) => expect(error).toMatchObject({ reason: 'not_logged_in' })),
 			Effect.provide(jsonHttpClient(200, { models: [] })),
-			Effect.provide(
-				configLayer({ FOLD_AUTH_PATH: `/tmp/host-model-catalog-missing-${crypto.randomUUID()}.json` }),
-			),
+			Effect.provide(configLayer({})),
 			Effect.provide(BunServices.layer),
 		),
 	)
@@ -241,7 +296,6 @@ describe('HostModelCatalogSource', () => {
 						configLayer({
 							HOME: '/tmp',
 							PATH: '/nonexistent-bin',
-							FOLD_AUTH_PATH: `/tmp/host-model-catalog-missing-${crypto.randomUUID()}.json`,
 						}),
 					),
 					Layer.provide(BunServices.layer),
