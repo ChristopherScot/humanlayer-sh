@@ -40,7 +40,6 @@ export function isSignInActive(request: ProviderSignInRequest | null): boolean {
 /** The latest sign-in for one provider on one host; `onSignedIn` fires when one started while mounted succeeds. */
 export function useProviderSignIn(hostId: string | null, provider: ProviderSignInProvider, onSignedIn?: () => void) {
 	const { host, latest, start, cancel, submitCode, isStarting } = useProviderLogin(hostId)
-	const [supersededId, setSupersededId] = useState<string | null>(null)
 	const row = latest.get(provider)
 	const current = toProviderSignInRequest(row, host)
 	// The daemon may be offline when approval expires and never publish a terminal status.
@@ -51,7 +50,7 @@ export function useProviderSignIn(hostId: string | null, provider: ProviderSignI
 		const timer = setTimeout(() => setNow(Date.now()), Math.max(0, deadline - Date.now()))
 		return () => clearTimeout(timer)
 	}, [deadline, now])
-	const request = current?.id === supersededId || (deadline !== null && deadline <= now) ? null : current
+	const request = deadline !== null && deadline <= now ? null : current
 	useOnSignedIn(request, onSignedIn)
 	return {
 		host,
@@ -61,6 +60,5 @@ export function useProviderSignIn(hostId: string | null, provider: ProviderSignI
 		cancel,
 		submitCode,
 		isStarting,
-		supersede: () => setSupersededId(row?.id ?? null),
 	}
 }

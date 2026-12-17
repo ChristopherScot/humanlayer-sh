@@ -13,7 +13,8 @@ const messages = {
 		'Approve access in your browser. If the terminal asks for an organization, choose the one you use here.',
 	different_account: 'The CLI uses a different account or organization. Sign in with the one you use here.',
 	sign_in_required: 'Sign in with the same account and organization you use here.',
-	unavailable: 'Could not check CLI access. Check your connection and try again.',
+	unavailable:
+		'Could not check CLI access. Check your connection and try again. If the check still fails, sign in again.',
 }
 
 export function WiredBundledCliSignIn({ userId, organizationId }: { userId: string; organizationId: string }) {

@@ -17,7 +17,11 @@ export function AgentSignInSettingsSection() {
 		<div className="space-y-8">
 			{selfHostedMacBuild && isTauri() ? (
 				<div className="space-y-4">
-					<Link className="text-sm underline" to="/settings/agent-sign-in" search={{ localSetup: true }}>
+					<Link
+						className="block w-fit text-sm underline"
+						to="/settings/agent-sign-in"
+						search={{ localSetup: true }}
+					>
 						Set up a new task on this Mac
 					</Link>
 					<WiredLocalAgentSetup />

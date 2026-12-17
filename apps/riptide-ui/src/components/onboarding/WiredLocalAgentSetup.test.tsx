@@ -12,7 +12,7 @@ import { checkBundledCliSignIn, checkLocalAgentSignIn } from '@/integrations/tau
 import { WiredLocalAgentSetup } from './WiredLocalAgentSetup'
 
 const navigate = vi.hoisted(() => vi.fn())
-const host = vi.hoisted(() => ({ online: true, selfHosted: true, latest: new Map(), start: vi.fn() }))
+const host = vi.hoisted(() => ({ online: true, selfHosted: true, latest: new Map(), start: vi.fn(), cancel: vi.fn() }))
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate, Link: 'a' }))
 vi.mock('@workos-inc/authkit-react', () => ({ useAuth: () => ({ user: { id: 'user' } }) }))
 vi.mock('@/lib/config', () => ({
@@ -29,6 +29,7 @@ vi.mock('@/hooks/useProviderLogin', () => ({
 		host: { state: hostId && host.online ? 'ready' : 'offline' },
 		latest: hostId ? host.latest : new Map(),
 		start: host.start,
+		cancel: host.cancel,
 		isStarting: false,
 	}),
 }))
@@ -211,49 +212,54 @@ it('waits for browser approval before checking only the selected agent, even whe
 	expect(probeCodingAgent).toHaveBeenCalledExactlyOnceWith({ agent: 'claude', preferredPath: null })
 })
 
-it('supersedes a failed browser login when a terminal sign-in verifies the agent', async () => {
-	useSettingsStore.setState({ claudeInAppSignInEnabled: true })
-	vi.mocked(checkLocalAgentSignIn).mockImplementation(async (agent) =>
-		agent === 'claude' ? { status: 'sign_in_required', path: ready.path } : { status: 'signed_in' },
-	)
-	host.latest.set('claude', {
-		id: 'request',
-		status: 'failed',
-		error: 'Approval expired',
-		updated_at: BigInt(ready.checkedAt - 1),
-	})
-	vi.mocked(probeCodingAgent).mockResolvedValueOnce(ready)
-	const refresh = setup('/')
-	expect(await screen.findByText('Sign-in required')).toBeInTheDocument()
-	expect(screen.getByText('Signed in')).toBeInTheDocument()
-	expect(probeCodingAgent).not.toHaveBeenCalled()
-	fireEvent.click(await screen.findByText('Use the terminal instead'))
-	expect(screen.getByText('Approval expired')).toBeInTheDocument()
-	fireEvent.click(screen.getByRole('button', { name: 'Run' }))
-	expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
-	const terminal = await screen.findByRole('button', { name: /auth login && exit/ })
-	host.latest.set('claude', { id: 'request', status: 'awaiting_approval' })
-	refresh()
-	expect(terminal).toBeInTheDocument()
-	fireEvent.click(terminal)
-	expect(await screen.findByText('Ready')).toBeInTheDocument()
-	expect(screen.getByRole('button', { name: 'Choose a directory for your task with Claude Code' })).toBeEnabled()
-	expect(screen.queryByText('Approval expired')).not.toBeInTheDocument()
-	expect(probeCodingAgent).toHaveBeenLastCalledWith({ agent: 'claude', preferredPath: ready.path })
-	host.latest.set('claude', {
-		id: 'request',
-		status: 'failed',
-		error: 'Approval expired',
-		updated_at: BigInt(ready.checkedAt - 1),
-	})
-	cleanup()
-	vi.mocked(checkLocalAgentSignIn).mockResolvedValue({ status: 'signed_in' })
-	setup('/')
-	const claude = within(screen.getByRole('group', { name: 'Claude Code' }))
-	expect(await claude.findByText('Signed in')).toBeInTheDocument()
-	expect(claude.queryByText('Approval expired')).not.toBeInTheDocument()
-	expect(claude.queryByText(/Choose a directory/)).not.toBeInTheDocument()
-})
+it.each(['cancelled', 'succeeded'] as const)(
+	'checks the final credentials once when a late approval is %s during terminal sign-in',
+	async (outcome) => {
+		useSettingsStore.setState({ claudeInAppSignInEnabled: true })
+		vi.mocked(checkLocalAgentSignIn).mockImplementation(async (agent) =>
+			agent === 'claude' ? { status: 'sign_in_required', path: ready.path } : { status: 'signed_in' },
+		)
+		host.latest.set('claude', {
+			id: 'request',
+			status: 'failed',
+			error: 'Approval expired',
+			updated_at: BigInt(ready.checkedAt - 1),
+		})
+		vi.mocked(probeCodingAgent).mockResolvedValueOnce(ready)
+		const refresh = setup('/')
+		expect(await screen.findByText('Sign-in required')).toBeInTheDocument()
+		expect(screen.getByText('Signed in')).toBeInTheDocument()
+		expect(probeCodingAgent).not.toHaveBeenCalled()
+		fireEvent.click(await screen.findByText('Use the terminal instead'))
+		expect(screen.getByText('Approval expired')).toBeInTheDocument()
+		fireEvent.click(screen.getByRole('button', { name: 'Run' }))
+		expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+		const terminal = await screen.findByRole('button', { name: /auth login && exit/ })
+		host.latest.set('claude', { id: 'late', status: 'awaiting_approval' })
+		const cancel = Promise.withResolvers<boolean>()
+		host.cancel.mockReturnValueOnce(cancel.promise)
+		refresh()
+		expect(terminal).toBeInTheDocument()
+		fireEvent.click(terminal)
+		expect(host.cancel).toHaveBeenCalledExactlyOnceWith('late')
+		expect(probeCodingAgent).not.toHaveBeenCalled()
+		expect(screen.queryByText(/Choose a directory/)).not.toBeInTheDocument()
+		host.latest.set('claude', { id: 'late', status: outcome })
+		refresh()
+		await act(async () => cancel.resolve(outcome === 'cancelled'))
+		expect(await screen.findByText('Ready')).toBeInTheDocument()
+		expect(screen.getByRole('button', { name: 'Choose a directory for your task with Claude Code' })).toBeEnabled()
+		expect(screen.queryByText('Approval expired')).not.toBeInTheDocument()
+		expect(probeCodingAgent).toHaveBeenCalledExactlyOnceWith({ agent: 'claude', preferredPath: ready.path })
+		cleanup()
+		vi.mocked(checkLocalAgentSignIn).mockResolvedValue({ status: 'signed_in' })
+		setup('/')
+		const claude = within(screen.getByRole('group', { name: 'Claude Code' }))
+		expect(await claude.findByText('Signed in')).toBeInTheDocument()
+		expect(claude.queryByText('Approval expired')).not.toBeInTheDocument()
+		expect(claude.queryByText(/Choose a directory/)).not.toBeInTheDocument()
+	},
+)
 
 it('retries the same custom Claude executable after a timeout', async () => {
 	const path = '/custom/bin/claude'
