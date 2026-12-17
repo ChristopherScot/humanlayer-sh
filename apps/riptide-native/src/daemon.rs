@@ -882,7 +882,7 @@ impl DaemonManager {
             }
         }
 
-        // Self-hosted bundles pin their service origins in the daemon binary.
+        // Self-hosted bundles put their bundled CLI on the daemon's PATH.
         if option_env!("RIPTIDE_NATIVE_SELF_HOSTED") == Some("1") {
             let bin = daemon_path
                 .parent()
@@ -895,15 +895,20 @@ impl DaemonManager {
             let path = shell_env::path_with_bundled_cli(bin, inherited).map_err(&fail_start)?;
             daemon_env.retain(|(key, _)| key != "PATH");
             daemon_env.push(("PATH".into(), path));
-            daemon_env.retain(|(key, _)| {
-                !matches!(
-                    key.as_str(),
-                    "RIPTIDE_API_ORIGIN"
-                        | "RIPTIDE_SYNC_ORIGIN"
-                        | "RIPTIDE_APP_ORIGIN"
-                        | "RIPTIDE_CLOUD_ORIGIN"
-                )
-            });
+        }
+
+        // The daemon's built-in service addresses give way to these variables. Say so, because
+        // an override inherited from a shell sends the daemon to another server.
+        for (key, value) in &daemon_env {
+            if matches!(
+                key.as_str(),
+                "RIPTIDE_API_ORIGIN"
+                    | "RIPTIDE_SYNC_ORIGIN"
+                    | "RIPTIDE_APP_ORIGIN"
+                    | "RIPTIDE_CLOUD_ORIGIN"
+            ) {
+                log::info!("{key}={value} overrides the daemon's built-in address");
+            }
         }
 
         let daemon_stage = compiled_daemon_stage().map_err(&fail_start)?;
