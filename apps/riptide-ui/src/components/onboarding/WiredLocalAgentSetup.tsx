@@ -50,7 +50,7 @@ export function WiredLocalAgentSetup({ taskTarget }: { taskTarget?: '/' | '/sess
 			<div className="space-y-3">
 				<p className="text-sm text-muted-foreground">
 					{taskTarget
-						? 'Check the agent you want to use, then choose a directory. '
+						? 'Check an agent, then choose the directory with the files you want it to work on. '
 						: 'Sign in to an agent or check that it works on this Mac. '}
 					Each check asks the agent for a short response.
 				</p>

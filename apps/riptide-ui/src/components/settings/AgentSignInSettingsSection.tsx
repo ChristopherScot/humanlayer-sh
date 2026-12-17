@@ -1,4 +1,5 @@
 import { Button } from '@humanlayer/ui/components/button'
+import { Link } from '@tanstack/react-router'
 
 import { WiredLocalAgentSetup } from '@/components/onboarding/WiredLocalAgentSetup'
 import { useSettingsStore } from '@/hooks/stores/settingsStore'
@@ -15,7 +16,12 @@ export function AgentSignInSettingsSection() {
 	return (
 		<div className="space-y-8">
 			{selfHostedMacBuild && isTauri() ? (
-				<WiredLocalAgentSetup />
+				<div className="space-y-4">
+					<Link className="text-sm underline" to="/settings/agent-sign-in" search={{ localSetup: true }}>
+						Set up a new task on this Mac
+					</Link>
+					<WiredLocalAgentSetup />
+				</div>
 			) : (
 				<>
 					<p className="text-sm leading-6 text-muted-foreground">

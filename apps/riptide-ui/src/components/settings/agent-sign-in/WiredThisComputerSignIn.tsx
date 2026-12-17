@@ -8,6 +8,7 @@ import { formatDistanceToNowStrict } from 'date-fns'
 import { AGENT_LABELS } from '@/components/onboarding/agent-setup/agent-status'
 import { useAgentProbes } from '@/components/onboarding/agent-setup/useAgentProbes'
 import { useSync } from '@/components/providers/SyncProvider'
+import { useLocalDaemonLaunchStore } from '@/hooks/stores/localDaemonLaunchStore'
 import { useLocalHostId } from '@/hooks/use-colocated'
 import type { CodingAgent } from '@/integrations/desktop/diagnostics'
 import { pickExistingDirectory } from '@/integrations/desktop/directory-picker'
@@ -17,9 +18,8 @@ import { isDesktop } from '@/lib/utils'
 import { CheckButton } from './CheckButton'
 import { lastCheckedAt } from './sign-in-status'
 import { SignInHost, SignInHostHeader } from './SignInHost'
+import { useLocalAgentSignIn } from './useLocalAgentSignIn'
 import { WiredLocalAgentRow } from './WiredLocalAgentRow'
-
-const AGENTS: readonly CodingAgent[] = ['claude', 'codex']
 
 function useLocalHost(localHostId: string | null) {
 	const { onlineHostsCollection } = useSync()
@@ -46,17 +46,17 @@ export function WiredThisComputerSignIn({
 }) {
 	const localHostId = useLocalHostId()
 	const host = useLocalHost(localHostId)
-	const { connections, claudeProbe, codexProbe, isClaudeChecking, isCodexChecking, checkAgent } = useAgentProbes()
-
+	const probes = useAgentProbes()
+	const claude = useLocalAgentSignIn(localHostId, probes.forAgent('claude'))
+	const codex = useLocalAgentSignIn(localHostId, probes.forAgent('codex'))
+	const starting = useLocalDaemonLaunchStore((state) => state.phase === 'starting')
 	if (!isDesktop()) return null
 
 	const online = connected ?? host?.status === 'online'
-	const checkedAt = selfHostedMacBuild ? null : lastCheckedAt(connections)
-	const connectionFor = (agent: CodingAgent) => connections.find((connection) => connection.agent === agent)
-	const probes = {
-		claude: { isChecking: isClaudeChecking, error: claudeProbe.error, result: claudeProbe.data },
-		codex: { isChecking: isCodexChecking, error: codexProbe.error, result: codexProbe.data },
-	}
+	const checkedAt = selfHostedMacBuild ? null : lastCheckedAt(probes.connections)
+	// Saving a newly verified Claude path replaces the daemon. Its running browser
+	// approvals can't be transferred, but local Codex checks and CLI login can continue.
+	const changingClaude = claude.isChecking || claude.active || claude.terminalOpen
 	return (
 		<SignInHost>
 			<SignInHostHeader
@@ -70,38 +70,29 @@ export function WiredThisComputerSignIn({
 				) : null}
 				{!selfHostedMacBuild && (
 					<CheckButton
-						isChecking={isClaudeChecking || isCodexChecking}
+						isChecking={claude.isChecking || codex.isChecking}
 						onClick={() => {
-							for (const agent of AGENTS) checkAgent(agent, connectionFor(agent)?.path ?? null)
+							claude.retry()
+							codex.retry()
 						}}
 					>
 						Check both
 					</CheckButton>
 				)}
 			</SignInHostHeader>
-			{AGENTS.map((agent) => {
-				const { isChecking, error, result } = probes[agent]
-				const saved = connectionFor(agent)
-				// A saved check may be from an older login. Only this setup's current result
-				// can override the local credential check or take the user to a draft.
-				const connection = !selfHostedMacBuild || result === saved ? saved : undefined
-				return (
-					<WiredLocalAgentRow
-						key={agent}
-						agent={agent}
-						localHostId={localHostId}
-						online={online}
-						connection={connection}
-						isChecking={isChecking}
-						checkFailed={error !== null}
-						onCheck={(path) => checkAgent(agent, path)}
-					>
-						{taskTarget && online && localHostId && !isChecking && connection?.status === 'ready' && (
-							<WiredTaskDirectory hostId={localHostId} target={taskTarget} agent={agent} />
-						)}
-					</WiredLocalAgentRow>
-				)
-			})}
+			{[claude, codex].map((row) => (
+				<WiredLocalAgentRow
+					key={row.agent}
+					row={row}
+					online={online}
+					waitingForApproval={row.agent === 'claude' && codex.active && !changingClaude}
+					blockBrowser={starting || (row.agent === 'codex' && changingClaude)}
+				>
+					{taskTarget && online && localHostId && !row.isChecking && row.isReady && (
+						<WiredTaskDirectory hostId={localHostId} target={taskTarget} agent={row.agent} />
+					)}
+				</WiredLocalAgentRow>
+			))}
 		</SignInHost>
 	)
 }
@@ -127,7 +118,7 @@ function WiredTaskDirectory({
 	return (
 		<div className="flex flex-wrap items-center gap-2">
 			<Button disabled={choose.isPending} onClick={() => choose.mutate()}>
-				Choose a directory for {AGENT_LABELS[agent]}
+				Choose a directory for your task <span className="sr-only">with {AGENT_LABELS[agent]}</span>
 			</Button>
 			{choose.isError && <p role="alert">Could not open the directory. Choose it again.</p>}
 		</div>

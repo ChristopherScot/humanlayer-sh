@@ -1,82 +1,47 @@
-import { useQuery } from '@tanstack/react-query'
-import { type ReactNode, useState } from 'react'
+import type { ReactNode } from 'react'
 
-import { AGENT_LABELS, agentPanelStatus } from '@/components/onboarding/agent-setup/agent-status'
+import { AGENT_LABELS } from '@/components/onboarding/agent-setup/agent-status'
 import { AgentFailureDetails } from '@/components/onboarding/agent-setup/AgentFailureDetails'
 import { ProviderSignInAction, ProviderSignInMessages } from '@/components/provider-sign-in/ProviderSignInCard'
-import { type AgentConnection, useAgentConnectionsStore } from '@/hooks/stores/agentConnectionsStore'
-import { useInAppSignInProvider } from '@/hooks/useInAppSignIn'
-import { isSignInActive, useProviderSignIn } from '@/hooks/useProviderSignIn'
-import type { CodingAgent } from '@/integrations/desktop/diagnostics'
 import { openExternalUrl } from '@/integrations/desktop/external-url'
-import { checkLocalAgentSignIn } from '@/integrations/tauri/claude-diagnostics'
 import { selfHostedMacBuild } from '@/lib/config'
 
 import { CheckButton } from './CheckButton'
 import { SignInAgentRow, SignInRowActions, SignInRowDetail } from './SignInHost'
+import type { useLocalAgentSignIn } from './useLocalAgentSignIn'
 import { WiredLocalAgentStatus } from './WiredLocalAgentStatus'
 import { WiredProviderSignInCells } from './WiredProviderSignInCells'
 
 export function WiredLocalAgentRow({
-	agent,
-	localHostId,
+	row,
 	online,
-	connection,
-	isChecking,
-	checkFailed,
-	onCheck,
+	waitingForApproval,
+	blockBrowser,
 	children,
 }: {
-	agent: CodingAgent
-	localHostId: string | null
+	row: ReturnType<typeof useLocalAgentSignIn>
 	online: boolean
-	connection: AgentConnection | undefined
-	isChecking: boolean
-	checkFailed: boolean
-	onCheck: (path: string | null) => void
+	waitingForApproval: boolean
+	blockBrowser: boolean
 	children?: ReactNode
 }) {
-	const [terminalOpen, setTerminalOpen] = useState(false)
-	const preferredPath = useAgentConnectionsStore((state) =>
-		agent === 'claude' ? state.lastVerifiedClaudePath : null,
-	)
-	const readCredentials = selfHostedMacBuild && !connection && !isChecking && !checkFailed
-	const auth = useQuery({
-		queryKey: ['local-agent-sign-in', agent, preferredPath],
-		queryFn: () => checkLocalAgentSignIn(agent, preferredPath),
-		enabled: readCredentials,
-		networkMode: 'always',
-		retry: false,
-		refetchOnWindowFocus: false,
-		refetchOnReconnect: false,
-		gcTime: 0,
-	})
-	const credentials = readCredentials ? auth.data : undefined
-	const { isReady, failure: probeFailure } = agentPanelStatus(connection, isChecking)
-	const needsLogin = credentials?.status === 'sign_in_required'
-	const failure = needsLogin ? { reason: 'authentication_required' as const, details: '' } : probeFailure
-	const executablePath = needsLogin ? credentials.path : (connection?.path ?? null)
-	const provider = useInAppSignInProvider(agent)
-	const inApp = selfHostedMacBuild && provider && (!failure || failure.reason === 'authentication_required')
-	const signIn = useProviderSignIn(
-		inApp ? localHostId : null,
+	const {
 		agent,
-		terminalOpen ? undefined : () => onCheck(executablePath),
-	)
-	const { request, updatedAt } = signIn
-	// Observe pending approval across host reconnects. A delayed sync must never
-	// replace a terminal login already in progress on this Mac.
-	const active = inApp && !terminalOpen && (signIn.isStarting || isSignInActive(request))
-	// A login in the terminal doesn't update the last browser request.
-	const signedInAt =
-		connection?.status === 'ready'
-			? connection.checkedAt
-			: credentials?.status === 'signed_in'
-				? auth.dataUpdatedAt
-				: null
-	const superseded = signedInAt !== null && updatedAt !== undefined && signedInAt >= updatedAt
-	const showMessages = inApp && !terminalOpen && (active || (request?.error && !superseded))
-	const recheck = () => onCheck(selfHostedMacBuild ? null : (connection?.path ?? null))
+		localHostId,
+		connection,
+		isChecking,
+		checkFailed,
+		retry,
+		terminalOpen,
+		failure,
+		active,
+		inApp,
+		provider,
+		isReady,
+		signIn,
+		executablePath,
+	} = row
+	const { request } = signIn
 	return (
 		<SignInAgentRow name={AGENT_LABELS[agent]}>
 			<WiredLocalAgentStatus
@@ -84,18 +49,25 @@ export function WiredLocalAgentRow({
 				connection={connection}
 				isChecking={isChecking}
 				checkFailed={checkFailed}
-				signingIn={!!active || (terminalOpen && failure?.reason === 'authentication_required')}
-				readingCredentials={readCredentials && auth.isFetching}
-				credentials={credentials?.status}
+				signingIn={active || (terminalOpen && failure?.reason === 'authentication_required')}
+				readingCredentials={row.readingCredentials}
+				credentials={row.credentials}
 			/>
 			{!selfHostedMacBuild && isReady && provider && localHostId ? (
-				<WiredProviderSignInCells hostId={localHostId} provider={provider} isColocated onSignedIn={recheck} />
+				<WiredProviderSignInCells hostId={localHostId} provider={provider} isColocated onSignedIn={retry} />
 			) : (
 				<SignInRowActions>
 					{!active && !terminalOpen && (selfHostedMacBuild || !isReady) && (
-						<CheckButton isChecking={isChecking} primary={!inApp && !isReady && !failure} onClick={recheck}>
+						<CheckButton
+							isChecking={isChecking}
+							primary={!inApp && !isReady && !failure}
+							disabled={waitingForApproval}
+							onClick={retry}
+						>
 							{isChecking ? 'Checking…' : 'Check'} <span className="sr-only">{AGENT_LABELS[agent]}</span>
-							{!isChecking && (isReady || probeFailure || checkFailed) ? ' again' : null}
+							{!isChecking && (isReady || connection?.status === 'failed' || checkFailed)
+								? ' again'
+								: null}
 						</CheckButton>
 					)}
 					{inApp && !isChecking && !terminalOpen && (
@@ -104,7 +76,8 @@ export function WiredLocalAgentRow({
 							request={request?.status === 'succeeded' ? null : request}
 							host={online ? signIn.host : { state: 'offline' }}
 							isStarting={signIn.isStarting}
-							hasWorkingSignIn={signedInAt !== null}
+							disabled={blockBrowser || waitingForApproval}
+							hasWorkingSignIn={row.hasWorkingSignIn}
 							size="xs"
 							onSignIn={signIn.start}
 							onCancel={signIn.cancel}
@@ -112,7 +85,7 @@ export function WiredLocalAgentRow({
 					)}
 				</SignInRowActions>
 			)}
-			{showMessages && (
+			{row.showMessages && (
 				<SignInRowDetail>
 					<ProviderSignInMessages
 						request={request}
@@ -122,19 +95,24 @@ export function WiredLocalAgentRow({
 					/>
 				</SignInRowDetail>
 			)}
+			{waitingForApproval && (
+				<SignInRowDetail>Finish signing in to ChatGPT before checking Claude Code.</SignInRowDetail>
+			)}
 			{!active && !isChecking && (failure || children) && (
 				<SignInRowDetail>
 					{failure ? (
-						<AgentFailureDetails
-							agent={agent}
-							failure={failure}
-							localHostId={localHostId}
-							executablePath={executablePath}
-							installationSource={connection?.installationSource ?? null}
-							onCheck={onCheck}
-							onTerminalOpenChange={setTerminalOpen}
-							providerInRow={!!inApp}
-						/>
+						<fieldset disabled={waitingForApproval} className="min-w-0 space-y-2">
+							<AgentFailureDetails
+								agent={agent}
+								failure={failure}
+								localHostId={localHostId}
+								executablePath={executablePath}
+								installationSource={connection?.installationSource ?? null}
+								onCheck={row.onRepair}
+								onTerminalOpenChange={row.onTerminalOpenChange}
+								providerInRow={inApp}
+							/>
+						</fieldset>
 					) : (
 						children
 					)}
