@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react'
-
 import { AGENT_LABELS } from '@/components/onboarding/agent-setup/agent-status'
 import { AgentFailureDetails } from '@/components/onboarding/agent-setup/AgentFailureDetails'
 import { ProviderSignInAction, ProviderSignInMessages } from '@/components/provider-sign-in/ProviderSignInCard'
@@ -17,13 +15,11 @@ export function WiredLocalAgentRow({
 	online,
 	waitingForApproval,
 	blockBrowser,
-	children,
 }: {
 	row: ReturnType<typeof useLocalAgentSignIn>
 	online: boolean
 	waitingForApproval: boolean
 	blockBrowser: boolean
-	children?: ReactNode
 }) {
 	const {
 		agent,
@@ -98,24 +94,20 @@ export function WiredLocalAgentRow({
 			{waitingForApproval && (
 				<SignInRowDetail>Finish signing in to ChatGPT before checking Claude Code.</SignInRowDetail>
 			)}
-			{!active && !isChecking && (failure || children) && (
+			{!active && !isChecking && failure && (
 				<SignInRowDetail>
-					{failure ? (
-						<fieldset disabled={waitingForApproval} className="min-w-0 space-y-2">
-							<AgentFailureDetails
-								agent={agent}
-								failure={failure}
-								localHostId={localHostId}
-								executablePath={executablePath}
-								installationSource={connection?.installationSource ?? null}
-								onCheck={row.onRepair}
-								onTerminalOpenChange={row.onTerminalOpenChange}
-								providerInRow={inApp}
-							/>
-						</fieldset>
-					) : (
-						children
-					)}
+					<fieldset disabled={waitingForApproval} className="min-w-0 space-y-2">
+						<AgentFailureDetails
+							agent={agent}
+							failure={failure}
+							localHostId={localHostId}
+							executablePath={executablePath}
+							installationSource={connection?.installationSource ?? null}
+							onCheck={row.onRepair}
+							onTerminalOpenChange={row.onTerminalOpenChange}
+							providerInRow={inApp}
+						/>
+					</fieldset>
 				</SignInRowDetail>
 			)}
 		</SignInAgentRow>

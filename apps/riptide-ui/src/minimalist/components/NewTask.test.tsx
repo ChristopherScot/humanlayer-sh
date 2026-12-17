@@ -273,6 +273,27 @@ describe('first session in an existing task', () => {
 })
 
 describe('picking where a new task runs', () => {
+	it('keeps the selected directory on its original host if that host drops out', async () => {
+		const mac = { ...hostView('mac'), local: true }
+		const vm = hostView('vm')
+		useHosts.mockReturnValue({ hosts: [mac, vm], isReady: true })
+		const { rerender } = render(<NewTask />)
+		fireEvent.click(screen.getByRole('button', { name: 'Pick directory' }))
+		fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Check this repository' } })
+		useHosts.mockReturnValue({ hosts: [vm], isReady: true })
+		rerender(<NewTask />)
+		const start = screen.getByRole('button', { name: 'Start task' })
+		expect(start).toBeDisabled()
+		useHosts.mockReturnValue({ hosts: [vm, mac], isReady: true })
+		rerender(<NewTask />)
+		fireEvent.click(start)
+		await waitFor(() => expect(startTask).toHaveBeenCalledOnce())
+		expect(startTask.mock.calls[0]?.[1]).toMatchObject({
+			hostId: 'mac',
+			target: { kind: 'directory', path: '/Users/me/repos/self' },
+		})
+	})
+
 	it('keeps a picked directory when the host is picked after it', async () => {
 		// With a project to fall back on, losing the directory would launch a project worktree.
 		render(<NewTask />)

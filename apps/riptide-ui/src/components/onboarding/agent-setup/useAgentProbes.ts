@@ -70,7 +70,7 @@ export function useAgentProbes(onAgentReady?: () => void) {
 	function forAgent(agent: CodingAgent): AgentCheck {
 		const probe = agent === 'claude' ? claudeProbe : codexProbe
 		const saved = connections.find((entry) => entry.agent === agent)
-		// A saved check may belong to an older login. Only a current result can open a local draft.
+		// A saved check may belong to an older login. Only a fresh check can mark an agent ready on this Mac.
 		const connection = !selfHostedMacBuild || probe.data === saved ? saved : undefined
 		return {
 			agent,

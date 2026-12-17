@@ -3,13 +3,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { WiredThisComputerSignIn } from '@/components/settings/agent-sign-in/WiredThisComputerSignIn'
+import { AgentSignInSettingsSection } from '@/components/settings/AgentSignInSettingsSection'
 import { useAgentConnectionsStore } from '@/hooks/stores/agentConnectionsStore'
 import { useSettingsStore } from '@/hooks/stores/settingsStore'
 import { type AgentProbeResult, probeCodingAgent } from '@/integrations/desktop/diagnostics'
 import { pickExistingDirectory } from '@/integrations/desktop/directory-picker'
 import { checkBundledCliSignIn, checkLocalAgentSignIn } from '@/integrations/tauri/claude-diagnostics'
-
-import { WiredLocalAgentSetup } from './WiredLocalAgentSetup'
 
 const navigate = vi.hoisted(() => vi.fn())
 const host = vi.hoisted(() => ({ online: true, selfHosted: true, latest: new Map(), start: vi.fn(), cancel: vi.fn() }))
@@ -21,6 +20,7 @@ vi.mock('@/lib/config', () => ({
 	},
 	buildConfig: { type: 'local' },
 }))
+vi.mock('@/hooks/useDismissOnboardingAction', () => ({ useDismissOnboardingAction: () => vi.fn() }))
 vi.mock('@/hooks/useUserInfo', () => ({ useUserInfo: () => ({ dbOrganizationId: 'org' }) }))
 vi.mock('@/hooks/use-colocated', () => ({ useLocalHostId: () => 'mac' }))
 vi.mock('@/hooks/live-queries/use-is-host-online', () => ({ useIsHostOnline: () => ({ isOnline: host.online }) }))
@@ -61,11 +61,11 @@ const ready = {
 	checkedAt: Date.now(),
 } as const satisfies AgentProbeResult
 
-function setup(taskTarget?: '/' | '/sessions/draft') {
+function setup() {
 	const client = new QueryClient()
 	const page = () => (
 		<QueryClientProvider client={client}>
-			<WiredLocalAgentSetup taskTarget={taskTarget} />
+			<AgentSignInSettingsSection />
 		</QueryClientProvider>
 	)
 	const view = render(page())
@@ -112,7 +112,6 @@ it('keeps CLI access separate from agent checks and verifies it again when the l
 	)
 	expect(await screen.findByText(/Connected to your account/)).toBeInTheDocument()
 	expect(screen.queryByText('Sign in to the CLI')).not.toBeInTheDocument()
-	expect(screen.queryByText(/Choose a directory/)).not.toBeInTheDocument()
 	expect(checkBundledCliSignIn).toHaveBeenCalledTimes(2)
 	expect(probeCodingAgent).toHaveBeenCalledTimes(1)
 	expect(claude.getByText('Ready')).toBeInTheDocument()
@@ -128,35 +127,27 @@ it('recovers a moved Claude install offline and keeps the fresh check through a 
 		.mockResolvedValueOnce({ ...ready, status: 'failed', failure: { reason: 'not_found', details: '' } })
 		.mockResolvedValueOnce({ ...ready, path: '/new/claude' })
 		.mockRejectedValueOnce(new Error('offline'))
-	vi.mocked(pickExistingDirectory).mockResolvedValue('/repo')
-	const refresh = setup('/')
+	const refresh = setup()
 	expect(await screen.findByText('Signed in')).toBeInTheDocument()
 	expect(checkLocalAgentSignIn).toHaveBeenCalledWith('claude', ready.path)
 	expect(screen.queryByText('Ready')).not.toBeInTheDocument()
 	expect(await screen.findByText(/Connected to your account/)).toBeInTheDocument()
-	expect(screen.queryByRole('button', { name: /Choose a directory/ })).not.toBeInTheDocument()
 	fireEvent.click(screen.getByRole('button', { name: 'Check Claude Code' }))
 	expect(await screen.findByText('Ready')).toBeInTheDocument()
 	expect(useAgentConnectionsStore.getState().lastVerifiedClaudePath).toBe('/new/claude')
-	expect(screen.queryByText(/Choose a directory/)).not.toBeInTheDocument()
 	host.online = true
 	refresh()
-	const choose = await screen.findByRole('button', { name: 'Choose a directory for your task with Claude Code' })
+	expect(screen.getByText('Ready')).toBeInTheDocument()
 	expect(vi.mocked(probeCodingAgent).mock.calls).toEqual([
 		[{ agent: 'claude', preferredPath: ready.path }],
 		[{ agent: 'claude', preferredPath: null }],
 	])
-	fireEvent.click(choose)
-	await waitFor(() =>
-		expect(navigate).toHaveBeenCalledWith({ to: '/', search: { host: 'mac', dir: '/repo', localAgent: 'claude' } }),
-	)
 	fireEvent.click(screen.getByRole('button', { name: 'Check Claude Code again' }))
 	expect(await screen.findByText(/Could not check Claude Code/)).toBeInTheDocument()
 	expect(screen.queryByText('Ready')).not.toBeInTheDocument()
-	expect(screen.queryByText(/Choose a directory/)).not.toBeInTheDocument()
 })
 
-it('rechecks Codex after terminal sign-in and carries the verified agent into a standard draft', async () => {
+it('finishes Codex sign-in in Settings without choosing a directory or opening a draft', async () => {
 	const codex = { ...ready, agent: 'codex', path: '/app/bin/humanlayer' } as const
 	vi.mocked(probeCodingAgent)
 		.mockResolvedValueOnce({
@@ -165,21 +156,18 @@ it('rechecks Codex after terminal sign-in and carries the verified agent into a 
 			failure: { reason: 'authentication_required', details: '' },
 		})
 		.mockResolvedValueOnce(codex)
-	vi.mocked(pickExistingDirectory).mockResolvedValue('/repo')
-	setup('/sessions/draft')
+	setup()
 	fireEvent.click(screen.getByRole('button', { name: 'Check Codex' }))
 	fireEvent.click(await screen.findByRole('button', { name: 'Run' }))
 	expect(screen.queryByRole('button', { name: 'Check Codex again' })).not.toBeInTheDocument()
 	expect(screen.queryByRole('button', { name: 'Check both' })).not.toBeInTheDocument()
-	expect(screen.queryByText(/Choose a directory/)).not.toBeInTheDocument()
 	fireEvent.click(await screen.findByRole('button', { name: /agents auth codex login && exit/ }))
-	fireEvent.click(await screen.findByRole('button', { name: 'Choose a directory for your task with Codex' }))
-	await waitFor(() =>
-		expect(navigate).toHaveBeenCalledWith({
-			to: '/sessions/draft',
-			search: { hostId: 'mac', workingDirectory: '/repo', localAgent: 'codex' },
-		}),
-	)
+	const codexRow = within(screen.getByRole('group', { name: 'Codex' }))
+	expect(await codexRow.findByText('Ready')).toBeInTheDocument()
+	expect(screen.queryByRole('button', { name: /directory/i })).not.toBeInTheDocument()
+	expect(screen.queryByRole('link', { name: /new task/i })).not.toBeInTheDocument()
+	expect(pickExistingDirectory).not.toHaveBeenCalled()
+	expect(navigate).not.toHaveBeenCalled()
 	expect(probeCodingAgent).toHaveBeenCalledTimes(2)
 	expect(checkBundledCliSignIn).toHaveBeenCalledTimes(1)
 })
@@ -188,7 +176,7 @@ it('waits for browser approval before checking only the selected agent, even whe
 	useSettingsStore.setState({ claudeInAppSignInEnabled: true, codexInAppSignInEnabled: true })
 	vi.mocked(checkBundledCliSignIn).mockRejectedValue(new Error('unavailable'))
 	vi.mocked(probeCodingAgent).mockResolvedValue(ready)
-	const refresh = setup('/')
+	const refresh = setup()
 	expect(await screen.findByText(/Could not check CLI access/)).toBeInTheDocument()
 	fireEvent.click(screen.getByRole('button', { name: 'Sign in to Claude' }))
 	expect(host.start).toHaveBeenCalledWith({ hostId: 'mac', provider: 'claude' })
@@ -212,9 +200,7 @@ it('waits for browser approval before checking only the selected agent, even whe
 	host.latest.set('claude', { id: 'request', status: 'succeeded' })
 	host.online = true
 	refresh()
-	expect(
-		await screen.findByRole('button', { name: 'Choose a directory for your task with Claude Code' }),
-	).toBeEnabled()
+	expect(await screen.findByText('Ready')).toBeInTheDocument()
 	expect(probeCodingAgent).toHaveBeenCalledExactlyOnceWith({ agent: 'claude', preferredPath: null })
 })
 
@@ -234,7 +220,7 @@ it.each(['cancelled', 'failed', 'succeeded'] as const)(
 		}
 		host.latest.set('claude', earlier)
 		vi.mocked(probeCodingAgent).mockResolvedValueOnce(ready)
-		const refresh = setup('/')
+		const refresh = setup()
 		expect(await screen.findByText('Sign-in required')).toBeInTheDocument()
 		expect(screen.getByText('Signed in')).toBeInTheDocument()
 		expect(probeCodingAgent).not.toHaveBeenCalled()
@@ -266,21 +252,18 @@ it.each(['cancelled', 'failed', 'succeeded'] as const)(
 		refresh()
 		expect(screen.getByText('Signing in…')).toBeInTheDocument()
 		expect(probeCodingAgent).not.toHaveBeenCalled()
-		expect(screen.queryByText(/Choose a directory/)).not.toBeInTheDocument()
 		host.online = true
 		host.latest.set('claude', { ...late, status: outcome })
 		refresh()
 		expect(await screen.findByText('Ready')).toBeInTheDocument()
-		expect(screen.getByRole('button', { name: 'Choose a directory for your task with Claude Code' })).toBeEnabled()
 		expect(screen.queryByText('Approval expired')).not.toBeInTheDocument()
 		expect(probeCodingAgent).toHaveBeenCalledExactlyOnceWith({ agent: 'claude', preferredPath: ready.path })
 		cleanup()
 		vi.mocked(checkLocalAgentSignIn).mockResolvedValue({ status: 'signed_in' })
-		setup('/')
+		setup()
 		const claude = within(screen.getByRole('group', { name: 'Claude Code' }))
 		expect(await claude.findByText('Signed in')).toBeInTheDocument()
 		expect(claude.queryByText('Approval expired')).not.toBeInTheDocument()
-		expect(claude.queryByText(/Choose a directory/)).not.toBeInTheDocument()
 	},
 )
 
@@ -295,7 +278,7 @@ it('retries the same custom Claude executable after a timeout', async () => {
 		})
 		.mockResolvedValueOnce({ ...ready, status: 'failed', path, failure: { reason: 'timed_out', details: '' } })
 		.mockResolvedValueOnce({ ...ready, path })
-	setup('/')
+	setup()
 	fireEvent.click(screen.getByRole('button', { name: 'Check Claude Code' }))
 	fireEvent.change(await screen.findByLabelText('Claude executable path'), { target: { value: path } })
 	fireEvent.click(screen.getByRole('button', { name: 'Check path' }))
@@ -329,7 +312,7 @@ it('keeps the ordinary desktop check available after Check both interrupts a rep
 
 it('protects ChatGPT approval from a daemon restart and releases the controls when approval expires offline', async () => {
 	useSettingsStore.setState({ codexInAppSignInEnabled: true })
-	const refresh = setup('/')
+	const refresh = setup()
 	await screen.findByText(/Connected to your account/)
 	vi.useFakeTimers()
 	host.latest.set('codex', {
@@ -356,7 +339,7 @@ it('keeps independent checks available while a Claude check could replace the da
 	useSettingsStore.setState({ codexInAppSignInEnabled: true })
 	const check = Promise.withResolvers<AgentProbeResult>()
 	vi.mocked(probeCodingAgent).mockReturnValueOnce(check.promise)
-	setup('/')
+	setup()
 	fireEvent.click(screen.getByRole('button', { name: 'Check Claude Code' }))
 	await waitFor(() => expect(screen.getByRole('button', { name: 'Sign in to ChatGPT' })).toBeDisabled())
 	expect(screen.getByRole('button', { name: 'Check Codex' })).toBeEnabled()

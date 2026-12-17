@@ -1,17 +1,11 @@
-import { Button } from '@humanlayer/ui/components/button'
 import { and, eq, useLiveQuery } from '@tanstack/react-db'
-import { useMutation } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
 import { useAuth } from '@workos-inc/authkit-react'
 import { formatDistanceToNowStrict } from 'date-fns'
 
-import { AGENT_LABELS } from '@/components/onboarding/agent-setup/agent-status'
 import { useAgentProbes } from '@/components/onboarding/agent-setup/useAgentProbes'
 import { useSync } from '@/components/providers/SyncProvider'
 import { useLocalDaemonLaunchStore } from '@/hooks/stores/localDaemonLaunchStore'
 import { useLocalHostId } from '@/hooks/use-colocated'
-import type { CodingAgent } from '@/integrations/desktop/diagnostics'
-import { pickExistingDirectory } from '@/integrations/desktop/directory-picker'
 import { selfHostedMacBuild } from '@/lib/config'
 import { isDesktop } from '@/lib/utils'
 
@@ -37,13 +31,7 @@ function useLocalHost(localHostId: string | null) {
 	return hosts.data?.[0]
 }
 
-export function WiredThisComputerSignIn({
-	taskTarget,
-	connected,
-}: {
-	taskTarget?: '/' | '/sessions/draft'
-	connected?: boolean
-}) {
+export function WiredThisComputerSignIn({ connected }: { connected?: boolean }) {
 	const localHostId = useLocalHostId()
 	const host = useLocalHost(localHostId)
 	const probes = useAgentProbes()
@@ -87,40 +75,8 @@ export function WiredThisComputerSignIn({
 					online={online}
 					waitingForApproval={row.agent === 'claude' && codex.active && !changingClaude}
 					blockBrowser={starting || (row.agent === 'codex' && changingClaude)}
-				>
-					{taskTarget && online && localHostId && !row.isChecking && row.isReady && (
-						<WiredTaskDirectory hostId={localHostId} target={taskTarget} agent={row.agent} />
-					)}
-				</WiredLocalAgentRow>
+				/>
 			))}
 		</SignInHost>
-	)
-}
-
-function WiredTaskDirectory({
-	hostId,
-	target,
-	agent,
-}: {
-	hostId: string
-	target: '/' | '/sessions/draft'
-	agent: CodingAgent
-}) {
-	const navigate = useNavigate()
-	const choose = useMutation({
-		mutationFn: async () => {
-			const dir = await pickExistingDirectory()
-			if (!dir) return
-			if (target === '/') await navigate({ to: '/', search: { host: hostId, dir, localAgent: agent } })
-			else await navigate({ to: '/sessions/draft', search: { hostId, workingDirectory: dir, localAgent: agent } })
-		},
-	})
-	return (
-		<div className="flex flex-wrap items-center gap-2">
-			<Button disabled={choose.isPending} onClick={() => choose.mutate()}>
-				Choose a directory for your task <span className="sr-only">with {AGENT_LABELS[agent]}</span>
-			</Button>
-			{choose.isError && <p role="alert">Could not open the directory. Choose it again.</p>}
-		</div>
 	)
 }

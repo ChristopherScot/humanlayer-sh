@@ -336,7 +336,7 @@ export function NewTask({
 			) : (
 				<button type="button" ref={targetAnchor} onClick={() => setMenu('target')}>
 					<Folder className="i sm" strokeWidth={1.6} />
-					{targetName ?? 'Choose a project'}
+					{targetName ?? 'Choose a project or directory'}
 					<ChevronDown className="i sm" />
 				</button>
 			)}
@@ -385,13 +385,14 @@ export function NewTask({
 				!localAgent &&
 				!projectId &&
 				!directory &&
-				!requestedHostId ? (
+				!hostId &&
+				!target ? (
 					<button
 						type="button"
 						className="btn"
-						onClick={() => void navigate({ to: '/settings/agent-sign-in', search: { localSetup: true } })}
+						onClick={() => void navigate({ to: '/settings/agent-sign-in' })}
 					>
-						Use agents on this Mac
+						Open agent sign-in
 					</button>
 				) : hostsReady && hosts.length === 0 ? (
 					<NoHostsNotice />
@@ -435,7 +436,11 @@ export function NewTask({
 				onClose={() => setMenu(null)}
 				host={host}
 				target={effectiveTarget}
-				onPick={setTarget}
+				onPick={(next) => {
+					// Keep a directory on the host where it was picked, even if another host comes online.
+					if (next.kind === 'directory' && host) setHostId(host.host.host_id)
+					setTarget(next)
+				}}
 			/>
 			<HostMenu
 				anchor={hostAnchor}

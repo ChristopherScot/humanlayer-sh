@@ -57,8 +57,8 @@ export function launchBlocker(state: {
 }
 
 /**
- * The host a launch runs on. A new task takes the one you picked, or any online
- * host. A new session in a task takes the one you picked, or the task's host
+ * A new task waits for the host you picked. Only an unassigned task takes any
+ * online host. A new session in a task takes the one you picked, or the task's host
  * while it is online, or any online host. A project task sets up again on
  * another host from its pushed branch; a directory task runs in a directory
  * that host knows.
@@ -69,7 +69,7 @@ export function launchHost<H extends { host: { host_id: string }; online: boolea
 ): H | null {
 	const picked = hosts.find((entry) => entry.host.host_id === state.picked) ?? null
 	const online = hosts.find((entry) => entry.online) ?? null
-	if (!state.task) return picked ?? online
+	if (!state.task) return state.picked ? picked : online
 	const taskHost = hosts.find((entry) => entry.host.host_id === state.task?.hostId) ?? null
 	return picked ?? (taskHost?.online ? taskHost : (online ?? taskHost))
 }

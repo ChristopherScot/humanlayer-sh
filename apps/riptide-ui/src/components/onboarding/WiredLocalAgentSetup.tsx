@@ -12,7 +12,7 @@ import { useUserInfo } from '@/hooks/useUserInfo'
 
 import { WiredBundledCliSignIn } from './WiredBundledCliSignIn'
 
-export function WiredLocalAgentSetup({ taskTarget }: { taskTarget?: '/' | '/sessions/draft' }) {
+export function WiredLocalAgentSetup() {
 	const localHostId = useLocalHostId()
 	const { user } = useAuth()
 	const { dbOrganizationId } = useUserInfo()
@@ -48,13 +48,12 @@ export function WiredLocalAgentSetup({ taskTarget }: { taskTarget?: '/' | '/sess
 				</div>
 			) : null}
 			<div className="space-y-3">
-				<p className="text-sm text-muted-foreground">
-					{taskTarget
-						? 'Check an agent, then choose the directory with the files you want it to work on. '
-						: 'Sign in to an agent or check that it works on this Mac. '}
-					Each check asks the agent for a short response.
+				<p className="text-sm leading-6 text-balance text-muted-foreground">
+					Each agent has its own sign-in on this Mac. You choose a project or directory when you create a
+					task.
 				</p>
-				<WiredThisComputerSignIn taskTarget={taskTarget} connected={connected} />
+				<WiredThisComputerSignIn connected={connected} />
+				<p className="text-xs text-muted-foreground">Each check asks the agent for a short response.</p>
 			</div>
 			{user && dbOrganizationId && <WiredBundledCliSignIn userId={user.id} organizationId={dbOrganizationId} />}
 		</div>
