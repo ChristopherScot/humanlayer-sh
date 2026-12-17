@@ -26,14 +26,31 @@ Tailscale Serve forwards those routes to a loopback Caddy proxy. Caddy checks th
 
 **What lives on the server Mac.** The pilot uses two checkouts of the fork.
 
-- **The operator’s working checkout** holds the instance configuration in its root `.env`. Under its `.git/local-tools/tailnet/` are the pilot’s Caddyfile, API launcher, deploy script, compiled `ui/` and `cloud/` sites, and the API and Caddy logs. The loopback Compose overrides, local tooling and sync log live one directory above. The overrides also set the pilot’s containers to restart with Docker. Without that, a Docker restart leaves the pilot down until someone starts them.
+- **The operator’s working checkout** holds the instance configuration in its root `.env`. Under its `.git/local-tools/tailnet/` are the pilot’s Caddyfile, API launcher, deploy script, compiled `ui/` and `cloud/` sites, and the API and Caddy logs. The loopback Compose overrides, local tooling and sync log live one directory above. The overrides also set the pilot’s containers to restart with Docker. That covers a reboot only if Docker Desktop starts at login. MinIO runs as an unsupervised process, so after a crash or reboot it must be started by hand.
 - **A second checkout that follows the fork’s `main`** holds the code the pilot’s API and sync services run from source. Those services never run code from the working checkout, because a restart would put its branch and uncommitted edits live. They do read the working checkout’s `.env`, so an edit to it goes live at the next restart. The API starts through a small entry file in this checkout that binds it to loopback. The file is excluded from Git, so a deploy doesn’t update it and a fresh checkout must restore it.
 
 Three launchd jobs serve the pilot: `world.schoolhouse.humanlayer-pilot-api`, `world.schoolhouse.humanlayer-pilot-sync` and `world.schoolhouse.humanlayer-pilot-proxy` (Caddy), with plists in `~/Library/LaunchAgents/`. Other `world.schoolhouse.*` jobs on the Mac, such as the desktop app, are not part of the server.
 
-One optional job runs code from the working checkout on purpose. `world.schoolhouse.humanlayer-local-api` is a second API, for trying changes on the server Mac before they merge.
-- **Who uses it:** only the server Mac’s own daemon, `world.schoolhouse.humanlayer-loopback-daemon`. Caddy doesn’t route to it, and deploys don’t restart it.
-- **What it touches:** it reads the pilot database. Restarting it puts the working checkout’s current branch in front of that daemon.
+**Optional override: run the working checkout against the pilot.** Two more jobs, off by default, let you try a change on the server Mac before it merges:
+- `world.schoolhouse.humanlayer-local-api` is a second API.
+- `world.schoolhouse.humanlayer-loopback-daemon` is a daemon for the server Mac, and the only client set up to use that API.
+
+Both run the working checkout’s code. Caddy doesn’t route to the API, deploys don’t touch either job, and launchd neither starts them at login nor restarts them after they exit.
+
+Keep these in mind while the override runs:
+- **It writes real data.** The API reads and writes the pilot database, so anything the branch writes is real pilot data.
+- **No new migrations.** Don’t run a branch that needs migrations the pilot database doesn’t have.
+- **Mixed versions.** The daemon still syncs through the pilot’s sync service, which runs `main`. If the branch has moved far from `main`, expect the version-mismatch symptoms described under deploys.
+
+Start the API first, then the daemon. Stop them in the reverse order, so the daemon can sign off through the API:
+
+```sh
+launchctl kickstart "gui/$UID/world.schoolhouse.humanlayer-local-api"
+launchctl kickstart "gui/$UID/world.schoolhouse.humanlayer-loopback-daemon"
+# when finished
+launchctl kill TERM "gui/$UID/world.schoolhouse.humanlayer-loopback-daemon"
+launchctl kill TERM "gui/$UID/world.schoolhouse.humanlayer-local-api"
+```
 
 The fork carries the source and the build script for the desktop app and CLI. Recreating the server also requires provisioning these services, private configuration and data.
 
@@ -97,13 +114,13 @@ If another HumanLayer CLI is installed, put `~/.local/bin` first in your login s
    ```
 
 4. **Merge, then deploy the fork’s `main`.** The pilot’s code comes only from `main`. Its configuration comes from the working checkout’s `.env` and private launch files. In the working checkout, run `.git/local-tools/tailnet/deploy.sh`.
-   - **Before anything goes live:** the script refuses to run if the pilot’s checkout has local changes. It brings that checkout up to `main` and builds both web apps. It rejects any build that doesn’t point at the pilot.
+   - **Before it touches the database or restarts anything:** the script refuses to run if the pilot’s checkout has local changes. It brings that checkout up to `main` and builds both web apps. It rejects any build that doesn’t point at the pilot.
    - **Going live:** only then does it apply database migrations and restart the API and sync jobs. Once they answer, it swaps in the new web apps.
    - **The desktop app:** shared UI or bundled daemon changes need a new desktop bundle. Add `--desktop` to also rebuild and reinstall it on the server Mac. That quits the app there and stops its sessions. Every other engineer’s Mac still needs the manual install described above.
 
    Deploy the API and web apps together. A web app built from a different commit than the API can fail in ways that look like data bugs, such as a task diff that shows far more than the pull request. For the same reason, if the script stops partway, fix the cause and run it again: the pilot’s checkout is already on the new commit, and launchd restarts a crashed job from it.
 
-   The previous web builds stay beside the live ones for one deploy. Swapping them back would leave the web apps on a different commit from the API and the migrated database. To roll back, revert on `main` and deploy again.
+   The previous web builds stay beside the live ones for one deploy. Swapping them back would leave the web apps on a different commit from the API and the migrated database. To roll back, revert on `main` and deploy again. A revert doesn’t undo migrations. If the change included one the old code can’t run against, write a migration that reverses it and ship that instead.
 
    If you restart a job by hand, use `launchctl kickstart -k`, not a plain `SIGTERM`. On `SIGTERM` the API waits for open connections to close, connected daemons never close theirs, and the API stops answering without exiting. The forced restart is why `launchctl list` shows `-9` as these jobs’ last exit status.
 
