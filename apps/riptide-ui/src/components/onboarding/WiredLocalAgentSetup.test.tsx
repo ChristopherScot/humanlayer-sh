@@ -165,7 +165,7 @@ it('finishes Codex sign-in in Settings without choosing a directory or opening a
 	const codexRow = within(screen.getByRole('group', { name: 'Codex' }))
 	expect(await codexRow.findByText('Ready')).toBeInTheDocument()
 	expect(screen.queryByRole('button', { name: /directory/i })).not.toBeInTheDocument()
-	expect(screen.queryByRole('link', { name: /new task/i })).not.toBeInTheDocument()
+	expect(screen.queryByText(/set up a new task/i)).not.toBeInTheDocument()
 	expect(pickExistingDirectory).not.toHaveBeenCalled()
 	expect(navigate).not.toHaveBeenCalled()
 	expect(probeCodingAgent).toHaveBeenCalledTimes(2)

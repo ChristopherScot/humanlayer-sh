@@ -57,9 +57,8 @@ export function launchBlocker(state: {
 }
 
 /**
- * A new task waits for the host you picked. Only an unassigned task takes any
- * online host. A new session in a task takes the one you picked, or the task's host
- * while it is online, or any online host. A project task sets up again on
+ * Wait for a host the user picked. Otherwise prefer the task's own host while
+ * it is online, then any online host. A project task sets up again on
  * another host from its pushed branch; a directory task runs in a directory
  * that host knows.
  */
@@ -67,11 +66,11 @@ export function launchHost<H extends { host: { host_id: string }; online: boolea
 	hosts: readonly H[],
 	state: { picked: string | null; task: { hostId: string | null } | null },
 ): H | null {
-	const picked = hosts.find((entry) => entry.host.host_id === state.picked) ?? null
+	if (state.picked) return hosts.find((entry) => entry.host.host_id === state.picked) ?? null
 	const online = hosts.find((entry) => entry.online) ?? null
-	if (!state.task) return state.picked ? picked : online
+	if (!state.task) return online
 	const taskHost = hosts.find((entry) => entry.host.host_id === state.task?.hostId) ?? null
-	return picked ?? (taskHost?.online ? taskHost : (online ?? taskHost))
+	return taskHost?.online ? taskHost : (online ?? taskHost)
 }
 
 export type WorkingCopy = { label: string; title: string; branch: boolean }

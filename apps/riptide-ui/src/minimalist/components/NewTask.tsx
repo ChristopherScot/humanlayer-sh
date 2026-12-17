@@ -15,6 +15,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { uuidv7 } from 'uuidv7'
 
+import { useAgentConnectionsStore } from '@/hooks/stores/agentConnectionsStore'
 import { selfHostedMacBuild } from '@/lib/config'
 import { workflowChoice, workflowUnavailableReason } from '@/lib/host-workflows'
 import { missingRepositorySources } from '@/lib/repository-sources'
@@ -69,6 +70,10 @@ import { useAttachments } from '@/minimalist/lib/use-attachments'
 import { useCopy } from '@/minimalist/lib/use-copy'
 import { useRiptideApi } from '@/orpc/client'
 
+// Until the user picks a location, the route or recent work supplies the target.
+// After a host change invalidates a directory, null requires an explicit choice.
+type LaunchLocation = { hostId: string | null; target?: Target | null }
+
 export function NewTask({
 	existingTaskId,
 	projectId,
@@ -87,6 +92,9 @@ export function NewTask({
 	const navigate = useNavigate()
 	const { showToast, taskSidebarOpen, toggleTaskSidebar } = useUi()
 	const { hosts, isReady: hostsReady } = useHosts()
+	const hasReadyAgent = useAgentConnectionsStore((state) =>
+		state.agentConnections.some((connection) => connection.status === 'ready'),
+	)
 	const projects = useProjects()
 	const { recent } = useTaskTree()
 	const existing = useTask(existingTaskId)
@@ -101,7 +109,7 @@ export function NewTask({
 	const existingProjectId = existing.task?.workspace_id
 		? existingWorkspace.data?.workspace.projectId
 		: existing.task?.project_id
-	const [hostId, setHostId] = useState<string | null>(requestedHostId ?? null)
+	const [{ hostId, target }, setLocation] = useState<LaunchLocation>({ hostId: requestedHostId ?? null })
 	const taskHost = hosts.find((entry) => entry.host.host_id === latestExisting?.host_id) ?? null
 	const host =
 		localAgent && requestedHostId && hostId === requestedHostId
@@ -116,16 +124,13 @@ export function NewTask({
 		existingTaskId && host && latestExisting?.host_id && host.host.host_id !== latestExisting.host_id,
 	)
 	const directoryTask = Boolean(existingTaskId && existing.task && !existing.task.workspace_id)
-	// A directory chosen for a moved directory task belongs to the host it was chosen on.
-	const [pickedDirectory, setPickedDirectory] = useState<{ hostId: string; path: string } | null>(null)
 	const sessionDirectory = resolveSessionDirectory({
 		taskDirectory,
 		moved,
 		directoryTask,
 		directories,
-		picked: pickedDirectory && pickedDirectory.hostId === host?.host.host_id ? pickedDirectory.path : null,
+		picked: target?.kind === 'directory' ? target.path : null,
 	})
-	const [target, setTarget] = useState<Target | null>(null)
 	const [draft, setDraft] = useDraft(newTaskDraftKey(existingTaskId))
 	const [ticket, setTicket] = useState<Ticket | null>(null)
 	const [issueDialog, setIssueDialog] = useState<TicketProvider | null>(null)
@@ -175,12 +180,23 @@ export function NewTask({
 			: null
 	// A project named in the address is where the task goes, so wait for it rather than guess another.
 	const awaitingProject = Boolean(projectId) && projects.isPending
-	const effectiveTarget =
-		target ??
+	const suggestedTarget =
 		requested ??
 		(awaitingProject
 			? null
 			: defaultTarget({ latest: recent[0], directory: directories[0], project: projects.data?.[0] }))
+	const effectiveTarget = target === undefined ? suggestedTarget : target
+	const offerSignIn =
+		selfHostedMacBuild && isTauri() && !existingTaskId && !hostId && !requested && !target && !hasReadyAgent
+	const pickTarget = (next: Target) => {
+		// A path belongs to the host it was chosen on, including a fallback host for a moved session.
+		setLocation({ hostId: next.kind === 'directory' && host ? host.host.host_id : hostId, target: next })
+	}
+	const pickHost = (id: string) => {
+		const previous = host?.host.host_id ?? hostId
+		const clearDirectory = previous && previous !== id && effectiveTarget?.kind === 'directory'
+		setLocation({ hostId: id, target: clearDirectory ? null : target })
+	}
 	const targetProject =
 		effectiveTarget?.kind === 'project'
 			? projects.data?.find((project) => project.id === effectiveTarget.projectId)
@@ -379,14 +395,7 @@ export function NewTask({
 				<Hero name={targetName} onPickTarget={() => setMenu('target')} />
 			)}
 			<div className="col">
-				{selfHostedMacBuild &&
-				isTauri() &&
-				!existingTaskId &&
-				!localAgent &&
-				!projectId &&
-				!directory &&
-				!hostId &&
-				!target ? (
+				{offerSignIn ? (
 					<button
 						type="button"
 						className="btn"
@@ -436,24 +445,14 @@ export function NewTask({
 				onClose={() => setMenu(null)}
 				host={host}
 				target={effectiveTarget}
-				onPick={(next) => {
-					// Keep a directory on the host where it was picked, even if another host comes online.
-					if (next.kind === 'directory' && host) setHostId(host.host.host_id)
-					setTarget(next)
-				}}
+				onPick={pickTarget}
 			/>
 			<HostMenu
 				anchor={hostAnchor}
 				open={menu === 'host'}
 				onClose={() => setMenu(null)}
 				selectedId={host?.host.host_id ?? null}
-				// A picked directory stays picked. Dropping it fell back to the default target, often a
-				// project, and launched a worktree of the wrong repository instead of running in place.
-				// A directory chosen for a session in a task is only good on its host, so it goes.
-				onPick={(id) => {
-					setHostId(id)
-					if (id !== host?.host.host_id) setPickedDirectory(null)
-				}}
+				onPick={pickHost}
 			/>
 			<DirectoryMenu
 				anchor={directoryAnchor}
@@ -461,9 +460,7 @@ export function NewTask({
 				onClose={() => setMenu(null)}
 				host={host}
 				selected={sessionDirectory}
-				onPick={(path) => {
-					if (host) setPickedDirectory({ hostId: host.host.host_id, path })
-				}}
+				onPick={(path) => pickTarget({ kind: 'directory', path })}
 			/>
 			{issueDialog ? (
 				<IssueDialog
