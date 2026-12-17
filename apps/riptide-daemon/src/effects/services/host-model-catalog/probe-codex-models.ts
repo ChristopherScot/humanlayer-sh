@@ -9,7 +9,7 @@ import type { HostModelCatalogEntry } from '@humanlayer/schemas/zod/model-catalo
 import { Config, Duration, Effect, Layer, Option, Schema } from 'effect'
 import { HttpClient } from 'effect/http'
 
-import { layerSessionCodexAuthStore } from '../codex-login/session-codex-auth-store'
+import { layerAgentLayerCodexAuthStore } from '../codex-auth/agentlayer-codex-auth-store'
 import { CodexModelProbeError } from './host-model-catalog.errors'
 
 const PROBE_TIMEOUT = Duration.seconds(10)
@@ -121,6 +121,6 @@ export const probeCodexModels = Effect.fn('host_model_catalog.probe_codex')(func
 		return yield* new CodexModelProbeError({ reason: 'custom_backend' })
 	}
 	return yield* fetchCodexModels.pipe(
-		Effect.provide(layerCodexAuth().pipe(Layer.provideMerge(layerSessionCodexAuthStore))),
+		Effect.provide(layerCodexAuth().pipe(Layer.provideMerge(layerAgentLayerCodexAuthStore))),
 	)
 })

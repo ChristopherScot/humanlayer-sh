@@ -8,7 +8,7 @@ import { Clock, Deferred, Effect, Fiber, Layer, Option, Ref } from 'effect'
 import * as ConfigProvider from 'effect/ConfigProvider'
 import { HttpClient, HttpClientResponse } from 'effect/http'
 import { TestClock } from 'effect/testing'
-import { expect } from 'vitest'
+import { afterEach, beforeEach, expect, vi } from 'vitest'
 
 import { makeHostModelCatalogSourceLive } from '../../src/effects/services/host-model-catalog/host-model-catalog.layer'
 import { HostModelCatalogSource } from '../../src/effects/services/host-model-catalog/host-model-catalog.service'
@@ -85,12 +85,17 @@ const codexAuthFile = (path: string, expiresInMs = ONE_HOUR_MS) =>
 		),
 	)
 
-/** An auth file holding no logins. A missing file would make the store copy one from the machine. */
-const emptyAuthFile = () => {
+// Every test reads an empty AgentLayer auth file unless it writes its own, so none can reach this machine's
+// real login. A missing file would make the store copy one in from ~/.humanlayer/agent-sdk.
+beforeEach(() => {
 	const path = `/tmp/host-model-catalog-empty-${crypto.randomUUID()}.json`
 	writeFileSync(path, '{}')
-	return path
-}
+	vi.stubEnv('AGENTLAYER_AUTH_PATH', path)
+})
+
+afterEach(() => {
+	vi.unstubAllEnvs()
+})
 
 describe('probeClaudeModels', () => {
 	it.effect('returns the catalog rows and closes the query', () =>
@@ -140,7 +145,8 @@ describe('probeCodexModels', () => {
 		Effect.gen(function* () {
 			const authPath = `/tmp/host-model-catalog-${crypto.randomUUID()}.json`
 			yield* codexAuthFile(authPath, expiresInMs)
-			return yield* effect(authPath).pipe(Effect.provide(configLayer({ AGENTLAYER_AUTH_PATH: authPath })))
+			vi.stubEnv('AGENTLAYER_AUTH_PATH', authPath)
+			return yield* effect(authPath).pipe(Effect.provide(configLayer({})))
 		})
 
 	it.effect('decodes the backend rows into catalog entries', () =>
@@ -251,7 +257,7 @@ describe('probeCodexModels', () => {
 			Effect.flip,
 			Effect.map((error) => expect(error).toMatchObject({ reason: 'not_logged_in' })),
 			Effect.provide(jsonHttpClient(200, { models: [] })),
-			Effect.provide(configLayer({ AGENTLAYER_AUTH_PATH: emptyAuthFile() })),
+			Effect.provide(configLayer({})),
 			Effect.provide(BunServices.layer),
 		),
 	)
@@ -290,7 +296,6 @@ describe('HostModelCatalogSource', () => {
 						configLayer({
 							HOME: '/tmp',
 							PATH: '/nonexistent-bin',
-							AGENTLAYER_AUTH_PATH: emptyAuthFile(),
 						}),
 					),
 					Layer.provide(BunServices.layer),

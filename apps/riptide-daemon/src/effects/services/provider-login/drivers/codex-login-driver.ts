@@ -4,7 +4,7 @@ import { type CodexFetchLike, startDeviceOAuth } from '@humanlayer/agentlayer-pr
 import { CodexAuthStore, layerCodexAuthStore } from '@humanlayer/fold-codex'
 import { Data, Effect, Layer } from 'effect'
 
-import { codexTokenFromAuth } from '../../codex-login/session-codex-auth-store'
+import { codexTokenFromAuth } from '../../codex-auth/agentlayer-codex-auth-store'
 import type {
 	ProviderLoginDriver,
 	ProviderLoginDriverContext,
@@ -68,6 +68,9 @@ export function makeCodexDeviceLoginDriver(): ProviderLoginDriver {
 						)
 					}
 					// A credential in hand: persist to both stores as one step so a late abort cannot half-save it.
+					// Fold's copy is only for fold sessions. Its refresh token is spent the first time sessions
+					// or the model check refresh the shared login, so fold sessions need
+					// layerAgentLayerCodexAuthStore before they can be turned on.
 					yield* Effect.gen(function* () {
 						const store = yield* Effect.promise(() => ensureFileAuthStore())
 						yield* Effect.promise(() => store.set('codex', auth))

@@ -5,7 +5,7 @@ import {
 	type OAuthAuthInfo,
 } from '@humanlayer/agentlayer-provider-auth'
 import { CodexAuthStore, CodexAuthStoreError, CodexTokenData } from '@humanlayer/fold-codex'
-import { Config, Effect, Layer, Option } from 'effect'
+import { Effect, Layer, Option } from 'effect'
 
 /**
  * The ChatGPT login as fold's CodexAuthStore reads it, or none when `auth` is not a refreshable
@@ -34,16 +34,15 @@ function authFromCodexToken(token: CodexTokenData, previous: AuthInfo | undefine
 }
 
 /**
- * fold's CodexAuthStore over the login file CodeLayer sessions read and refresh. OpenAI accepts each
- * refresh token once, so the daemon keeps one copy of the login: whichever side refreshes it saves
- * the new token where the other reads it. AGENTLAYER_AUTH_PATH moves the file, as it does for sessions.
+ * fold's CodexAuthStore over AgentLayer's auth file, the one CodeLayer sessions read and refresh,
+ * found the same way they find it. OpenAI accepts each refresh token once, so the daemon keeps one
+ * copy of the login: whichever side refreshes it saves the new token where the other reads it.
  */
-export const layerSessionCodexAuthStore = Layer.effect(
+export const layerAgentLayerCodexAuthStore = Layer.effect(
 	CodexAuthStore,
 	Effect.gen(function* () {
-		const configuredPath = yield* Config.option(Config.String('AGENTLAYER_AUTH_PATH'))
-		const path = Option.getOrElse(configuredPath, getDefaultAgentLayerAuthPath)
-		const store = yield* Effect.promise(() => ensureFileAuthStore({ filePath: path }))
+		const path = getDefaultAgentLayerAuthPath()
+		const store = yield* Effect.promise(() => ensureFileAuthStore())
 		const fail = (reason: 'ReadFailed' | 'WriteFailed', message: string) => (cause: unknown) =>
 			new CodexAuthStoreError({ reason, message, cause })
 
