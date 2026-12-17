@@ -26,10 +26,16 @@ Tailscale Serve forwards those routes to a loopback Caddy proxy. Caddy checks th
 
 **What lives on the server Mac.** The pilot uses two checkouts of the fork.
 
-- **The operator’s working checkout** holds the instance configuration in its root `.env`. Under its `.git/local-tools/tailnet/` are the pilot’s Caddyfile, API launcher, deploy script, compiled `ui/` and `cloud/` sites, and the API and Caddy logs. The loopback Compose overrides, local tooling and sync log live one directory above.
-- **A second checkout that follows the fork’s `main`** holds the code the API and sync services run from source. They never run code from the working checkout, because a restart would put its branch and uncommitted edits live. They do read the working checkout’s `.env`, so an edit to it goes live at the next restart. The API starts through a small entry file in this checkout that binds it to loopback. The file is excluded from Git, so a deploy doesn’t update it and a fresh checkout must restore it.
+- **The operator’s working checkout** holds the instance configuration in its root `.env`. Under its `.git/local-tools/tailnet/` are the pilot’s Caddyfile, API launcher, deploy script, compiled `ui/` and `cloud/` sites, and the API and Caddy logs. The loopback Compose overrides, local tooling and sync log live one directory above. The overrides also set the pilot’s containers to restart with Docker. Without that, a Docker restart leaves the pilot down until someone starts them.
+- **A second checkout that follows the fork’s `main`** holds the code the pilot’s API and sync services run from source. Those services never run code from the working checkout, because a restart would put its branch and uncommitted edits live. They do read the working checkout’s `.env`, so an edit to it goes live at the next restart. The API starts through a small entry file in this checkout that binds it to loopback. The file is excluded from Git, so a deploy doesn’t update it and a fresh checkout must restore it.
 
-Three launchd jobs serve the pilot: `world.schoolhouse.humanlayer-pilot-api`, `world.schoolhouse.humanlayer-pilot-sync` and `world.schoolhouse.humanlayer-pilot-proxy` (Caddy), with plists in `~/Library/LaunchAgents/`. Other `world.schoolhouse.*` jobs on the Mac, such as the desktop app, are not part of the server. The fork carries the source and the build script for the desktop app and CLI. Recreating the server also requires provisioning these services, private configuration and data.
+Three launchd jobs serve the pilot: `world.schoolhouse.humanlayer-pilot-api`, `world.schoolhouse.humanlayer-pilot-sync` and `world.schoolhouse.humanlayer-pilot-proxy` (Caddy), with plists in `~/Library/LaunchAgents/`. Other `world.schoolhouse.*` jobs on the Mac, such as the desktop app, are not part of the server.
+
+One optional job runs code from the working checkout on purpose. `world.schoolhouse.humanlayer-local-api` is a second API, for trying changes on the server Mac before they merge.
+- **Who uses it:** only the server Mac’s own daemon, `world.schoolhouse.humanlayer-loopback-daemon`. Caddy doesn’t route to it, and deploys don’t restart it.
+- **What it touches:** it reads the pilot database. Restarting it puts the working checkout’s current branch in front of that daemon.
+
+The fork carries the source and the build script for the desktop app and CLI. Recreating the server also requires provisioning these services, private configuration and data.
 
 From a Schoolhouse tailnet client, check the running pilot with:
 
