@@ -871,6 +871,7 @@ impl DaemonManager {
             "RIPTIDE_API_ORIGIN",
             "RIPTIDE_SYNC_ORIGIN",
             "RIPTIDE_APP_ORIGIN",
+            "RIPTIDE_CLOUD_ORIGIN",
             "RIPTIDE_DAEMON_API_ORIGIN",
             "RIPTIDE_DAEMON_SYNC_ORIGIN",
             "RIPTIDE_DAEMON_CLOUD_ORIGIN",
@@ -882,7 +883,7 @@ impl DaemonManager {
             }
         }
 
-        // Self-hosted bundles pin their service origins in the daemon binary.
+        // Self-hosted bundles put their bundled CLI on the daemon's PATH.
         if option_env!("RIPTIDE_NATIVE_SELF_HOSTED") == Some("1") {
             let bin = daemon_path
                 .parent()
@@ -895,15 +896,6 @@ impl DaemonManager {
             let path = shell_env::path_with_bundled_cli(bin, inherited).map_err(&fail_start)?;
             daemon_env.retain(|(key, _)| key != "PATH");
             daemon_env.push(("PATH".into(), path));
-            daemon_env.retain(|(key, _)| {
-                !matches!(
-                    key.as_str(),
-                    "RIPTIDE_API_ORIGIN"
-                        | "RIPTIDE_SYNC_ORIGIN"
-                        | "RIPTIDE_APP_ORIGIN"
-                        | "RIPTIDE_CLOUD_ORIGIN"
-                )
-            });
         }
 
         let daemon_stage = compiled_daemon_stage().map_err(&fail_start)?;
