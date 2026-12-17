@@ -897,20 +897,6 @@ impl DaemonManager {
             daemon_env.push(("PATH".into(), path));
         }
 
-        // The daemon's built-in service addresses give way to these variables. Say so, because
-        // an override inherited from a shell sends the daemon to another server.
-        for (key, value) in &daemon_env {
-            if matches!(
-                key.as_str(),
-                "RIPTIDE_API_ORIGIN"
-                    | "RIPTIDE_SYNC_ORIGIN"
-                    | "RIPTIDE_APP_ORIGIN"
-                    | "RIPTIDE_CLOUD_ORIGIN"
-            ) {
-                log::info!("{key}={value} overrides the daemon's built-in address");
-            }
-        }
-
         let daemon_stage = compiled_daemon_stage().map_err(&fail_start)?;
         daemon_env.retain(|(name, _)| name != "RIPTIDE_DAEMON_CHANNEL");
         daemon_env.push((
