@@ -28,7 +28,7 @@ import { type CommitWatcher, startCommitWatcher } from './lib/git/commit-watcher
 import { type RepositoryObserver, startRepositoryObserver } from './lib/git/repository-observer'
 import { captureGithubIdentity } from './lib/github/github-identity'
 import { deriveHeartbeatCapabilities, startHeartbeat } from './lib/heartbeat'
-import { API_ORIGIN, BUILD_VERSION, SERVICE_ORIGIN_OVERRIDES, SYNC_ORIGIN } from './lib/macros'
+import { API_ORIGIN, BUILD_VERSION, SYNC_ORIGIN } from './lib/macros'
 import { orgTelemetryCache } from './lib/org-telemetry-settings'
 import { startOrphanDetection } from './lib/orphan-detection'
 import { getShutdownExitCode, setShutdownExitCode } from './lib/shutdown-exit-code'
@@ -78,12 +78,6 @@ async function startDaemonInitialized(
 	loadedIdentity: LoadedDaemonIdentity | null,
 ): Promise<void | AutomationDaemonResult> {
 	const { apiOrigin, syncOrigin } = config
-
-	// An override inherited from a shell sends this daemon, its sign-in token and its links to
-	// another server, while the app that started it keeps its own, so make every one visible.
-	for (const override of SERVICE_ORIGIN_OVERRIDES) {
-		logger.warn(override, 'Service origin overridden from the environment')
-	}
 
 	// Load daemon identity from injected token
 	const identity = loadedIdentity ?? (await loadDaemonIdentity(config.token))

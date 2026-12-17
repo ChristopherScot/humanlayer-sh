@@ -6,7 +6,7 @@ import { DaemonStage } from '@humanlayer/schemas/effect/daemon/stage'
 import * as Sentry from '@sentry/bun'
 import * as Schema from 'effect/Schema'
 
-import { API_ORIGIN, SYNC_ORIGIN } from './lib/macros'
+import { API_ORIGIN, SERVICE_ORIGIN_OVERRIDES, SYNC_ORIGIN } from './lib/macros'
 import logger from './logger'
 import { startManagedDaemon } from './start'
 
@@ -19,6 +19,11 @@ async function main() {
 	}
 	if (!syncOrigin) {
 		throw new Error('RIPTIDE_DAEMON_SYNC_ORIGIN was not set at build time')
+	}
+	// An override inherited from a shell sends this daemon, its sign-in token and its links to
+	// another server, while the app that started it keeps its own, so make every one visible.
+	for (const override of SERVICE_ORIGIN_OVERRIDES) {
+		logger.warn(override, 'Service origin overridden from the environment')
 	}
 
 	const expectedIdentityEnvironmentValue = process.env.RIPTIDE_DAEMON_EXPECTED_IDENTITY

@@ -871,6 +871,7 @@ impl DaemonManager {
             "RIPTIDE_API_ORIGIN",
             "RIPTIDE_SYNC_ORIGIN",
             "RIPTIDE_APP_ORIGIN",
+            "RIPTIDE_CLOUD_ORIGIN",
             "RIPTIDE_DAEMON_API_ORIGIN",
             "RIPTIDE_DAEMON_SYNC_ORIGIN",
             "RIPTIDE_DAEMON_CLOUD_ORIGIN",
