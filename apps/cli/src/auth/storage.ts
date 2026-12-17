@@ -77,8 +77,10 @@ export async function loadSession(env: EnvironmentName): Promise<WorkOSSession |
 		) {
 			return data as WorkOSSession
 		}
-	} catch {
-		// A missing or unreadable session cannot be reused.
+	} catch (error) {
+		// A missing or corrupt session needs a new sign-in. An I/O failure can't establish that.
+		if (!(error instanceof SyntaxError) && (error as NodeJS.ErrnoException).code !== 'ENOENT')
+			throw new Error('Could not read the saved session. Check file access and try again.', { cause: error })
 	}
 	return null
 }

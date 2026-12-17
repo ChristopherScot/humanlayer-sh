@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::Manager;
@@ -14,6 +14,7 @@ use tokio::time::timeout;
 pub const MINIMUM_CLAUDE_VERSION: (u32, u32, u32) = (2, 1, 177);
 const VERSION_TIMEOUT: Duration = Duration::from_secs(10);
 const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10);
+const CLI_STATUS_PROCESS_TIMEOUT: Duration = Duration::from_secs(120);
 const SMOKE_TEST_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_FAILURE_DETAILS_BYTES: usize = 4_096;
 const CODELAYER_FINAL_MESSAGE_START: &str = "__CODELAYER_FINAL_MESSAGE_START__";
@@ -171,33 +172,36 @@ pub enum CliSignInStatus {
 }
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct CliIdentity {
-    user_id: String,
-    organization_id: String,
+#[serde(
+    tag = "status",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
+enum CliAuth {
+    SignedIn {
+        user_id: String,
+        organization_id: String,
+    },
+    SignInRequired,
+    Unavailable,
 }
 
 fn cli_sign_in_status(output: CommandRun, user_id: &str, organization_id: &str) -> CliSignInStatus {
-    match output {
-        CommandRun::Completed {
-            success: true,
-            stdout,
-            ..
-        } => {
-            let Ok(identity) = serde_json::from_str::<CliIdentity>(&stdout) else {
-                return CliSignInStatus::Unavailable;
-            };
-            if identity.user_id == user_id && identity.organization_id == organization_id {
-                CliSignInStatus::Connected
-            } else {
-                CliSignInStatus::DifferentAccount
-            }
-        }
-        CommandRun::Completed { stderr, .. }
-            if stderr.contains("Authentication failed: Not logged in.") =>
-        {
-            CliSignInStatus::SignInRequired
-        }
+    let CommandRun::Completed {
+        success: true,
+        stdout,
+        ..
+    } = output
+    else {
+        return CliSignInStatus::Unavailable;
+    };
+    match serde_json::from_str::<CliAuth>(&stdout) {
+        Ok(CliAuth::SignedIn {
+            user_id: user,
+            organization_id: org,
+        }) if user == user_id && org == organization_id => CliSignInStatus::Connected,
+        Ok(CliAuth::SignedIn { .. }) => CliSignInStatus::DifferentAccount,
+        Ok(CliAuth::SignInRequired) => CliSignInStatus::SignInRequired,
         _ => CliSignInStatus::Unavailable,
     }
 }
@@ -215,17 +219,34 @@ pub async fn check_bundled_cli_sign_in(
     let Ok(dir) = app.path().resource_dir() else {
         return CliSignInStatus::Unavailable;
     };
-    let path = dir.join("bin/humanlayer");
-    let env = cli_environment();
-    let output = run_bounded(
-        &path.to_string_lossy(),
-        &["api", "auth", "user", "info"],
-        &env,
-        SIGN_IN_TIMEOUT,
-        false,
-    )
-    .await;
+    let output = cli_auth_output(dir.join("bin/humanlayer"), SIGN_IN_TIMEOUT).await;
     cli_sign_in_status(output, &user_id, &organization_id)
+}
+
+// A status read can rotate a refresh token. Stop waiting at the UI deadline, but let
+// the CLI save the replacement. Retries wait their turn instead of piling up processes.
+async fn cli_auth_output(path: PathBuf, deadline: Duration) -> CommandRun {
+    static CHECK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let check = async {
+        let guard = CHECK.lock().await;
+        tokio::spawn(async move {
+            let _guard = guard;
+            run_bounded(
+                &path.to_string_lossy(),
+                &["auth", "status"],
+                &cli_environment(),
+                CLI_STATUS_PROCESS_TIMEOUT,
+                false,
+            )
+            .await
+        })
+        .await
+    };
+    match timeout(deadline, check).await {
+        Ok(Ok(output)) => output,
+        Ok(Err(error)) => CommandRun::Failed(error.to_string()),
+        Err(_) => CommandRun::TimedOut,
+    }
 }
 
 fn checked_at() -> u64 {
@@ -643,9 +664,9 @@ pub async fn probe_coding_agent(
 }
 
 async fn probe_agent(input: ProbeCodingAgentInput) -> AgentProbeResult {
+    let env = cli_environment();
+    let shell_env = env.as_ref();
     if input.agent == CodingAgent::Codex {
-        let env = cli_environment();
-        let shell_env = env.as_ref();
         let path = match input.preferred_path {
             Some(path) if Path::new(&path).is_absolute() && Path::new(&path).is_file() => path,
             Some(path) => {
@@ -777,21 +798,6 @@ async fn probe_agent(input: ProbeCodingAgentInput) -> AgentProbeResult {
             ),
         };
     }
-
-    let shell_env = match shell_env::get() {
-        Some(shell_env) => shell_env,
-        None => {
-            return failed_probe(
-                CodingAgent::Claude,
-                input.preferred_path,
-                None,
-                None,
-                AgentProbeFailure::NotFound {
-                    details: "Failed to load the shell environment used to find Claude".to_string(),
-                },
-            )
-        }
-    };
 
     let path = match input.preferred_path {
         Some(path) if Path::new(&path).is_absolute() && Path::new(&path).is_file() => path,
@@ -1012,11 +1018,11 @@ mod tests {
                 "org",
             )
         };
-        let identity = r#"{"userId":"user","organizationId":"org","roles":[]}"#;
+        let identity = r#"{"status":"signed_in","userId":"user","organizationId":"org"}"#;
         assert_eq!(check(true, identity, ""), CliSignInStatus::Connected);
         for other in [
-            r#"{"userId":"other","organizationId":"org"}"#,
-            r#"{"userId":"user","organizationId":"other"}"#,
+            r#"{"status":"signed_in","userId":"other","organizationId":"org"}"#,
+            r#"{"status":"signed_in","userId":"user","organizationId":"other"}"#,
         ] {
             assert_eq!(check(true, other, ""), CliSignInStatus::DifferentAccount);
         }
@@ -1029,8 +1035,16 @@ mod tests {
             CliSignInStatus::Unavailable
         );
         assert_eq!(
-            check(false, "", "Authentication failed: Not logged in. Run `humanlayer login` first, or pass --token."),
+            check(true, r#"{"status":"sign_in_required"}"#, ""),
             CliSignInStatus::SignInRequired
+        );
+        assert_eq!(
+            check(true, r#"{"status":"unavailable"}"#, ""),
+            CliSignInStatus::Unavailable
+        );
+        assert_eq!(
+            check(false, "", "Authentication failed: Not logged in."),
+            CliSignInStatus::Unavailable
         );
     }
 
@@ -1141,6 +1155,39 @@ mod tests {
         assert_eq!(value["agent"], "claude");
         assert_eq!(value["installationSource"], "homebrew");
         assert_eq!(value["checkedAt"], 42);
+    }
+
+    #[tokio::test]
+    #[cfg(unix)]
+    async fn cli_can_finish_saving_credentials_after_the_ui_deadline() {
+        use std::os::unix::fs::PermissionsExt;
+        let directory = std::env::temp_dir().join(format!("cli-status-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("humanlayer");
+        fs::write(
+            &path,
+            r#"#!/bin/sh
+test "$1 $2" = "auth status" || exit 1
+if test ! -f "$0.saved"; then
+    sleep 0.2
+    echo saved > "$0.saved"
+    exit 0
+fi
+echo '{"status":"signed_in","userId":"user","organizationId":"org"}'
+"#,
+        )
+        .unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(matches!(
+            cli_auth_output(path.clone(), Duration::from_millis(50)).await,
+            CommandRun::TimedOut
+        ));
+        let retry = cli_auth_output(path, SIGN_IN_TIMEOUT).await;
+        fs::remove_dir_all(directory).unwrap();
+        assert_eq!(
+            cli_sign_in_status(retry, "user", "org"),
+            CliSignInStatus::Connected
+        );
     }
 
     #[tokio::test]

@@ -5,7 +5,7 @@ import { ensureFileAuthStore, removeAuth } from '@humanlayer/agentlayer-provider
 import { CodexAuthStore, CodexTokenData, layerCodexAuthStore } from '@humanlayer/fold-codex'
 import { XaiAuth, XaiAuthStore, layerXaiAuth, layerXaiAuthStore } from '@humanlayer/fold-xai'
 import type { Command } from 'commander'
-import { Console, Effect, Layer, Option } from 'effect'
+import { Console, Effect, Layer, Logger, Option } from 'effect'
 import * as FetchHttpClient from 'effect/http/FetchHttpClient'
 
 type Provider = 'codex' | 'xai'
@@ -47,7 +47,7 @@ async function codexStatus() {
 		Effect.gen(function* () {
 			const store = yield* CodexAuthStore
 			return yield* store.load
-		}).pipe(Effect.provide(codexAuthStore)),
+		}).pipe(Effect.provide(codexAuthStore), Effect.provideService(Logger.LogToStderr, true)),
 	)
 	return { codeLayer: agentLayerAuth !== undefined, fold: Option.isSome(foldAuth) }
 }
@@ -57,7 +57,7 @@ async function xaiStatus() {
 		Effect.gen(function* () {
 			const store = yield* XaiAuthStore
 			return yield* store.load
-		}).pipe(Effect.provide(xaiAuthStore)),
+		}).pipe(Effect.provide(xaiAuthStore), Effect.provideService(Logger.LogToStderr, true)),
 	)
 	return { fold: Option.isSome(auth) }
 }

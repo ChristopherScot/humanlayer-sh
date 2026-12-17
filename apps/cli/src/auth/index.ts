@@ -1,7 +1,8 @@
 import { openBrowser } from '@humanlayer/session-sdk-auth'
+import { ORPCError } from '@orpc/client'
 
 import type { EnvironmentConfig, EnvironmentName } from '../lib/macros'
-import { createUnauthenticatedApiORPCClient } from '../orpc/client'
+import { createApiORPCClient, createUnauthenticatedApiORPCClient } from '../orpc/client'
 import {
 	accessTokenExpiresAt,
 	withSessionLock,
@@ -16,6 +17,26 @@ interface ResolveWorkOSTokenDeps {
 	load: typeof loadSession
 	save: typeof saveSession
 	refresh: typeof refreshWorkOSToken
+}
+
+class SignInRequired extends Error {
+	constructor() {
+		super('Not logged in. Run `humanlayer login` first, or pass --token.')
+	}
+}
+
+/** The desktop app checks the CLI's API identity without reading its tokens or parsing error messages. */
+export async function cliAuthStatus(envName: EnvironmentName, envConfig: EnvironmentConfig) {
+	try {
+		const session = await resolveWorkOSToken(envName, envConfig)
+		const client = createApiORPCClient(envConfig.apiOrigin, session.access_token)
+		const { userId, organizationId } = await client.auth.user.info({})
+		return { status: 'signed_in', userId, organizationId } as const
+	} catch (error) {
+		if (error instanceof SignInRequired || (error instanceof ORPCError && error.status === 401))
+			return { status: 'sign_in_required' } as const
+		return { status: 'unavailable' } as const
+	}
 }
 
 /**
@@ -67,13 +88,17 @@ export async function resolveWorkOSTokenWithDeps(
 			}
 			await deps.save(envName, session)
 			return session
-		} catch {
+		} catch (error) {
 			stored = await deps.load(envName)
 			if (stored && !isSessionExpired(stored)) return stored
+			if (error instanceof ORPCError && error.status === 401) throw new SignInRequired()
+			throw new Error('Could not refresh the saved session. Retry or run `humanlayer login` to sign in again.', {
+				cause: error,
+			})
 		}
 	}
 
-	throw new Error('Not logged in. Run `humanlayer login` first, or pass --token.')
+	throw new SignInRequired()
 }
 
 export async function refreshWorkOSToken(apiOrigin: string, refreshToken: string, organizationId?: string) {
