@@ -1,9 +1,10 @@
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import { createMemoryAuthStore, ensureFileAuthStore } from '@humanlayer/agentlayer-provider-auth'
 import { type CodexFetchLike, startDeviceOAuth } from '@humanlayer/agentlayer-provider-openai-codex'
-import { CodexAuthStore, CodexTokenData, layerCodexAuthStore } from '@humanlayer/fold-codex'
+import { CodexAuthStore, layerCodexAuthStore } from '@humanlayer/fold-codex'
 import { Data, Effect, Layer } from 'effect'
 
+import { codexTokenFromAuth } from '../../codex-login/session-codex-auth-store'
 import type {
 	ProviderLoginDriver,
 	ProviderLoginDriverContext,
@@ -57,7 +58,8 @@ export function makeCodexDeviceLoginDriver(): ProviderLoginDriver {
 			return Effect.runPromise(
 				Effect.gen(function* () {
 					const auth = yield* authorizeCodexDevice(context)
-					if (auth?.kind !== 'oauth' || !auth.refreshToken || auth.expiresAt === undefined) {
+					const token = codexTokenFromAuth(auth)
+					if (auth === undefined || token === undefined) {
 						return yield* Effect.fail(
 							new CodexLoginError({
 								message:
@@ -65,25 +67,12 @@ export function makeCodexDeviceLoginDriver(): ProviderLoginDriver {
 							}),
 						)
 					}
-					const tokenData: {
-						type: 'oauth'
-						access: string
-						refresh: string
-						expires: number
-						accountId?: string
-					} = {
-						type: 'oauth',
-						access: auth.accessToken,
-						refresh: auth.refreshToken,
-						expires: auth.expiresAt,
-					}
-					if (auth.accountId !== undefined) tokenData.accountId = auth.accountId
 					// A credential in hand: persist to both stores as one step so a late abort cannot half-save it.
 					yield* Effect.gen(function* () {
 						const store = yield* Effect.promise(() => ensureFileAuthStore())
 						yield* Effect.promise(() => store.set('codex', auth))
 						const foldStore = yield* CodexAuthStore
-						yield* foldStore.save(new CodexTokenData(tokenData))
+						yield* foldStore.save(token)
 					}).pipe(Effect.uninterruptible)
 					return { accountLabel: 'Signed in with ChatGPT' } satisfies ProviderLoginDriverResult
 				}).pipe(
