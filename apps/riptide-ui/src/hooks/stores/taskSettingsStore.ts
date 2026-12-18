@@ -43,9 +43,9 @@ export const useTaskSettingsStore = create<TaskSettingsState>()(
 			taskMode: 'structured',
 
 			// Auto-advance defaults
-			autoAdvanceResearchToDesign: true,
+			autoAdvanceResearchToDesign: false,
 			autoAdvanceStructureOutlineToPR: false, // RPI: full pipeline off by default
-			autoAdvanceImplementationToPR: true, // Oneshot: impl→PR on by default
+			autoAdvanceImplementationToPR: false, // Oneshot: impl→PR off by default
 
 			// V2 axis defaults
 			v2IssueSource: 'inline',

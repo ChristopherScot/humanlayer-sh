@@ -24,15 +24,16 @@ export const TECHNICAL_DESIGN_DESCRIPTION = 'Review the system design, then the 
 /**
  * How big the new task is, and the workflow each size launches. Small work and work you can't size
  * yet start freeform from the prompt; small work also aims at a pull request. Medium runs RPI and
- * large runs PRD / TDD, with the standard launcher's auto-advance defaults. Technical design is an
- * explicit choice rather than a size: it splits the TDD into two reviewed steps.
+ * large runs PRD / TDD. Auto-advance starts off for every size, so each document gets read before
+ * the next phase builds on it. Technical design is an explicit choice rather than a size: it splits
+ * the TDD into two reviewed steps.
  */
 export const TASK_SIZES: readonly TaskSizeOption[] = [
 	{
 		value: 'small',
 		label: 'Small',
 		description: sharedDescription('small'),
-		workflow: { workflowType: 'freeform', autoAdvance: true },
+		workflow: { workflowType: 'freeform', autoAdvance: false },
 	},
 	{
 		value: 'medium',
@@ -44,13 +45,13 @@ export const TASK_SIZES: readonly TaskSizeOption[] = [
 		value: 'large',
 		label: 'Large',
 		description: `${sharedDescription('large')} (PRD-TDD)`,
-		workflow: { workflowType: 'prd_tdd', autoAdvance: true },
+		workflow: { workflowType: 'prd_tdd', autoAdvance: false },
 	},
 	{
 		value: 'technical-design',
 		label: WORKFLOWS.technical_design.displayName,
 		description: TECHNICAL_DESIGN_DESCRIPTION,
-		workflow: { workflowType: 'technical_design', autoAdvance: true },
+		workflow: { workflowType: 'technical_design', autoAdvance: false },
 	},
 	UNKNOWN_SIZE,
 ]
@@ -66,7 +67,7 @@ export function useTaskSize() {
 
 /** Whether a small task describes its pull request on its own once implementation is done. */
 export function useSmallTaskAutoAdvance() {
-	return useLocalStorage<boolean>('hl-min-small-auto-advance', true)
+	return useLocalStorage<boolean>('hl-min-small-auto-advance', false)
 }
 
 /** The workflow a new task of this size launches with. */

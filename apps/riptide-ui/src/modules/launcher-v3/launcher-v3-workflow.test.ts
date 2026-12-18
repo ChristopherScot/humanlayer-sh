@@ -11,11 +11,11 @@ import {
 
 describe('resolveTaskWorkflow', () => {
 	it.each([
-		['rpi', 'outline_only', true],
-		['medium', 'outline_only', true],
-		['prd-tdd', 'prd_tdd', true],
-		['large', 'prd_tdd', true],
-		['small', 'freeform', true],
+		['rpi', 'outline_only', false],
+		['medium', 'outline_only', false],
+		['prd-tdd', 'prd_tdd', false],
+		['large', 'prd_tdd', false],
+		['small', 'freeform', false],
 		['exploratory', 'oneshot', false],
 		['freeform', 'freeform', false],
 	] as const)('resolves %s without emitting the legacy rpi value', (choice, workflowType, autoAdvance) => {
@@ -31,21 +31,21 @@ describe('resolveTaskWorkflow', () => {
 	})
 
 	it('restores the prior toggle when returning to a guided workflow', () => {
-		const rpiOff: ResolvedTaskWorkflow = { workflowType: 'outline_only', autoAdvance: false }
-		const prd = selectTaskWorkflow(rpiOff, 'prd-tdd', {})
-		expect(prd.workflow).toEqual({ workflowType: 'prd_tdd', autoAdvance: true })
+		const rpiOn: ResolvedTaskWorkflow = { workflowType: 'outline_only', autoAdvance: true }
+		const prd = selectTaskWorkflow(rpiOn, 'prd-tdd', {})
+		expect(prd.workflow).toEqual({ workflowType: 'prd_tdd', autoAdvance: false })
 
 		const restored = selectTaskWorkflow(prd.workflow, 'rpi', prd.memory)
-		expect(restored.workflow).toEqual(rpiOff)
+		expect(restored.workflow).toEqual(rpiOn)
 	})
 
-	it('starts Small with auto-advance on unless it was turned off, and keeps Exploratory off', () => {
+	it('starts Small with auto-advance off unless it was turned on, and keeps Exploratory off', () => {
 		const current: ResolvedTaskWorkflow = { workflowType: 'oneshot', autoAdvance: false }
 		expect(selectTaskWorkflow(current, 'small', {}).workflow).toEqual({
 			workflowType: 'freeform',
-			autoAdvance: true,
+			autoAdvance: false,
 		})
-		expect(selectTaskWorkflow(current, 'small', { freeform: false }).workflow.autoAdvance).toBe(false)
+		expect(selectTaskWorkflow(current, 'small', { freeform: true }).workflow.autoAdvance).toBe(true)
 		expect(selectTaskWorkflow(current, 'exploratory', { oneshot: true }).workflow.autoAdvance).toBe(false)
 		expect(workflowChoiceForResolved('task-size', { workflowType: 'freeform', autoAdvance: false })).toBe('small')
 		expect(workflowChoiceForResolved('task-size', { workflowType: 'oneshot', autoAdvance: true })).toBe(
