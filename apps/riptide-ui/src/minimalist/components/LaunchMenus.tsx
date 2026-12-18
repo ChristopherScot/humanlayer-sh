@@ -1,9 +1,7 @@
-import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { Folder, FolderGit2, FolderOpen, Laptop, Plus, Server } from 'lucide-react'
+import { Folder, FolderGit2, Laptop, Plus, Server } from 'lucide-react'
 import { type RefObject, useState } from 'react'
 
-import { pickExistingDirectory } from '@/integrations/desktop/directory-picker'
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from '@/minimalist/components/Menu'
 import { usageSummary } from '@/minimalist/components/UsageBars'
 import { type HostView, useHosts, useProjects, useRecentDirectories } from '@/minimalist/lib/data'
@@ -12,7 +10,7 @@ import type { Target } from '@/minimalist/lib/launch'
 
 type MenuProps = { anchor: RefObject<HTMLElement | null>; open: boolean; onClose: () => void }
 
-/** Projects and directories for this task. */
+/** Projects, then recent directories on the host, then a path to type. */
 export function TargetMenu({
 	anchor,
 	open,
@@ -105,7 +103,6 @@ function DirectoryItems({
 	return (
 		<>
 			<MenuLabel>Directories on {host?.name ?? 'this host'}</MenuLabel>
-			{host?.local && <BrowseDirectory key={host.host.host_id} onPick={onPick} />}
 			{directories.slice(0, 8).map((path) => (
 				<MenuItem
 					key={path}
@@ -137,32 +134,6 @@ function DirectoryItems({
 					Use directory
 				</button>
 			</form>
-		</>
-	)
-}
-
-function BrowseDirectory({ onPick }: { onPick: (path: string) => void }) {
-	const picker = useMutation({ mutationFn: pickExistingDirectory, networkMode: 'always', retry: false })
-	return (
-		<>
-			<MenuItem
-				icon={<FolderOpen className="i sm" strokeWidth={1.6} />}
-				label="Browse directories"
-				disabled={picker.isPending}
-				onSelect={() =>
-					// A per-call callback is dropped if the menu closes or the host changes.
-					picker.mutate(undefined, {
-						onSuccess: (path) => {
-							if (path) onPick(path)
-						},
-					})
-				}
-			/>
-			{picker.isError && (
-				<div className="empty" role="alert">
-					Could not open the directory picker. Enter a path below or try again.
-				</div>
-			)}
 		</>
 	)
 }
