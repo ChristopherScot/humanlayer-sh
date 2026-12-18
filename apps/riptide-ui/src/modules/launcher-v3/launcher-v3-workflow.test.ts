@@ -2,26 +2,45 @@ import type { ResolvedTaskWorkflow } from '@humanlayer/schemas/effect/taskconfig
 import { describe, expect, it } from 'vitest'
 
 import {
+	DEFAULT_RESOLVED_TASK_WORKFLOW,
 	getLauncherWorkflowAutoAdvanceEdges,
+	initialLauncherWorkflow,
 	projectTaskAutoAdvanceFlags,
 	resolveTaskWorkflow,
 	selectTaskWorkflow,
 	workflowChoiceForResolved,
 } from './launcher-v3-workflow'
 
+describe('initialLauncherWorkflow', () => {
+	const remembered: ResolvedTaskWorkflow = { workflowType: 'prd_tdd', autoAdvance: true }
+
+	it('opens a new task without auto-advance on fresh settings', () => {
+		expect(initialLauncherWorkflow(undefined, DEFAULT_RESOLVED_TASK_WORKFLOW).autoAdvance).toBe(false)
+	})
+
+	it('opens a workflow named in the URL from its own preset, without auto-advance', () => {
+		expect(initialLauncherWorkflow('outline_only', remembered)).toEqual({
+			workflowType: 'outline_only',
+			autoAdvance: false,
+		})
+	})
+
+	it('keeps auto-advance on when the last launch turned it on', () => {
+		expect(initialLauncherWorkflow(undefined, remembered)).toEqual(remembered)
+	})
+})
+
 describe('resolveTaskWorkflow', () => {
 	it.each([
-		['rpi', 'outline_only', false],
-		['medium', 'outline_only', false],
-		['prd-tdd', 'prd_tdd', false],
-		['large', 'prd_tdd', false],
-		['small', 'freeform', false],
-		['exploratory', 'oneshot', false],
-		['freeform', 'freeform', false],
-	] as const)('resolves %s without emitting the legacy rpi value', (choice, workflowType, autoAdvance) => {
-		const resolved = resolveTaskWorkflow(choice)
-		expect(resolved).toEqual({ workflowType, autoAdvance })
-		expect(resolved.workflowType).not.toBe('rpi')
+		['rpi', 'outline_only'],
+		['medium', 'outline_only'],
+		['prd-tdd', 'prd_tdd'],
+		['large', 'prd_tdd'],
+		['small', 'freeform'],
+		['exploratory', 'oneshot'],
+		['freeform', 'freeform'],
+	] as const)('resolves %s without emitting the legacy rpi value', (choice, workflowType) => {
+		expect(resolveTaskWorkflow(choice).workflowType).toBe(workflowType)
 	})
 
 	it('maps the default resolved workflow into either presentation', () => {

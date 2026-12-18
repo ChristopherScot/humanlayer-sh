@@ -27,6 +27,7 @@ import {
 } from '@/lib/coding-agent-setup'
 import { selfHostedMacBuild } from '@/lib/config'
 import { CONTEXT_WARNING_HIDE_MS } from '@/lib/context-warning'
+import { DEFAULT_RESOLVED_TASK_WORKFLOW } from '@/modules/launcher-v3/launcher-v3-workflow'
 
 type SyncForceMode = 'auto' | 'electric' | 'query'
 export type EditorType = 'cursor' | 'code' | 'zed' | 'system'
@@ -647,6 +648,11 @@ export function migrateSettingsState(persistedState: unknown, version: number): 
 	if (version < 40 && nextState.defaultCodelayerCodexModel === 'gpt-6-astra') {
 		nextState.defaultCodelayerCodexModel = 'gpt-6.1-sol'
 	}
+	if (version < 41) {
+		// A remembered `true` can't be told from the old default, which was on, so reset it once to the
+		// new-task default; a choice made after this persists.
+		nextState.launcherV3AutoAdvance = DEFAULT_RESOLVED_TASK_WORKFLOW.autoAdvance
+	}
 	const legacyPromptFirst = nextState as PersistedSettingsState & {
 		promptFirstTaskCreationAssignment?: unknown
 		promptFirstTaskCreationAssignments?: unknown
@@ -720,8 +726,8 @@ export const useSettingsStore = create<SettingsState>()(
 			minimalistUiEnabled: true,
 			localDaemonEnabled: true,
 			launcherV3PermissionsMode: 'auto',
-			launcherV3WorkflowType: 'outline_only',
-			launcherV3AutoAdvance: true,
+			launcherV3WorkflowType: DEFAULT_RESOLVED_TASK_WORKFLOW.workflowType,
+			launcherV3AutoAdvance: DEFAULT_RESOLVED_TASK_WORKFLOW.autoAdvance,
 			workflowGraphEnabled: true,
 			codingAgentSetupAcknowledgements: {},
 			billingPreviewEnabled: false,
@@ -913,7 +919,7 @@ export const useSettingsStore = create<SettingsState>()(
 		}),
 		{
 			name: SETTINGS_STORAGE_KEY,
-			version: 40,
+			version: 41,
 			migrate: migrateSettingsState,
 			// Persist user preferences
 			partialize: (state) => ({

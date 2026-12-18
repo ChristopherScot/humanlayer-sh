@@ -23,6 +23,7 @@ import { getLastTaskLauncherLocation } from '@/lib/preferences'
 import { isDesktop } from '@/lib/utils'
 import { createLauncherV3DraftPersistence, importLauncherV3Draft } from '@/modules/launcher-v3/launcher-v3-drafts'
 import { createLauncherV3DefaultValues, type LauncherV3FormValues } from '@/modules/launcher-v3/launcher-v3-form'
+import { initialLauncherWorkflow } from '@/modules/launcher-v3/launcher-v3-workflow'
 import { useRiptideApi } from '@/orpc/client'
 import { projectsV2ListQuery } from '@/queries/projects-v2'
 
@@ -259,6 +260,11 @@ function LauncherV3RouteWiredForScope({
 		if (agent === 'fold') fastMode = false
 		// The saved choice belongs to the user, not the model: drop it when the default model cannot run it.
 		if (!isFastModeSupported(agent, provider, model, fastMode)) fastMode = false
+		// A URL workflow sets the initial value only; drafts and user edits stay authoritative after mount.
+		const workflow = initialLauncherWorkflow(initial?.workflow, {
+			workflowType: launcherV3WorkflowType,
+			autoAdvance: launcherV3AutoAdvance,
+		})
 		const fresh = createLauncherV3DefaultValues({
 			title,
 			slug: initialSlug,
@@ -272,11 +278,8 @@ function LauncherV3RouteWiredForScope({
 			effort: agent === 'codelayer' || agent === 'fold' ? defaultCodelayerCodexEffort : defaultClaudeCodeEffort,
 			fastMode,
 			permissionsMode,
-			// A URL workflow overrides the remembered setting as an initial value
-			// only; drafts and user edits stay authoritative after mount. Freeform
-			// is the only workflow whose menu default disables auto advance.
-			workflowType: initial?.workflow ?? launcherV3WorkflowType,
-			autoAdvance: initial?.workflow ? initial.workflow !== 'freeform' : launcherV3AutoAdvance,
+			workflowType: workflow.workflowType,
+			autoAdvance: workflow.autoAdvance,
 			graphRevealed: initial?.showWorkflow === true,
 			workflowPresentation,
 			worktreeTiming: isDesktop() ? 'now' : 'later',
