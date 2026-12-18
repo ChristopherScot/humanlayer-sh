@@ -73,12 +73,15 @@ export const useTaskSettingsStore = create<TaskSettingsState>()(
 			// Saved switches can't be told from the old defaults, which were on, so reset them once to
 			// the new-task default; choices made after this persist.
 			version: 1,
-			migrate: (persisted) => ({
-				...(persisted as object),
-				autoAdvanceResearchToDesign: NEW_TASK_AUTO_ADVANCE,
-				autoAdvanceStructureOutlineToPR: NEW_TASK_AUTO_ADVANCE,
-				autoAdvanceImplementationToPR: NEW_TASK_AUTO_ADVANCE,
-			}),
+			migrate: (persisted, version) =>
+				version < 1
+					? {
+							...(persisted as object),
+							autoAdvanceResearchToDesign: NEW_TASK_AUTO_ADVANCE,
+							autoAdvanceStructureOutlineToPR: NEW_TASK_AUTO_ADVANCE,
+							autoAdvanceImplementationToPR: NEW_TASK_AUTO_ADVANCE,
+						}
+					: persisted,
 			partialize: (state) => ({
 				taskMode: state.taskMode,
 				autoAdvanceResearchToDesign: state.autoAdvanceResearchToDesign,

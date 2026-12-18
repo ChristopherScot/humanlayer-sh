@@ -14,7 +14,10 @@ export interface LauncherWorkflowOption<T extends string = string> {
 	value: T
 	label: string
 	description: string
-	/** The workflow this choice launches, with its default auto-advance. */
+	/**
+	 * The workflow this choice launches, with its default auto-advance. Guided choices and Small start
+	 * from NEW_TASK_AUTO_ADVANCE; Freeform and Exploratory always start off.
+	 */
 	workflow: ResolvedTaskWorkflow
 }
 

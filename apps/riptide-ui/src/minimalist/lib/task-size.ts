@@ -19,6 +19,7 @@ const UNKNOWN_SIZE: TaskSizeOption = {
 	value: 'unknown',
 	label: "Don't know yet",
 	description: 'Explore a question, issue, or feature request',
+	// Exploring has no phase to hand off to, so it always starts off.
 	workflow: { workflowType: 'freeform', autoAdvance: false },
 }
 
