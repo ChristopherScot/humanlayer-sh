@@ -1,26 +1,23 @@
-import { isSharedArtifactRoute } from '@/lib/auth-routing'
+import { hasAuthorizationCallbackParams, isAuthenticationRoute, providerModeForPath } from '@/lib/auth-routing'
 
-function hasAuthorizationCallbackParams(href: string): boolean {
-	const search = href.slice(href.indexOf('?') + 1).split('#', 1)[0]
-	if (!search || search === href) return false
-
-	const params = new URLSearchParams(search)
-	return params.has('code') || params.has('state') || params.has('error')
+function pathnameOf(href: string): string {
+	return href.split(/[?#]/, 1)[0] || '/'
 }
 
-export function isAuthenticationRoute(href: string): boolean {
-	return /^\/auth(?:[/?#]|$)/.test(href)
+/** Pages the tabs don't run on: sign-in and its callback, and pages outside the signed-in app. */
+function isOutsideTabs(href: string): boolean {
+	return (
+		providerModeForPath(pathnameOf(href)) !== 'authenticated' ||
+		isAuthenticationRoute(href) ||
+		hasAuthorizationCallbackParams(href)
+	)
 }
 
 /**
- * Where the app goes when the tabs start: the selected tab's saved address, or null to stay where it
- * is. Sign-in and shared-artifact pages live outside the tabs, and restoring over or onto one loops.
- * Sign-in redirects back here once it is done; a shared-artifact page sends a signed-in viewer on to
- * the artifact's task. Either way the tabs start again and would restore the same page again.
+ * The address to go to when the tabs start: the selected tab's saved one, or null to stay. The tabs
+ * start again each time the app returns from a page outside them, so restoring onto or over one loops.
  */
-export function tabToRestore(savedHref: string, currentHref: string): string | null {
-	if (savedHref === currentHref) return null
-	if (isAuthenticationRoute(currentHref) || hasAuthorizationCallbackParams(currentHref)) return null
-	if (isSharedArtifactRoute(savedHref)) return null
-	return savedHref
+export function hrefToRestore(saved: string, current: string): string | null {
+	if (saved === current || isOutsideTabs(saved) || isOutsideTabs(current)) return null
+	return saved
 }

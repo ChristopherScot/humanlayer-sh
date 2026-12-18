@@ -5,13 +5,14 @@ import { toast } from 'sonner'
 
 import { MAX_HORIZONTAL_TABS, type HorizontalTab, useHorizontalTabsStore } from '@/hooks/stores/horizontalTabsStore'
 import { useMountEffect } from '@/hooks/useMountEffect'
+import { isAuthenticationRoute } from '@/lib/auth-routing'
 import { isDesktop } from '@/lib/utils'
 
 import {
 	findHorizontalTabForNotification,
 	type HorizontalTabNotificationDestination,
 } from './horizontalTabNotificationDestination'
-import { isAuthenticationRoute, tabToRestore } from './horizontalTabRestore'
+import { hrefToRestore } from './horizontalTabRestore'
 
 export type HorizontalTabsContextValue = {
 	isAvailable: boolean
@@ -90,7 +91,9 @@ function DesktopHorizontalTabsProvider({ children }: { children: ReactNode }) {
 			const currentHref = router.state.location.href
 			const tab = useHorizontalTabsStore.getState().initializeHorizontalTabs(currentHref)
 			try {
-				const href = tabToRestore(tab.href, currentHref)
+				// Runs on every mount, not just at launch: the tabs remount whenever the app returns
+				// from a page outside them.
+				const href = hrefToRestore(tab.href, currentHref)
 				if (href) await router.navigate({ href, replace: true })
 			} finally {
 				if (!cancelled) {

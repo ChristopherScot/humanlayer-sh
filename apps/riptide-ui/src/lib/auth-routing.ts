@@ -20,3 +20,17 @@ export function authenticatedArtifactDestination(taskId: string, artifactId: str
 		replace: true,
 	}
 }
+
+/** Sign-in and sign-out pages and anything under them. */
+export function isAuthenticationRoute(href: string): boolean {
+	return /^\/auth(?:[/?#]|$)/.test(href)
+}
+
+/** Whether an address carries a sign-in callback's result, which only sign-in should handle. */
+export function hasAuthorizationCallbackParams(href: string): boolean {
+	const search = href.slice(href.indexOf('?') + 1).split('#', 1)[0]
+	if (!search || search === href) return false
+
+	const params = new URLSearchParams(search)
+	return params.has('code') || params.has('state') || params.has('error')
+}
