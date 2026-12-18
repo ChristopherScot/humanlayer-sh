@@ -11,6 +11,7 @@ import {
 	findHorizontalTabForNotification,
 	type HorizontalTabNotificationDestination,
 } from './horizontalTabNotificationDestination'
+import { isAuthenticationRoute, tabToRestore } from './horizontalTabRestore'
 
 export type HorizontalTabsContextValue = {
 	isAvailable: boolean
@@ -42,18 +43,6 @@ export const HorizontalTabsContext = createContext<HorizontalTabsContextValue>(u
 
 export function useHorizontalTabs(): HorizontalTabsContextValue {
 	return use(HorizontalTabsContext)
-}
-
-function hasAuthorizationCallbackParams(href: string): boolean {
-	const search = href.slice(href.indexOf('?') + 1).split('#', 1)[0]
-	if (!search || search === href) return false
-
-	const params = new URLSearchParams(search)
-	return params.has('code') || params.has('state') || params.has('error')
-}
-
-function isAuthenticationRoute(href: string): boolean {
-	return /^\/auth(?:[/?#]|$)/.test(href)
 }
 
 function updateHorizontalTabFromHistory(tabId: string, href: string): void {
@@ -101,15 +90,8 @@ function DesktopHorizontalTabsProvider({ children }: { children: ReactNode }) {
 			const currentHref = router.state.location.href
 			const tab = useHorizontalTabsStore.getState().initializeHorizontalTabs(currentHref)
 			try {
-				// Auth owns these routes. Restoring a protected tab here causes a loop:
-				// auth redirects to sign-in, remounting this provider, which restores again.
-				if (
-					!isAuthenticationRoute(currentHref) &&
-					!hasAuthorizationCallbackParams(currentHref) &&
-					tab.href !== currentHref
-				) {
-					await router.navigate({ href: tab.href, replace: true })
-				}
+				const href = tabToRestore(tab.href, currentHref)
+				if (href) await router.navigate({ href, replace: true })
 			} finally {
 				if (!cancelled) {
 					isReadyRef.current = true
