@@ -5,7 +5,7 @@ import { ensureFileAuthStore, removeAuth } from '@humanlayer/agentlayer-provider
 import { CodexAuthStore, CodexTokenData, layerCodexAuthStore } from '@humanlayer/fold-codex'
 import { XaiAuth, XaiAuthStore, layerXaiAuth, layerXaiAuthStore } from '@humanlayer/fold-xai'
 import type { Command } from 'commander'
-import { Console, Effect, Layer, Option } from 'effect'
+import { Console, Effect, Layer, Logger, Option } from 'effect'
 import * as FetchHttpClient from 'effect/http/FetchHttpClient'
 
 type Provider = 'codex' | 'xai'
@@ -41,33 +41,36 @@ async function chooseLoginMethod(): Promise<'browser' | 'device'> {
 	throw new Error('Invalid selection. Enter 1 or 2.')
 }
 
-async function codexStatus(): Promise<boolean> {
+async function codexStatus() {
 	const agentLayerAuth = await (await ensureFileAuthStore()).get('codex')
 	const foldAuth = await Effect.runPromise(
 		Effect.gen(function* () {
 			const store = yield* CodexAuthStore
 			return yield* store.load
-		}).pipe(Effect.provide(codexAuthStore)),
+		}).pipe(Effect.provide(codexAuthStore), Effect.provideService(Logger.LogToStderr, true)),
 	)
-	console.log(`  CodeLayer: ${agentLayerAuth ? 'authenticated' : 'not authenticated'}`)
-	console.log(`  Fold: ${Option.isSome(foldAuth) ? 'authenticated' : 'not authenticated'}`)
-	return agentLayerAuth !== undefined && Option.isSome(foldAuth)
+	return { codeLayer: agentLayerAuth !== undefined, fold: Option.isSome(foldAuth) }
 }
 
-async function xaiStatus(): Promise<boolean> {
+async function xaiStatus() {
 	const auth = await Effect.runPromise(
 		Effect.gen(function* () {
 			const store = yield* XaiAuthStore
 			return yield* store.load
-		}).pipe(Effect.provide(xaiAuthStore)),
+		}).pipe(Effect.provide(xaiAuthStore), Effect.provideService(Logger.LogToStderr, true)),
 	)
-	console.log(`  Fold: ${Option.isSome(auth) ? 'authenticated' : 'not authenticated'}`)
-	return Option.isSome(auth)
+	return { fold: Option.isSome(auth) }
 }
 
-async function showStatus(provider: Provider, includeLoginHint: boolean, commandPrefix = 'agents auth'): Promise<void> {
-	const authenticated = provider === 'codex' ? await codexStatus() : await xaiStatus()
-	if (!authenticated && includeLoginHint) {
+async function showStatus(provider: Provider, commandPrefix: string, json = false): Promise<void> {
+	const status = provider === 'codex' ? await codexStatus() : await xaiStatus()
+	if (json) {
+		console.log(JSON.stringify(status))
+		return
+	}
+	if ('codeLayer' in status) console.log(`  CodeLayer: ${status.codeLayer ? 'authenticated' : 'not authenticated'}`)
+	console.log(`  Fold: ${status.fold ? 'authenticated' : 'not authenticated'}`)
+	if (!Object.values(status).every(Boolean)) {
 		console.log()
 		console.log(`  To log in, run: humanlayer ${commandPrefix} ${provider} login`)
 	}
@@ -168,7 +171,7 @@ function registerProvider(authCommand: Command, provider: Provider, commandPrefi
 	const command = authCommand
 		.command(provider)
 		.description(description)
-		.action(() => showStatus(provider, true, commandPrefix))
+		.action(() => showStatus(provider, commandPrefix))
 	command
 		.command('login')
 		.description(`Log in to ${provider === 'codex' ? 'Codex' : 'xAI'}`)
@@ -176,7 +179,8 @@ function registerProvider(authCommand: Command, provider: Provider, commandPrefi
 	command
 		.command('status')
 		.description('Show current authentication status')
-		.action(() => showStatus(provider, true, commandPrefix))
+		.option('--json', 'Print the sign-in status as JSON')
+		.action((options: { json?: boolean }) => showStatus(provider, commandPrefix, options.json))
 	command
 		.command('logout')
 		.description('Clear stored credentials')

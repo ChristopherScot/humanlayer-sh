@@ -1,5 +1,8 @@
+import { openBrowser } from '@humanlayer/session-sdk-auth'
+import { ORPCError } from '@orpc/client'
+
 import type { EnvironmentConfig, EnvironmentName } from '../lib/macros'
-import { createUnauthenticatedApiORPCClient } from '../orpc/client'
+import { createApiORPCClient, createUnauthenticatedApiORPCClient } from '../orpc/client'
 import {
 	accessTokenExpiresAt,
 	withSessionLock,
@@ -14,6 +17,26 @@ interface ResolveWorkOSTokenDeps {
 	load: typeof loadSession
 	save: typeof saveSession
 	refresh: typeof refreshWorkOSToken
+}
+
+class SignInRequired extends Error {
+	constructor() {
+		super('Not logged in. Run `humanlayer login` first, or pass --token.')
+	}
+}
+
+/** The desktop app checks the CLI's API identity without reading its tokens or parsing error messages. */
+export async function cliAuthStatus(envName: EnvironmentName, envConfig: EnvironmentConfig) {
+	try {
+		const session = await resolveWorkOSToken(envName, envConfig)
+		const client = createApiORPCClient(envConfig.apiOrigin, session.access_token)
+		const { userId, organizationId } = await client.auth.user.info({})
+		return { status: 'signed_in', userId, organizationId } as const
+	} catch (error) {
+		if (error instanceof SignInRequired || (error instanceof ORPCError && error.status === 401))
+			return { status: 'sign_in_required' } as const
+		return { status: 'unavailable' } as const
+	}
 }
 
 /**
@@ -65,13 +88,17 @@ export async function resolveWorkOSTokenWithDeps(
 			}
 			await deps.save(envName, session)
 			return session
-		} catch {
+		} catch (error) {
 			stored = await deps.load(envName)
 			if (stored && !isSessionExpired(stored)) return stored
+			if (error instanceof ORPCError && error.status === 401) throw new SignInRequired()
+			throw new Error('Could not refresh the saved session. Retry or run `humanlayer login` to sign in again.', {
+				cause: error,
+			})
 		}
 	}
 
-	throw new Error('Not logged in. Run `humanlayer login` first, or pass --token.')
+	throw new SignInRequired()
 }
 
 export async function refreshWorkOSToken(apiOrigin: string, refreshToken: string, organizationId?: string) {
@@ -83,11 +110,16 @@ export async function refreshWorkOSToken(apiOrigin: string, refreshToken: string
  * Run the interactive WorkOS device authorization flow.
  * WorkOS shows an org picker in the browser for multi-org users.
  */
-export async function performDeviceAuth(envConfig: EnvironmentConfig): Promise<WorkOSSession> {
+export async function performDeviceAuth(
+	envConfig: EnvironmentConfig,
+	options: { openBrowser?: boolean } = {},
+): Promise<WorkOSSession> {
 	const codes = await requestDeviceCodes(envConfig.workosClientId)
 
+	const launch = options.openBrowser && codes.verification_uri_complete.startsWith('https://')
+	if (launch) openBrowser(codes.verification_uri_complete)
 	console.log()
-	console.log('  Open this URL to authenticate:')
+	console.log(launch ? '  If the browser does not open, use this link' : '  Open this link to sign in')
 	console.log()
 	console.log(`    ${codes.verification_uri_complete}`)
 	console.log()

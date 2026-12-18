@@ -126,15 +126,17 @@ function useDiscoverWorkspaceAgentCommands({
 	reportedWorkspacePaths: string[]
 }) {
 	const { queryClient: api } = useRiptideApi()
-	const settledWorkspacePath = useDebounce(workspacePath?.trim() ?? '', DISCOVERY_REQUEST_DEBOUNCE_MS)
-	const alreadyReported = reportedWorkspacePaths.includes(settledWorkspacePath)
+	// Debounce the request only. Pairing an old path with a new host would discover the wrong directory.
+	const path = workspacePath?.trim() ?? ''
+	const settled = useDebounce(path, DISCOVERY_REQUEST_DEBOUNCE_MS) === path
+	const alreadyReported = reportedWorkspacePaths.includes(path)
 
 	useQuery({
 		...api.agentCommands.discoverWorkspace.queryOptions({
-			input: { hostId: hostId ?? '', agent: 'claude', workspacePath: settledWorkspacePath },
+			input: { hostId: hostId ?? '', agent: 'claude', workspacePath: path },
 			context: { silent: true },
 		}),
-		enabled: enabled && !!hostId && agent === 'claude' && settledWorkspacePath.length > 0 && !alreadyReported,
+		enabled: enabled && !!hostId && agent === 'claude' && settled && path.length > 0 && !alreadyReported,
 		refetchOnWindowFocus: false,
 		retry: false,
 	})

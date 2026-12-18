@@ -611,6 +611,8 @@ pub fn run() {
             artifact_trace::save_artifact_trace,
             // Claude Code diagnostics
             claude_diagnostics::check_claude_installed,
+            claude_diagnostics::check_bundled_cli_sign_in,
+            claude_diagnostics::check_local_agent_sign_in,
             claude_diagnostics::probe_coding_agent,
             claude_diagnostics::update_claude_code,
             // Workspace config commands

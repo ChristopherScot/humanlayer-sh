@@ -5,11 +5,13 @@ import type { ReactNode } from 'react'
 
 export function CheckButton({
 	isChecking,
+	disabled = false,
 	primary = false,
 	onClick,
 	children,
 }: {
 	isChecking: boolean
+	disabled?: boolean
 	primary?: boolean
 	onClick: () => void
 	children: ReactNode
@@ -19,7 +21,7 @@ export function CheckButton({
 			type="button"
 			variant={primary ? 'default' : 'secondary'}
 			size="xs"
-			disabled={isChecking}
+			disabled={isChecking || disabled}
 			onClick={onClick}
 		>
 			<RefreshCw className={cn('size-3', isChecking && 'animate-spin')} /> {children}

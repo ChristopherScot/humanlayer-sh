@@ -1,79 +1,80 @@
-import { eq, useLiveQuery } from '@tanstack/react-db'
+import { and, eq, useLiveQuery } from '@tanstack/react-db'
+import { useAuth } from '@workos-inc/authkit-react'
 import { formatDistanceToNowStrict } from 'date-fns'
 
 import { useAgentProbes } from '@/components/onboarding/agent-setup/useAgentProbes'
 import { useSync } from '@/components/providers/SyncProvider'
+import { useLocalDaemonLaunchStore } from '@/hooks/stores/localDaemonLaunchStore'
 import { useLocalHostId } from '@/hooks/use-colocated'
-import type { CodingAgent } from '@/integrations/desktop/diagnostics'
+import { selfHostedMacBuild } from '@/lib/config'
 import { isDesktop } from '@/lib/utils'
 
 import { CheckButton } from './CheckButton'
 import { lastCheckedAt } from './sign-in-status'
 import { SignInHost, SignInHostHeader } from './SignInHost'
+import { useLocalAgentSignIn } from './useLocalAgentSignIn'
 import { WiredLocalAgentRow } from './WiredLocalAgentRow'
-
-const AGENTS: readonly CodingAgent[] = ['claude', 'codex']
 
 function useLocalHost(localHostId: string | null) {
 	const { onlineHostsCollection } = useSync()
+	const { user } = useAuth()
 	const hosts = useLiveQuery(
 		(q) => {
-			if (!localHostId) return undefined
+			if (!localHostId || !user?.id) return undefined
 			return q
 				.from({ hosts: onlineHostsCollection })
-				.where(({ hosts }) => eq(hosts.host_id, localHostId))
+				.where(({ hosts }) => and(eq(hosts.host_id, localHostId), eq(hosts.user_id, user.id)))
 				.select(({ hosts }) => ({ hostName: hosts.host_name, status: hosts.status }))
 		},
-		[localHostId, onlineHostsCollection],
+		[localHostId, onlineHostsCollection, user?.id],
 	)
 	return hosts.data?.[0]
 }
 
-export function WiredThisComputerSignIn() {
+export function WiredThisComputerSignIn({ connected }: { connected?: boolean }) {
 	const localHostId = useLocalHostId()
 	const host = useLocalHost(localHostId)
-	const { connections, claudeProbe, codexProbe, isClaudeChecking, isCodexChecking, checkAgent } = useAgentProbes(
-		() => {},
-	)
-
+	const probes = useAgentProbes()
+	const claude = useLocalAgentSignIn(localHostId, probes.forAgent('claude'))
+	const codex = useLocalAgentSignIn(localHostId, probes.forAgent('codex'))
+	const starting = useLocalDaemonLaunchStore((state) => state.phase === 'starting')
 	if (!isDesktop()) return null
 
-	const checkedAt = lastCheckedAt(connections)
-	const connectionFor = (agent: CodingAgent) => connections.find((connection) => connection.agent === agent)
-	const probes = {
-		claude: { isChecking: isClaudeChecking, error: claudeProbe.error },
-		codex: { isChecking: isCodexChecking, error: codexProbe.error },
-	}
-
+	const online = connected ?? host?.status === 'online'
+	const checkedAt = selfHostedMacBuild ? null : lastCheckedAt(probes.connections)
+	// Saving a newly verified Claude path replaces the daemon. Its running browser
+	// approvals can't be transferred, but local Codex checks and CLI login can continue.
+	const changingClaude = claude.isChecking || claude.active || claude.terminalOpen
 	return (
 		<SignInHost>
 			<SignInHostHeader
 				name={host?.hostName ?? 'This computer'}
 				shortId={localHostId?.slice(0, 8) ?? null}
-				online={host?.status === 'online'}
+				online={online}
 				isThisComputer
 			>
 				{checkedAt !== null ? (
 					<span>checked {formatDistanceToNowStrict(checkedAt, { addSuffix: true })}</span>
 				) : null}
-				<CheckButton
-					isChecking={isClaudeChecking || isCodexChecking}
-					onClick={() => {
-						for (const agent of AGENTS) checkAgent(agent, connectionFor(agent)?.path ?? null)
-					}}
-				>
-					Check both
-				</CheckButton>
+				{!selfHostedMacBuild && (
+					<CheckButton
+						isChecking={claude.isChecking || codex.isChecking}
+						onClick={() => {
+							claude.retry()
+							codex.retry()
+						}}
+					>
+						Check both
+					</CheckButton>
+				)}
 			</SignInHostHeader>
-			{AGENTS.map((agent) => (
+			{[claude, codex].map((row) => (
 				<WiredLocalAgentRow
-					key={agent}
-					agent={agent}
-					localHostId={localHostId}
-					connection={connectionFor(agent)}
-					isChecking={probes[agent].isChecking}
-					probeError={probes[agent].error instanceof Error ? probes[agent].error.message : null}
-					onCheck={(path) => checkAgent(agent, path)}
+					key={row.agent}
+					row={row}
+					online={online}
+					waitingForApproval={row.agent === 'claude' && codex.active && !changingClaude}
+					blockBrowser={starting || (row.agent === 'codex' && changingClaude)}
 				/>
 			))}
 		</SignInHost>

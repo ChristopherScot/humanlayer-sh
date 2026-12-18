@@ -29,7 +29,7 @@ it('runs Claude sign-in with the executable found by the local probe', async () 
 	render(<LocalAgentSignIn agent="claude" executablePath={path} localHostId="mac" onSignedIn={vi.fn()} />)
 	fireEvent.click(screen.getByRole('button', { name: 'Run' }))
 	expect((await screen.findByRole('status')).textContent).toBe(
-		"'/Users/Claude User'\\''s Mac/.local/bin/claude' auth login\n",
+		"'/Users/Claude User'\\''s Mac/.local/bin/claude' auth login && exit\n",
 	)
 })
 

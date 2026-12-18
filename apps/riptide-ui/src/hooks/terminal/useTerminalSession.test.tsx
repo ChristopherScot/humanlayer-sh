@@ -1,4 +1,4 @@
-import { act, cleanup, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useTerminalRuntimeStore } from '@/hooks/stores/terminalRuntimeStore'
@@ -55,20 +55,28 @@ vi.mock('@xterm/addon-webgl', () => ({ WebglAddon: class {} }))
 const onExit = vi.fn<(code: number | null) => void>()
 const onOpenError = vi.fn<(error: TerminalOpenError) => void>()
 
-function Harness() {
-	const { containerRef } = useTerminalSession({
+function Harness({ oneShot = false }: { oneShot?: boolean }) {
+	const { containerRef, restart } = useTerminalSession({
 		storageKey: 'task-1',
 		workingDirectory: '/repo',
+		initialInput: oneShot ? 'login\n' : undefined,
+		embedded: oneShot,
+		disposeOnUnmount: oneShot,
 		theme: {},
 		onExit,
 		onOpenError,
 	})
-	return <div ref={containerRef} />
+	return (
+		<>
+			<div ref={containerRef} />
+			<button onClick={restart}>Restart</button>
+		</>
+	)
 }
 
 /** Mounts the terminal and lets the first animation frame start the shell. */
-async function mount() {
-	const view = render(<Harness />)
+async function mount(oneShot = false) {
+	const view = render(<Harness oneShot={oneShot} />)
 	await act(async () => {
 		await new Promise((resolve) => requestAnimationFrame(resolve))
 	})
@@ -122,6 +130,40 @@ describe('useTerminalSession', () => {
 		expect(pty.detachPty).toHaveBeenCalledWith('pty-1')
 		expect(pty.killPty).not.toHaveBeenCalled()
 		expect(useTerminalStore.getState().getTerminalState('task-1')?.buffer).toBe('saved scrollback')
+	})
+
+	it('cancels a closed sign-in shell, discards its output and ignores a late exit', async () => {
+		const view = await mount(true)
+		act(() => pty.listener?.({ event: 'output', data: { data: [104, 105] } }))
+		view.unmount()
+		act(() => pty.listener?.({ event: 'exit', data: { code: null } }))
+		expect(pty.killPty).toHaveBeenCalledWith('pty-1')
+		expect(pty.detachPty).not.toHaveBeenCalled()
+		expect(useTerminalRuntimeStore.getState().getPty('task-1')).toBeUndefined()
+		expect(useTerminalRuntimeStore.getState().getTerminalState('task-1')).toBeUndefined()
+		expect(onExit).not.toHaveBeenCalled()
+	})
+
+	it('does not restart a sign-in after the user closes it while the old shell is shutting down', async () => {
+		const shutdown = Promise.withResolvers<void>()
+		pty.killPty.mockReturnValueOnce(shutdown.promise)
+		const view = await mount(true)
+		fireEvent.click(view.getByRole('button', { name: 'Restart' }))
+		expect(pty.killPty).toHaveBeenCalledWith('pty-1')
+		view.unmount()
+		await act(async () => shutdown.resolve())
+		expect(pty.createPty).toHaveBeenCalledTimes(1)
+		expect(pty.writePty).toHaveBeenCalledTimes(1)
+	})
+
+	it('does not send sign-in input if the terminal was closed while opening', async () => {
+		const resize = Promise.withResolvers<void>()
+		pty.resizePty.mockReturnValueOnce(resize.promise)
+		const view = await mount(true)
+		view.unmount()
+		await act(async () => resize.resolve())
+		expect(pty.writePty).not.toHaveBeenCalled()
+		expect(onOpenError).not.toHaveBeenCalled()
 	})
 
 	it('reports a browser with no shell and lets a later mount try again', async () => {

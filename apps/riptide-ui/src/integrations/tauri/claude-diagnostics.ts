@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 
-import type { AgentProbeResult, ProbeCodingAgentInput } from '@/integrations/desktop/diagnostics'
+import type { AgentProbeResult, CodingAgent, ProbeCodingAgentInput } from '@/integrations/desktop/diagnostics'
 
 /**
  * Result of Claude Code installation check (raw shape from the native `claude_diagnostics.rs`
@@ -25,6 +25,21 @@ export async function checkClaudeInstalled(): Promise<ClaudeCheckResult> {
 
 export async function probeCodingAgent(input: ProbeCodingAgentInput): Promise<AgentProbeResult> {
 	return invoke<AgentProbeResult>('probe_coding_agent', { input })
+}
+
+export type AgentSignIn =
+	| { status: 'signed_in' }
+	| { status: 'sign_in_required'; path: string }
+	| { status: 'unavailable' }
+
+export function checkLocalAgentSignIn(agent: CodingAgent, preferredPath: string | null) {
+	return invoke<AgentSignIn>('check_local_agent_sign_in', { agent, preferredPath })
+}
+
+type CliSignInStatus = 'connected' | 'different_account' | 'sign_in_required' | 'unavailable'
+
+export function checkBundledCliSignIn(userId: string, organizationId: string) {
+	return invoke<CliSignInStatus>('check_bundled_cli_sign_in', { userId, organizationId })
 }
 
 /**

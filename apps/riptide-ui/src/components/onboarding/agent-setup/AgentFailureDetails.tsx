@@ -2,6 +2,7 @@ import { Button } from '@humanlayer/ui/components/button'
 import { useState } from 'react'
 
 import type { CodingAgent } from '@/integrations/desktop/diagnostics'
+import { selfHostedMacBuild } from '@/lib/config'
 
 import { Command } from '../Command'
 import { getProbeFailureSummary } from '../probe-repair'
@@ -15,6 +16,8 @@ export function AgentFailureDetails({
 	installationSource,
 	executablePath,
 	onCheck,
+	providerInRow = false,
+	onTerminalOpenChange,
 }: {
 	agent: CodingAgent
 	failure: AgentFailure
@@ -22,12 +25,19 @@ export function AgentFailureDetails({
 	installationSource: string | null | undefined
 	executablePath: string | null
 	onCheck: (path: string | null) => void
+	providerInRow?: boolean
+	onTerminalOpenChange?: (open: boolean) => void
 }) {
 	const [preferredPath, setPreferredPath] = useState('')
+	const [terminalOpen, setTerminalOpen] = useState(false)
+	const handleOpenChange = (open: boolean) => {
+		setTerminalOpen(open)
+		onTerminalOpenChange?.(open)
+	}
 	const repair = getRepairCommand(agent, failure.reason, installationSource, executablePath)
 	return (
 		<>
-			<p>{getProbeFailureSummary(agent, failure.reason)}</p>
+			{!providerInRow && <p>{getProbeFailureSummary(agent, failure.reason)}</p>}
 			{failure.details ? (
 				<details className="w-full text-left">
 					<summary className="cursor-pointer font-mono text-xs text-muted-foreground hover:text-foreground">
@@ -44,12 +54,24 @@ export function AgentFailureDetails({
 					localHostId={localHostId}
 					executablePath={executablePath}
 					onSignedIn={() => onCheck(executablePath)}
+					providerInRow={providerInRow}
+					onTerminalOpenChange={onTerminalOpenChange}
 					offerTerminalAlternative
 				/>
 			) : repair ? (
 				<>
-					<Command canCopy={repair.canCopy}>{repair.command}</Command>
-					{failure.reason === 'not_found' ? (
+					<Command
+						canCopy={repair.canCopy}
+						onOpenChange={handleOpenChange}
+						onExit={
+							selfHostedMacBuild
+								? () => onCheck(failure.reason === 'not_found' ? null : executablePath)
+								: undefined
+						}
+					>
+						{repair.command}
+					</Command>
+					{failure.reason === 'not_found' && !terminalOpen ? (
 						<form
 							className="flex gap-2"
 							onSubmit={(event) => {

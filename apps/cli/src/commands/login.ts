@@ -3,10 +3,14 @@ import { accessTokenExpiresAt, saveSession, type WorkOSSession } from '../auth/s
 import type { EnvironmentConfig, EnvironmentName } from '../lib/macros'
 import { createApiORPCClient } from '../orpc/client'
 
-export async function loginCommand(envName: EnvironmentName, envConfig: EnvironmentConfig): Promise<void> {
+export async function loginCommand(
+	envName: EnvironmentName,
+	envConfig: EnvironmentConfig,
+	options: { openBrowser?: boolean } = {},
+): Promise<void> {
 	try {
 		// Step 1: Device auth does not require WorkOS redirect URI setup.
-		const session = await performDeviceAuth(envConfig)
+		const session = await performDeviceAuth(envConfig, options)
 		const apiClient = createApiORPCClient(envConfig.apiOrigin, session.access_token)
 
 		// Step 2: List user's organizations

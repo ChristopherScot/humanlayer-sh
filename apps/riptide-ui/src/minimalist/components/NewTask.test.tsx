@@ -273,7 +273,41 @@ describe('first session in an existing task', () => {
 })
 
 describe('picking where a new task runs', () => {
-	it('keeps a picked directory when the host is picked after it', async () => {
+	it('keeps the selected directory on its original host if that host drops out', async () => {
+		const mac = { ...hostView('mac'), local: true }
+		const vm = hostView('vm')
+		useHosts.mockReturnValue({ hosts: [mac, vm], isReady: true })
+		const { rerender } = render(<NewTask />)
+		fireEvent.click(screen.getByRole('button', { name: 'Pick directory' }))
+		fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Check this repository' } })
+		useHosts.mockReturnValue({ hosts: [vm], isReady: true })
+		rerender(<NewTask />)
+		const start = screen.getByRole('button', { name: 'Start task' })
+		expect(start).toBeDisabled()
+		useHosts.mockReturnValue({ hosts: [vm, mac], isReady: true })
+		rerender(<NewTask />)
+		fireEvent.click(start)
+		await waitFor(() => expect(startTask).toHaveBeenCalledOnce())
+		expect(startTask.mock.calls[0]?.[1]).toMatchObject({
+			hostId: 'mac',
+			target: { kind: 'directory', path: '/Users/me/repos/self' },
+		})
+	})
+
+	it('requires a new location when switching hosts after choosing a directory', () => {
+		useHosts.mockReturnValue({ hosts: [hostView('mac'), hostView('vm')], isReady: true })
+		render(<NewTask />)
+		fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Check the build' } })
+		fireEvent.click(screen.getByRole('button', { name: 'Pick directory' }))
+		fireEvent.click(screen.getByRole('button', { name: 'Pick vm' }))
+		expect(screen.getByRole('textbox')).toHaveValue('Check the build')
+		expect(screen.getByRole('button', { name: 'Choose a project or directory' })).toBeInTheDocument()
+		expect(screen.queryByText('In this directory')).not.toBeInTheDocument()
+		expect(screen.getByRole('button', { name: 'Start task' })).toBeDisabled()
+		expect(useSlashCommands).toHaveBeenLastCalledWith({ hostId: 'vm', workspacePath: null, agent: 'claude' })
+	})
+
+	it('keeps a picked directory when reselecting the same host', async () => {
 		// With a project to fall back on, losing the directory would launch a project worktree.
 		render(<NewTask />)
 		fireEvent.click(screen.getByRole('button', { name: 'Pick directory' }))
@@ -390,6 +424,19 @@ describe('a new session in a directory task', () => {
 		startSession()
 		expect(screen.getByRole('button', { name: 'Start session' })).toBeDisabled()
 		expect(launchInTask).not.toHaveBeenCalled()
+	})
+
+	it('keeps the directory and host chosen for a session when its original host returns', async () => {
+		useHosts.mockReturnValue({ hosts: [hostView('mac', false), hostView('vm')], isReady: true })
+		useRecentDirectories.mockImplementation((hostId: string | null) => (hostId === 'vm' ? ['/home/me/notes'] : []))
+		const { rerender } = render(<NewTask existingTaskId="task" />)
+		fireEvent.click(screen.getByRole('button', { name: 'Choose a directory' }))
+		fireEvent.click(screen.getByRole('button', { name: /^notes/ }))
+		useHosts.mockReturnValue({ hosts: [hostView('mac'), hostView('vm')], isReady: true })
+		rerender(<NewTask existingTaskId="task" />)
+		startSession()
+		await waitFor(() => expect(launchInTask).toHaveBeenCalledOnce())
+		expect(launchInTask.mock.calls[0]?.[2]).toMatchObject({ hostId: 'vm', workingDirectory: '/home/me/notes' })
 	})
 
 	it('runs in a recent directory chosen on the new host', async () => {

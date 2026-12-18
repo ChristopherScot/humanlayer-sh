@@ -2,6 +2,7 @@ import { AGENT_LABELS, agentPanelStatus } from '@/components/onboarding/agent-se
 import { AgentReadyDetails } from '@/components/onboarding/agent-setup/AgentReadyDetails'
 import { type AgentConnection, useAgentConnectionsStore } from '@/hooks/stores/agentConnectionsStore'
 import type { CodingAgent } from '@/integrations/desktop/diagnostics'
+import type { AgentSignIn } from '@/integrations/tauri/claude-diagnostics'
 
 import { checkStatusTone } from './sign-in-status'
 import { SignInRowStatus } from './SignInHost'
@@ -23,12 +24,18 @@ export function WiredLocalAgentStatus({
 	agent,
 	connection,
 	isChecking,
-	probeError,
+	checkFailed,
+	signingIn,
+	readingCredentials,
+	credentials,
 }: {
 	agent: CodingAgent
 	connection: AgentConnection | undefined
 	isChecking: boolean
-	probeError: string | null
+	checkFailed: boolean
+	signingIn: boolean
+	readingCredentials: boolean
+	credentials?: AgentSignIn['status']
 }) {
 	const label = AGENT_LABELS[agent]
 	const { isReady, failure, statusLabel } = agentPanelStatus(connection, isChecking)
@@ -36,27 +43,36 @@ export function WiredLocalAgentStatus({
 	const showInstallationAdvice = useShowInstallationAdvice(agent, readyConnection)
 	const dismissInstallationAdvice = useAgentConnectionsStore((state) => state.dismissInstallationAdvice)
 
+	if (signingIn) return <SignInRowStatus label="Signing in…" tone="active" />
+	if (readingCredentials) return <SignInRowStatus label="Checking sign-in…" tone="active" />
+	if (credentials === 'signed_in') return <SignInRowStatus label="Signed in" tone="ready" />
+	if (credentials === 'sign_in_required') return <SignInRowStatus label="Sign-in required" tone="idle" />
+	if (isChecking) return <SignInRowStatus label={statusLabel} tone="active" />
+	if (checkFailed)
+		return (
+			<SignInRowStatus label="Check unavailable" tone="failed">
+				<p>Could not check {label}. Run the check again.</p>
+			</SignInRowStatus>
+		)
 	return (
-		<SignInRowStatus label={statusLabel} tone={checkStatusTone(isReady, failure !== null, isChecking)}>
+		<SignInRowStatus
+			label={statusLabel}
+			tone={checkStatusTone(
+				isReady,
+				failure !== null && failure.reason !== 'authentication_required',
+				isChecking,
+			)}
+		>
 			{readyConnection ? (
 				<AgentReadyDetails
 					agent={agent}
 					connection={readyConnection}
-					probeError={probeError}
+					probeError={null}
 					showInstallationAdvice={showInstallationAdvice}
 					onDismissInstallationAdvice={() =>
 						dismissInstallationAdvice(agent, readyConnection.installationSource)
 					}
 				/>
-			) : null}
-			{isChecking && !readyConnection ? (
-				<p>Checking the version and asking {label} for a short response.</p>
-			) : null}
-			{!connection || connection.status === 'not_checked' ? (
-				<p>Check {label} so you can use it for sessions.</p>
-			) : null}
-			{probeError && !readyConnection ? (
-				<p className="text-destructive">Could not run the check: {probeError}</p>
 			) : null}
 		</SignInRowStatus>
 	)

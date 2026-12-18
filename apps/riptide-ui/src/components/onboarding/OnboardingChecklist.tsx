@@ -246,8 +246,8 @@ function OnboardingChecklistContent({
 	return (
 		<div className="border-y">
 			{selfHostedMacBuild && isTauri() && (
-				<Link className="underline" to="/settings/agent-sign-in" search={{ localSetup: true }}>
-					Use agents on this Mac
+				<Link className="underline" to="/settings/agent-sign-in">
+					Open agent sign-in
 				</Link>
 			)}
 			<AgentSetupStep

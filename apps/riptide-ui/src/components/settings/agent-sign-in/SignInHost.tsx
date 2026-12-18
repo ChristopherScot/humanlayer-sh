@@ -2,7 +2,7 @@ import { cn } from '@humanlayer/ui/lib/utils'
 import type { ReactNode } from 'react'
 
 export function SignInHost({ dimmed = false, children }: { dimmed?: boolean; children: ReactNode }) {
-	return <section className={cn('grid gap-0.5', dimmed && 'opacity-60')}>{children}</section>
+	return <section className={cn('@container grid gap-0.5', dimmed && 'opacity-60')}>{children}</section>
 }
 
 export function SignInHostHeader({
@@ -45,7 +45,11 @@ export function SignInHostHeader({
 
 export function SignInAgentRow({ name, children }: { name: string; children: ReactNode }) {
 	return (
-		<div className="grid grid-cols-[7.5rem_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 bg-foreground/[0.035] px-4 py-3 text-sm">
+		<div
+			role="group"
+			aria-label={name}
+			className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 bg-foreground/[0.035] px-4 py-3 text-sm @lg:grid-cols-[7.5rem_minmax(0,1fr)_auto]"
+		>
 			<span className="pt-px font-medium text-foreground">{name}</span>
 			{children}
 		</div>
@@ -72,16 +76,22 @@ export function SignInRowStatus({
 }) {
 	return (
 		<div className="min-w-0 space-y-1 text-xs text-muted-foreground">
-			<p className={cn('text-[10px] uppercase tracking-wider', STATUS_TONE_CLASS[tone])}>{label}</p>
+			<p role="status" className={cn('text-xs font-medium', STATUS_TONE_CLASS[tone])}>
+				{label}
+			</p>
 			{children}
 		</div>
 	)
 }
 
 export function SignInRowActions({ children }: { children?: ReactNode }) {
-	return <div className="flex items-center justify-end gap-2">{children}</div>
+	return (
+		<div className="col-span-full flex flex-wrap items-center gap-2 @lg:col-auto @lg:justify-end">{children}</div>
+	)
 }
 
 export function SignInRowDetail({ children }: { children: ReactNode }) {
-	return <div className="col-span-2 col-start-2 min-w-0 space-y-2 text-sm text-muted-foreground">{children}</div>
+	return (
+		<div className="col-span-full min-w-0 space-y-2 text-sm text-muted-foreground @lg:col-start-2">{children}</div>
+	)
 }

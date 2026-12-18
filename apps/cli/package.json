@@ -36,6 +36,7 @@
     "@humanlayer/fold-xai": "0.1.32",
     "@humanlayer/riptide-api-contract": "workspace:*",
     "@humanlayer/riptide-daemon": "workspace:*",
+    "@humanlayer/session-sdk-auth": "workspace:*",
     "@humanlayer/session-sdk-base": "workspace:*",
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",

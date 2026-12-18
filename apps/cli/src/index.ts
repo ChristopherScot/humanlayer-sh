@@ -6,6 +6,7 @@ import { createCodelayerCommand } from '@humanlayer/codelayer'
 import { Command } from 'commander'
 
 import { registerApiCommand } from './api'
+import { cliAuthStatus } from './auth'
 import { registerAgentsAuthCommands, registerFoldAuthCommands } from './commands/agents-auth'
 import { automationRunCommand } from './commands/automation-run'
 import { daemonLaunchCommand } from './commands/daemon-launch'
@@ -43,11 +44,18 @@ function getEnv(): EnvironmentName {
 program
 	.command('login')
 	.alias('auth')
-	.description('Authenticate with WorkOS browser login, falling back to device authorization')
-	.action(() => {
+	.description('Sign in with a WorkOS device code')
+	.option('--open-browser', 'Open the sign-in page in your browser')
+	.action((options: { openBrowser?: boolean }) => {
 		const envName = getEnv()
 		const envConfig = resolveEnvironmentConfig(envName)
-		return loginCommand(envName, envConfig)
+		return loginCommand(envName, envConfig, options)
+	})
+	.command('status')
+	.description('Verify the signed-in user and organization and print their IDs as JSON')
+	.action(async () => {
+		const envName = getEnv()
+		console.log(JSON.stringify(await cliAuthStatus(envName, resolveEnvironmentConfig(envName))))
 	})
 
 program

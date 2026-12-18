@@ -37,11 +37,12 @@ export function getRepairCommand(
 	return null
 }
 
-function agentStatusLabel(isReady: boolean, isChecking: boolean, isFailed: boolean): string {
-	if (isReady) return 'Ready'
+function agentStatusLabel(isReady: boolean, isChecking: boolean, failure: AgentFailure | null): string {
 	if (isChecking) return 'Checking…'
-	if (isFailed) return 'Failed'
-	return 'Not configured'
+	if (isReady) return 'Ready'
+	if (failure?.reason === 'authentication_required') return 'Sign-in required'
+	if (failure) return 'Check failed'
+	return 'Not checked'
 }
 
 export function agentPanelStatus(connection: AgentConnection | undefined, isChecking: boolean) {
@@ -62,7 +63,7 @@ export function agentPanelStatus(connection: AgentConnection | undefined, isChec
 		failure,
 		panelClass,
 		statusClass,
-		statusLabel: agentStatusLabel(isReady, isChecking, failure !== null),
+		statusLabel: agentStatusLabel(isReady, isChecking, failure),
 	}
 }
 

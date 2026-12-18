@@ -1,8 +1,9 @@
 use crate::shell_env;
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::Manager;
@@ -12,6 +13,8 @@ use tokio::time::timeout;
 /// Minimum supported Claude Code version for installation diagnostics and onboarding probes.
 pub const MINIMUM_CLAUDE_VERSION: (u32, u32, u32) = (2, 1, 177);
 const VERSION_TIMEOUT: Duration = Duration::from_secs(10);
+const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10);
+const CLI_STATUS_PROCESS_TIMEOUT: Duration = Duration::from_secs(120);
 const SMOKE_TEST_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_FAILURE_DETAILS_BYTES: usize = 4_096;
 const CODELAYER_FINAL_MESSAGE_START: &str = "__CODELAYER_FINAL_MESSAGE_START__";
@@ -83,6 +86,167 @@ enum CommandRun {
     },
     TimedOut,
     Failed(String),
+}
+
+fn cli_environment() -> Cow<'static, HashMap<String, String>> {
+    shell_env::get()
+        .map(Cow::Borrowed)
+        .unwrap_or_else(|| Cow::Owned(std::env::vars().collect()))
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum AgentSignIn {
+    SignedIn,
+    SignInRequired { path: String },
+    Unavailable,
+}
+
+#[derive(Deserialize)]
+struct AuthStatus {
+    // Claude reports "loggedIn". Local Codex tasks use CodeLayer independently of Fold.
+    #[serde(rename = "loggedIn", alias = "codeLayer")]
+    logged_in: bool,
+}
+
+fn agent_sign_in_status(path: String, output: CommandRun) -> AgentSignIn {
+    let CommandRun::Completed {
+        success, stdout, ..
+    } = output
+    else {
+        return AgentSignIn::Unavailable;
+    };
+    match serde_json::from_str::<AuthStatus>(&stdout) {
+        Ok(AuthStatus { logged_in: true }) if success => AgentSignIn::SignedIn,
+        // Claude exits nonzero for a signed-out user, but still supplies JSON.
+        Ok(AuthStatus { logged_in: false }) => AgentSignIn::SignInRequired { path },
+        _ => AgentSignIn::Unavailable,
+    }
+}
+
+/// Read local credential status without prompting a model or exposing account details.
+#[tauri::command]
+pub async fn check_local_agent_sign_in(
+    app: tauri::AppHandle,
+    agent: CodingAgent,
+    preferred_path: Option<String>,
+) -> AgentSignIn {
+    if option_env!("RIPTIDE_NATIVE_SELF_HOSTED") != Some("1") {
+        return AgentSignIn::Unavailable;
+    }
+    let env = cli_environment();
+    let (path, args): (_, &[&str]) = match agent {
+        CodingAgent::Claude => (
+            local_claude_path(preferred_path, &env),
+            &["auth", "status", "--json"],
+        ),
+        CodingAgent::Codex => (
+            app.path()
+                .resource_dir()
+                .ok()
+                .map(|dir| dir.join("bin/humanlayer").to_string_lossy().into_owned()),
+            &["agents", "auth", "codex", "status", "--json"],
+        ),
+    };
+    let Some(path) = path else {
+        return AgentSignIn::Unavailable;
+    };
+    let output = run_bounded(
+        &path,
+        args,
+        &env,
+        SIGN_IN_TIMEOUT,
+        agent == CodingAgent::Claude,
+    )
+    .await;
+    agent_sign_in_status(path, output)
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum CliSignInStatus {
+    Connected,
+    DifferentAccount,
+    SignInRequired,
+    Unavailable,
+}
+
+#[derive(Deserialize)]
+#[serde(
+    tag = "status",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
+enum CliAuth {
+    SignedIn {
+        user_id: String,
+        organization_id: String,
+    },
+    SignInRequired,
+    Unavailable,
+}
+
+fn cli_sign_in_status(output: CommandRun, user_id: &str, organization_id: &str) -> CliSignInStatus {
+    let CommandRun::Completed {
+        success: true,
+        stdout,
+        ..
+    } = output
+    else {
+        return CliSignInStatus::Unavailable;
+    };
+    match serde_json::from_str::<CliAuth>(&stdout) {
+        Ok(CliAuth::SignedIn {
+            user_id: user,
+            organization_id: org,
+        }) if user == user_id && org == organization_id => CliSignInStatus::Connected,
+        Ok(CliAuth::SignedIn { .. }) => CliSignInStatus::DifferentAccount,
+        Ok(CliAuth::SignInRequired) => CliSignInStatus::SignInRequired,
+        _ => CliSignInStatus::Unavailable,
+    }
+}
+
+/// Verify the same CLI and API identity used by skills. Never return its output to the webview.
+#[tauri::command]
+pub async fn check_bundled_cli_sign_in(
+    app: tauri::AppHandle,
+    user_id: String,
+    organization_id: String,
+) -> CliSignInStatus {
+    if option_env!("RIPTIDE_NATIVE_SELF_HOSTED") != Some("1") {
+        return CliSignInStatus::Unavailable;
+    }
+    let Ok(dir) = app.path().resource_dir() else {
+        return CliSignInStatus::Unavailable;
+    };
+    let output = cli_auth_output(dir.join("bin/humanlayer"), SIGN_IN_TIMEOUT).await;
+    cli_sign_in_status(output, &user_id, &organization_id)
+}
+
+// A status read can rotate a refresh token. Stop waiting at the UI deadline, but let
+// the CLI save the replacement. Retries wait their turn instead of piling up processes.
+async fn cli_auth_output(path: PathBuf, deadline: Duration) -> CommandRun {
+    static CHECK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let check = async {
+        let guard = CHECK.lock().await;
+        tokio::spawn(async move {
+            let _guard = guard;
+            run_bounded(
+                &path.to_string_lossy(),
+                &["auth", "status"],
+                &cli_environment(),
+                CLI_STATUS_PROCESS_TIMEOUT,
+                false,
+            )
+            .await
+        })
+        .await
+    };
+    match timeout(deadline, check).await {
+        Ok(Ok(output)) => output,
+        Ok(Err(error)) => CommandRun::Failed(error.to_string()),
+        Err(_) => CommandRun::TimedOut,
+    }
 }
 
 fn checked_at() -> u64 {
@@ -290,17 +454,20 @@ fn is_version_supported(version: &str) -> bool {
 /// Order: explicit `HUMANLAYER_CLAUDE_PATH` override (or legacy `RIPTIDE_CLAUDE_PATH`) →
 /// recommended/common installer paths →
 /// (after these) the `which`/login-shell PATH lookup handled by the caller.
-fn candidate_paths() -> Vec<String> {
+fn candidate_paths(env: &HashMap<String, String>) -> Vec<String> {
     let mut paths = Vec::new();
     for variable in ["HUMANLAYER_CLAUDE_PATH", "RIPTIDE_CLAUDE_PATH"] {
-        if let Ok(explicit) = std::env::var(variable) {
-            if !explicit.trim().is_empty() {
-                paths.push(explicit);
-                break;
-            }
+        if let Some(explicit) = env.get(variable).filter(|path| !path.trim().is_empty()) {
+            paths.push(explicit.clone());
+            break;
         }
     }
-    if let Some(home) = dirs_home() {
+    if let Some(home) = env
+        .get("HOME")
+        .filter(|home| !home.is_empty())
+        .cloned()
+        .or_else(dirs_home)
+    {
         paths.push(format!("{home}/.local/bin/claude"));
         paths.push(format!("{home}/.claude/local/claude"));
         paths.push(format!("{home}/.npm/bin/claude"));
@@ -326,18 +493,27 @@ fn dirs_home() -> Option<String> {
     std::env::var("HOME").ok().filter(|h| !h.is_empty())
 }
 
-/// Resolve a usable `claude` path, preferring the recommended installer paths and falling back
-/// to a login-shell `which` lookup (which carries the user's PATH/nvm). Returns `None` when no
-/// executable can be resolved.
+/// The automatic sign-in check uses only the saved installation, known paths and
+/// the captured PATH. Don't launch more login shells just to render Settings.
+fn local_claude_path(preferred: Option<String>, env: &HashMap<String, String>) -> Option<String> {
+    let path = env
+        .get("PATH")
+        .into_iter()
+        .flat_map(std::env::split_paths)
+        .map(|dir| dir.join("claude").to_string_lossy().into_owned());
+    preferred
+        .into_iter()
+        .chain(candidate_paths(env))
+        .chain(path)
+        .find(|candidate| crate::daemon::validate_executable(candidate).is_ok())
+}
+
 fn resolve_claude_path(shell_env: &HashMap<String, String>) -> Option<String> {
-    // 1. Recommended / common installer paths (no shell needed).
-    for candidate in candidate_paths() {
-        if Path::new(&candidate).is_file() {
-            return Some(candidate);
-        }
+    if let Some(path) = local_claude_path(None, shell_env) {
+        return Some(path);
     }
 
-    // 2. Ask both common login shells. This also loads NVM setups that only exist in one shell's
+    // Ask both common login shells. This also loads NVM setups that only exist in one shell's
     // login files, which a GUI process does not inherit.
     for shell in ["/bin/zsh", "/bin/bash"] {
         if !Path::new(shell).is_file() {
@@ -488,15 +664,9 @@ pub async fn probe_coding_agent(
 }
 
 async fn probe_agent(input: ProbeCodingAgentInput) -> AgentProbeResult {
+    let env = cli_environment();
+    let shell_env = env.as_ref();
     if input.agent == CodingAgent::Codex {
-        let fallback_env;
-        let shell_env = match shell_env::get() {
-            Some(env) => env,
-            None => {
-                fallback_env = std::env::vars().collect();
-                &fallback_env
-            }
-        };
         let path = match input.preferred_path {
             Some(path) if Path::new(&path).is_absolute() && Path::new(&path).is_file() => path,
             Some(path) => {
@@ -628,21 +798,6 @@ async fn probe_agent(input: ProbeCodingAgentInput) -> AgentProbeResult {
             ),
         };
     }
-
-    let shell_env = match shell_env::get() {
-        Some(shell_env) => shell_env,
-        None => {
-            return failed_probe(
-                CodingAgent::Claude,
-                input.preferred_path,
-                None,
-                None,
-                AgentProbeFailure::NotFound {
-                    details: "Failed to load the shell environment used to find Claude".to_string(),
-                },
-            )
-        }
-    };
 
     let path = match input.preferred_path {
         Some(path) if Path::new(&path).is_absolute() && Path::new(&path).is_file() => path,
@@ -803,6 +958,97 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg(unix)]
+    fn claude_sign_in_prefers_the_saved_install_then_the_login_shell_override() {
+        let env = HashMap::from([
+            ("HUMANLAYER_CLAUDE_PATH".into(), "/bin/sh".into()),
+            ("RIPTIDE_CLAUDE_PATH".into(), "/bin/bash".into()),
+        ]);
+        assert_eq!(
+            local_claude_path(Some("/bin/bash".into()), &env).as_deref(),
+            Some("/bin/bash")
+        );
+        assert_eq!(
+            local_claude_path(Some("/missing/claude".into()), &env).as_deref(),
+            Some("/bin/sh")
+        );
+    }
+
+    #[test]
+    fn local_auth_discloses_only_the_sign_in_state_and_the_path_needed_to_sign_in() {
+        let check = |success, stdout: &str| {
+            agent_sign_in_status(
+                "/bin/agent".to_string(),
+                CommandRun::Completed {
+                    success,
+                    stdout: stdout.to_string(),
+                    stderr: String::new(),
+                },
+            )
+        };
+        let account = r#"{"loggedIn":true,"email":"test@example.com"}"#;
+        assert_eq!(
+            serde_json::to_string(&check(true, account)).unwrap(),
+            r#"{"status":"signed_in"}"#
+        );
+        assert_eq!(check(false, account), AgentSignIn::Unavailable);
+        assert_eq!(
+            check(true, r#"{"codeLayer":true,"fold":false}"#),
+            AgentSignIn::SignedIn
+        );
+        assert_eq!(check(true, "unexpected"), AgentSignIn::Unavailable);
+        assert_eq!(
+            check(false, r#"{"loggedIn":false}"#),
+            AgentSignIn::SignInRequired {
+                path: "/bin/agent".to_string()
+            }
+        );
+    }
+
+    #[test]
+    fn cli_access_requires_a_successful_api_response_for_the_current_user_and_organization() {
+        let check = |success, stdout: &str, stderr: &str| {
+            cli_sign_in_status(
+                CommandRun::Completed {
+                    success,
+                    stdout: stdout.to_owned(),
+                    stderr: stderr.to_owned(),
+                },
+                "user",
+                "org",
+            )
+        };
+        let identity = r#"{"status":"signed_in","userId":"user","organizationId":"org"}"#;
+        assert_eq!(check(true, identity, ""), CliSignInStatus::Connected);
+        for other in [
+            r#"{"status":"signed_in","userId":"other","organizationId":"org"}"#,
+            r#"{"status":"signed_in","userId":"user","organizationId":"other"}"#,
+        ] {
+            assert_eq!(check(true, other, ""), CliSignInStatus::DifferentAccount);
+        }
+        assert_eq!(
+            check(true, "CLI connected", ""),
+            CliSignInStatus::Unavailable
+        );
+        assert_eq!(
+            check(false, identity, "offline"),
+            CliSignInStatus::Unavailable
+        );
+        assert_eq!(
+            check(true, r#"{"status":"sign_in_required"}"#, ""),
+            CliSignInStatus::SignInRequired
+        );
+        assert_eq!(
+            check(true, r#"{"status":"unavailable"}"#, ""),
+            CliSignInStatus::Unavailable
+        );
+        assert_eq!(
+            check(false, "", "Authentication failed: Not logged in."),
+            CliSignInStatus::Unavailable
+        );
+    }
+
+    #[test]
     fn classifies_native_installer_paths_as_recommended() {
         assert_eq!(
             classify_installation_source("/Users/dev/.local/bin/claude"),
@@ -909,6 +1155,39 @@ mod tests {
         assert_eq!(value["agent"], "claude");
         assert_eq!(value["installationSource"], "homebrew");
         assert_eq!(value["checkedAt"], 42);
+    }
+
+    #[tokio::test]
+    #[cfg(unix)]
+    async fn cli_can_finish_saving_credentials_after_the_ui_deadline() {
+        use std::os::unix::fs::PermissionsExt;
+        let directory = std::env::temp_dir().join(format!("cli-status-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("humanlayer");
+        fs::write(
+            &path,
+            r#"#!/bin/sh
+test "$1 $2" = "auth status" || exit 1
+if test ! -f "$0.saved"; then
+    sleep 0.2
+    echo saved > "$0.saved"
+    exit 0
+fi
+echo '{"status":"signed_in","userId":"user","organizationId":"org"}'
+"#,
+        )
+        .unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(matches!(
+            cli_auth_output(path.clone(), Duration::from_millis(50)).await,
+            CommandRun::TimedOut
+        ));
+        let retry = cli_auth_output(path, SIGN_IN_TIMEOUT).await;
+        fs::remove_dir_all(directory).unwrap();
+        assert_eq!(
+            cli_sign_in_status(retry, "user", "org"),
+            CliSignInStatus::Connected
+        );
     }
 
     #[tokio::test]

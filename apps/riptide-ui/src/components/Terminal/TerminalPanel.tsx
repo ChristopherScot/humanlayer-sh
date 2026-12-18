@@ -36,6 +36,8 @@ export interface TerminalPanelProps {
 	isOpen: boolean
 	/** Called when panel should close */
 	onClose: () => void
+	/** One-shot commands verify their result when the shell exits. Closing the panel is cancellation. */
+	onExit?: () => void
 	/** Called when dragging the collapsed handle should open the panel */
 	onOpen: () => void
 }
@@ -118,6 +120,7 @@ interface TerminalBodyProps {
 	height: number
 	theme: ReturnType<typeof buildTerminalTheme>
 	onClose: () => void
+	onExit?: () => void
 }
 
 /** Header and viewport for one terminal; keyed by storage key and theme so xterm is rebuilt for each. */
@@ -130,14 +133,20 @@ function TerminalBody({
 	height,
 	theme,
 	onClose,
+	onExit,
 }: TerminalBodyProps) {
 	const { containerRef, isLoading, isConnecting, restart } = useTerminalSession({
 		storageKey,
 		workingDirectory,
 		initialInput,
 		embedded,
+		disposeOnUnmount: !!onExit,
 		theme,
 		onExit: (code) => {
+			if (onExit) {
+				onExit()
+				return
+			}
 			toast.info('Terminal process exited', {
 				description: code !== null ? `Exit code: ${code}` : 'Process terminated',
 			})
@@ -242,6 +251,7 @@ export function TerminalPanel({
 	fillHeight = embedded,
 	isOpen,
 	onClose,
+	onExit,
 	onOpen,
 }: TerminalPanelProps) {
 	const [height, setHeight] = useLocalStorage<number>(`terminal-height-${storageKey}`, DEFAULT_HEIGHT)
@@ -321,7 +331,7 @@ export function TerminalPanel({
 			}
 		>
 			<TerminalBody
-				key={`${storageKey}:${appTheme}`}
+				key={onExit ? storageKey : `${storageKey}:${appTheme}`}
 				storageKey={storageKey}
 				workingDirectory={workingDirectory}
 				initialInput={initialInput}
@@ -330,6 +340,7 @@ export function TerminalPanel({
 				height={height}
 				theme={terminalTheme}
 				onClose={onClose}
+				onExit={onExit}
 			/>
 		</div>
 	) : null

@@ -214,6 +214,7 @@ function signInLabel(
 
 export function ProviderSignInAction({
 	provider,
+	disabled = false,
 	request,
 	host,
 	isStarting,
@@ -223,6 +224,7 @@ export function ProviderSignInAction({
 	onCancel,
 }: {
 	provider: ProviderSignInProvider
+	disabled?: boolean
 	request: ProviderSignInRequest | null
 	host: ProviderSignInHost
 	isStarting: boolean
@@ -246,7 +248,7 @@ export function ProviderSignInAction({
 			type="button"
 			variant={signedIn ? 'secondary' : 'default'}
 			size={size}
-			disabled={isStarting || host.state !== 'ready'}
+			disabled={disabled || isStarting || host.state !== 'ready'}
 			onClick={onSignIn}
 		>
 			{signInLabel(status, PROVIDER_SIGN_IN_LABELS[provider].signIn, signedIn, size)}
