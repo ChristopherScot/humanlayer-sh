@@ -2,26 +2,45 @@ import type { ResolvedTaskWorkflow } from '@humanlayer/schemas/effect/taskconfig
 import { describe, expect, it } from 'vitest'
 
 import {
+	DEFAULT_RESOLVED_TASK_WORKFLOW,
 	getLauncherWorkflowAutoAdvanceEdges,
+	initialLauncherWorkflow,
 	projectTaskAutoAdvanceFlags,
 	resolveTaskWorkflow,
 	selectTaskWorkflow,
 	workflowChoiceForResolved,
 } from './launcher-v3-workflow'
 
+describe('initialLauncherWorkflow', () => {
+	const remembered: ResolvedTaskWorkflow = { workflowType: 'prd_tdd', autoAdvance: true }
+
+	it('opens a new task without auto-advance on fresh settings', () => {
+		expect(initialLauncherWorkflow(undefined, DEFAULT_RESOLVED_TASK_WORKFLOW).autoAdvance).toBe(false)
+	})
+
+	it('opens a workflow named in the URL from its own preset, without auto-advance', () => {
+		expect(initialLauncherWorkflow('outline_only', remembered)).toEqual({
+			workflowType: 'outline_only',
+			autoAdvance: false,
+		})
+	})
+
+	it('keeps auto-advance on when the last launch turned it on', () => {
+		expect(initialLauncherWorkflow(undefined, remembered)).toEqual(remembered)
+	})
+})
+
 describe('resolveTaskWorkflow', () => {
 	it.each([
-		['rpi', 'outline_only', true],
-		['medium', 'outline_only', true],
-		['prd-tdd', 'prd_tdd', true],
-		['large', 'prd_tdd', true],
-		['small', 'freeform', true],
-		['exploratory', 'oneshot', false],
-		['freeform', 'freeform', false],
-	] as const)('resolves %s without emitting the legacy rpi value', (choice, workflowType, autoAdvance) => {
-		const resolved = resolveTaskWorkflow(choice)
-		expect(resolved).toEqual({ workflowType, autoAdvance })
-		expect(resolved.workflowType).not.toBe('rpi')
+		['rpi', 'outline_only'],
+		['medium', 'outline_only'],
+		['prd-tdd', 'prd_tdd'],
+		['large', 'prd_tdd'],
+		['small', 'freeform'],
+		['exploratory', 'oneshot'],
+		['freeform', 'freeform'],
+	] as const)('resolves %s without emitting the legacy rpi value', (choice, workflowType) => {
+		expect(resolveTaskWorkflow(choice).workflowType).toBe(workflowType)
 	})
 
 	it('maps the default resolved workflow into either presentation', () => {
@@ -31,21 +50,21 @@ describe('resolveTaskWorkflow', () => {
 	})
 
 	it('restores the prior toggle when returning to a guided workflow', () => {
-		const rpiOff: ResolvedTaskWorkflow = { workflowType: 'outline_only', autoAdvance: false }
-		const prd = selectTaskWorkflow(rpiOff, 'prd-tdd', {})
-		expect(prd.workflow).toEqual({ workflowType: 'prd_tdd', autoAdvance: true })
+		const rpiOn: ResolvedTaskWorkflow = { workflowType: 'outline_only', autoAdvance: true }
+		const prd = selectTaskWorkflow(rpiOn, 'prd-tdd', {})
+		expect(prd.workflow).toEqual({ workflowType: 'prd_tdd', autoAdvance: false })
 
 		const restored = selectTaskWorkflow(prd.workflow, 'rpi', prd.memory)
-		expect(restored.workflow).toEqual(rpiOff)
+		expect(restored.workflow).toEqual(rpiOn)
 	})
 
-	it('starts Small with auto-advance on unless it was turned off, and keeps Exploratory off', () => {
+	it('starts Small with auto-advance off unless it was turned on, and keeps Exploratory off', () => {
 		const current: ResolvedTaskWorkflow = { workflowType: 'oneshot', autoAdvance: false }
 		expect(selectTaskWorkflow(current, 'small', {}).workflow).toEqual({
 			workflowType: 'freeform',
-			autoAdvance: true,
+			autoAdvance: false,
 		})
-		expect(selectTaskWorkflow(current, 'small', { freeform: false }).workflow.autoAdvance).toBe(false)
+		expect(selectTaskWorkflow(current, 'small', { freeform: true }).workflow.autoAdvance).toBe(true)
 		expect(selectTaskWorkflow(current, 'exploratory', { oneshot: true }).workflow.autoAdvance).toBe(false)
 		expect(workflowChoiceForResolved('task-size', { workflowType: 'freeform', autoAdvance: false })).toBe('small')
 		expect(workflowChoiceForResolved('task-size', { workflowType: 'oneshot', autoAdvance: true })).toBe(

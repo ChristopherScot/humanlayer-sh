@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+import { NEW_TASK_AUTO_ADVANCE } from '@/modules/launcher-v3/launcher-v3-workflow'
+
 // V2 axis types (mirrored from NewTaskFormV2Pure to avoid circular imports)
 type V2IssueSource = 'inline' | 'linear' | 'jira' | 'github'
 type V2Workflow = 'rpi' | 'outline_only' | 'prd_tdd' | 'oneshot' | 'freeform'
@@ -43,9 +45,9 @@ export const useTaskSettingsStore = create<TaskSettingsState>()(
 			taskMode: 'structured',
 
 			// Auto-advance defaults
-			autoAdvanceResearchToDesign: true,
-			autoAdvanceStructureOutlineToPR: false, // RPI: full pipeline off by default
-			autoAdvanceImplementationToPR: true, // Oneshot: impl→PR on by default
+			autoAdvanceResearchToDesign: NEW_TASK_AUTO_ADVANCE,
+			autoAdvanceStructureOutlineToPR: NEW_TASK_AUTO_ADVANCE, // RPI: full pipeline
+			autoAdvanceImplementationToPR: NEW_TASK_AUTO_ADVANCE, // Oneshot: impl→PR
 
 			// V2 axis defaults
 			v2IssueSource: 'inline',
@@ -68,6 +70,18 @@ export const useTaskSettingsStore = create<TaskSettingsState>()(
 		}),
 		{
 			name: 'riptide-task-settings',
+			// Saved switches can't be told from the old defaults, which were on, so reset them once to
+			// the new-task default; choices made after this persist.
+			version: 1,
+			migrate: (persisted, version) =>
+				version < 1
+					? {
+							...(persisted as object),
+							autoAdvanceResearchToDesign: NEW_TASK_AUTO_ADVANCE,
+							autoAdvanceStructureOutlineToPR: NEW_TASK_AUTO_ADVANCE,
+							autoAdvanceImplementationToPR: NEW_TASK_AUTO_ADVANCE,
+						}
+					: persisted,
 			partialize: (state) => ({
 				taskMode: state.taskMode,
 				autoAdvanceResearchToDesign: state.autoAdvanceResearchToDesign,

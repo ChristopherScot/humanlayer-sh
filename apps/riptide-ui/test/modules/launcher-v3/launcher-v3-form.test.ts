@@ -41,7 +41,7 @@ describe('launcherV3FormSchema', () => {
 			effort: null,
 			fastMode: false,
 			workflowType: 'outline_only',
-			autoAdvance: true,
+			autoAdvance: false,
 			workflowPresentation: 'named',
 			graphRevealed: false,
 			worktreeTiming: 'later',
@@ -150,6 +150,7 @@ describe('draft projection', () => {
 
 	it('splits task row fields from the reduced V3 form extras', () => {
 		const values = launchable({
+			autoAdvance: true,
 			prompt: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Build it' }] }] },
 			effort: 'high',
 			fastMode: true,
@@ -280,7 +281,9 @@ describe('toLaunchCommand', () => {
 		const flags = {
 			task_composer: { assigned_group: 'v3_composer' as const, actual_form: 'v3_composer' as const },
 		}
-		expect(toLaunchCommand(launchable({ effort: 'high', createdWithExperimentFlags: flags }))).toEqual({
+		expect(
+			toLaunchCommand(launchable({ effort: 'high', autoAdvance: true, createdWithExperimentFlags: flags })),
+		).toEqual({
 			promptText: 'Build the launcher',
 			ticket: null,
 			title: 'Launcher V3',

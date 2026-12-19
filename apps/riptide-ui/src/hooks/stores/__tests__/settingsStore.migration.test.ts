@@ -368,7 +368,7 @@ describe('settingsStore migration', () => {
 			useFoldCodingAgent: false,
 			launcherV3PermissionsMode: 'auto',
 			launcherV3WorkflowType: 'outline_only',
-			launcherV3AutoAdvance: true,
+			launcherV3AutoAdvance: false,
 		})
 	})
 
@@ -405,7 +405,7 @@ describe('settingsStore migration', () => {
 			useFoldCodingAgent: false,
 			launcherV3PermissionsMode: 'auto',
 			launcherV3WorkflowType: 'outline_only',
-			launcherV3AutoAdvance: true,
+			launcherV3AutoAdvance: false,
 		})
 	})
 
@@ -467,16 +467,13 @@ describe('settingsStore migration', () => {
 	})
 
 	test('seeds and preserves the launcher workflow at v31', () => {
-		expect(migrateSettingsState({}, 30)).toMatchObject({
-			launcherV3WorkflowType: 'outline_only',
-			launcherV3AutoAdvance: true,
-		})
-		expect(
-			migrateSettingsState({ launcherV3WorkflowType: 'prd_tdd', launcherV3AutoAdvance: false }, 30),
-		).toMatchObject({
-			launcherV3WorkflowType: 'prd_tdd',
-			launcherV3AutoAdvance: false,
-		})
+		expect(migrateSettingsState({}, 30).launcherV3WorkflowType).toBe('outline_only')
+		expect(migrateSettingsState({ launcherV3WorkflowType: 'prd_tdd' }, 30).launcherV3WorkflowType).toBe('prd_tdd')
+	})
+
+	test('turns the launcher auto-advance off once at v41, then keeps later choices', () => {
+		expect(migrateSettingsState({ launcherV3AutoAdvance: true }, 40).launcherV3AutoAdvance).toBe(false)
+		expect(migrateSettingsState({ launcherV3AutoAdvance: true }, 41).launcherV3AutoAdvance).toBe(true)
 	})
 
 	test('seeds keybinding defaults when migrating v31 state at v32', () => {

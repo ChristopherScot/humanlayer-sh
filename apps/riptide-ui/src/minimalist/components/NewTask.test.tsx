@@ -331,25 +331,27 @@ describe('picking how big a new task is', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
 		await waitFor(() => expect(startTask).toHaveBeenCalledOnce())
 		expect(startTask.mock.calls[0]?.[1]).toMatchObject({
-			workflow: { workflowType: 'outline_only', autoAdvance: true },
+			workflow: { workflowType: 'outline_only', autoAdvance: false },
 		})
 		unmount()
 		render(<NewTask />)
 		expect(screen.getByRole('button', { name: 'Task size: Medium' })).toBeInTheDocument()
 	})
 
-	it('launches a small task toward a pull request, with auto-advance that can be turned off', async () => {
+	it('launches a small task toward a pull request, with auto-advance off until it is turned on', async () => {
 		render(<NewTask />)
 		fireEvent.click(screen.getByRole('button', { name: "Task size: Don't know yet" }))
 		fireEvent.click(screen.getByRole('button', { name: /^Small/ }))
-		fireEvent.click(screen.getByRole('button', { name: 'Task size: Small, auto-advance to pull request' }))
+		fireEvent.click(screen.getByRole('button', { name: 'Task size: Small' }))
 		fireEvent.click(screen.getByRole('button', { name: /^Auto-advance to pull request/ }))
-		expect(screen.getByRole('button', { name: 'Task size: Small' })).toBeInTheDocument()
+		expect(
+			screen.getByRole('button', { name: 'Task size: Small, auto-advance to pull request' }),
+		).toBeInTheDocument()
 		fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Fix the typo' } })
 		fireEvent.click(screen.getByRole('button', { name: 'Start task' }))
 		await waitFor(() => expect(startTask).toHaveBeenCalledOnce())
 		expect(startTask.mock.calls[0]?.[1]).toMatchObject({
-			workflow: { workflowType: 'freeform', autoAdvance: false },
+			workflow: { workflowType: 'freeform', autoAdvance: true },
 			directImplementation: true,
 		})
 	})
